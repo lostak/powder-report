@@ -859,7 +859,7 @@
  "lastReport": "2026-12-01",
  "base": {
   "v": 2,
-  "at": 1796158845524,
+  "at": 1796169695079,
   "by": {
    "Winter Park": {
     "base": 18,
@@ -885,13 +885,13 @@
    "Steamboat": {
     "base": 2,
     "summit": 18,
-    "asOf": "30 Nov 2026",
+    "asOf": "01 Dec 2026",
     "url": "https://www.skiresort.info/ski-resort/steamboat/snow-report/"
    },
    "Aspen Snowmass": {
     "base": 8,
     "summit": 20,
-    "asOf": "30 Nov 2026",
+    "asOf": "01 Dec 2026",
     "url": "https://www.skiresort.info/ski-resort/snowmass/snow-report/"
    }
   }
