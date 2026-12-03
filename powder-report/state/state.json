@@ -24,7 +24,12 @@
    "at": "2026-12-01T19:01:49.466Z"
   }
  },
- "powderDays": {},
+ "powderDays": {
+  "2026-12-03": {
+   "top": "Aspen Snowmass",
+   "in": 10
+  }
+ },
  "snotel": {
   "at": 1794001846721,
   "list": [
