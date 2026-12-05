@@ -864,7 +864,7 @@
  "lastReport": "2026-12-05",
  "base": {
   "v": 2,
-  "at": 1796485126751,
+  "at": 1796496233194,
   "by": {
    "Winter Park": {
     "base": 18,
@@ -875,13 +875,13 @@
    "Copper": {
     "base": 2,
     "summit": 18,
-    "asOf": "04 Dec 2026",
+    "asOf": "05 Dec 2026",
     "url": "https://www.skiresort.info/ski-resort/copper-mountain/snow-report/"
    },
    "A-Basin": {
     "base": 2,
     "summit": 18,
-    "asOf": "04 Dec 2026",
+    "asOf": "05 Dec 2026",
     "url": "https://www.skiresort.info/ski-resort/arapahoe-basin/snow-report/"
    },
    "Eldora": {
