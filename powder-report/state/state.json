@@ -18,12 +18,7 @@
   "39.43,-107.339": "https://api.weather.gov/gridpoints/GJT/139,114",
   "39.6845,-105.518": "https://api.weather.gov/gridpoints/BOU/44,60"
  },
- "alerts": {
-  "2026-12-05": {
-   "in": 9.000000000000002,
-   "at": "2026-12-01T19:01:49.466Z"
-  }
- },
+ "alerts": {},
  "powderDays": {},
  "snotel": {
   "at": 1796594081255,
