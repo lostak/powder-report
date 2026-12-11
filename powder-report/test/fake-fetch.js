@@ -2,14 +2,24 @@
 // FAKE_SNOW_MM = mm of snow per 6-hour period for the next 8 days; FAKE_NEW_IN = inches of overnight rise at SNOTEL.
 // FAKE_FLAKY = how many gridpoint requests answer 503 before NWS "recovers"; FAKE_DOWN = a latitude whose gridpoint
 // always answers 503 (one mountain's forecast is down). A gridpoint URL containing /OLD/ answers 404 (re-mapped grid).
+// Discord: posts to https://discord.test/… are appended (one JSON line each) to FAKE_POST_LOG. FAKE_DISCORD_FAIL =
+// how many posts answer FAKE_DISCORD_STATUS (default 503, with Retry-After: 0) before Discord recovers; 'always' never recovers.
 'use strict';
+const fs = require('fs');
 const mm = +process.env.FAKE_SNOW_MM || 0, rise = +process.env.FAKE_NEW_IN || 0;
 let flaky = +process.env.FAKE_FLAKY || 0;
 const down = process.env.FAKE_DOWN || '';
+const discordFail = process.env.FAKE_DISCORD_FAIL === 'always' ? Infinity : +process.env.FAKE_DISCORD_FAIL || 0;
+let discordCalls = 0;
 const fail = status => ({ ok: false, status, json: async () => ({}), text: async () => '' });
 const json = o => ({ ok: true, status: 200, json: async () => o, text: async () => JSON.stringify(o) });
-global.fetch = async (url) => {
+global.fetch = async (url, opts = {}) => {
   url = String(url);
+  if (url.startsWith('https://discord.test/')) {
+    const n = ++discordCalls, failed = n <= discordFail, status = failed ? +process.env.FAKE_DISCORD_STATUS || 503 : 204;
+    if (process.env.FAKE_POST_LOG) fs.appendFileSync(process.env.FAKE_POST_LOG, JSON.stringify({ status, content: JSON.parse(opts.body).content }) + '\n');
+    return { ok: !failed, status, headers: new Map([['retry-after', '0']]), json: async () => ({}), text: async () => '' };
+  }
   if (url.includes('api.weather.gov/points/')) return json({ properties: { forecastGridData: 'https://api.weather.gov/gridpoints/BOU/' + url.split('/points/')[1] } });
   if (url.includes('api.weather.gov/gridpoints/')) {
     if (url.includes('/OLD/')) return fail(404);

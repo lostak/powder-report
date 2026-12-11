@@ -1,19 +1,29 @@
 # Powder report
 
-Every 5 minutes a GitHub Actions job checks the snow at Bradley's ski mountains and posts urgent Slack alerts. No browser, no keys, public data only:
+Every 5 minutes a GitHub Actions job checks the snow at Bradley's ski mountains and posts urgent alerts to the Discord powder channel. No browser, no keys, public data only:
 
 - **Forecast** – the National Weather Service grid forecast (`snowfallAmount`) for each mountain, bucketed into ski days (snow from 6 PM the evening before through 6 PM counts for that day).
-  - 🚨 **POWDER ALERT** when any mountain is forecast 8"+ over the coming weekend, or 12"+ on a weekday. Re-alerts only if the forecast grows by 4"+. Held between 10 PM and 6 AM.
+  - 🚨 **POWDER ALERT** when any mountain is forecast 8"+ over the coming weekend, or 12"+ on a weekday. One alert per storm day; a 🚨 **POWDER UPDATE** follows only if the forecast grows by 4"+ more.
 - **Overnight** – the nearest SNOTEL snow stake (USDA, within 15 miles) for each mountain; new snow = rise in snow depth over the last 24 hours.
-  - 🚨 **POWDER DAY** when any stake shows 6"+ new snow, once per day, with a link to the resort's own snow report. Held between 10 PM and 4:30 AM.
+  - 🚨 **POWDER DAY** when any stake shows 6"+ new snow, once per day, with a link to the resort's own snow report.
+
+**Quiet hours** (Mountain time): forecast alerts that come up between 10 PM and 6 AM wait and post on the first run after
+6 AM (if the storm is still forecast then); a powder day found between 10 PM and 4:30 AM posts on the first run after 4:30 AM.
+Held, not dropped. Change the hours under `quietHours` in `mountains.json` (`powderDayTo: 4.5` = 4:30 AM).
+
+**Delivery:** an alert is only marked as sent once Discord accepts it. Discord rate limits (429, honoring its
+Retry-After), 5xx and timeouts are retried twice; if a post still fails, the run carries on (other alerts, the state
+file) and the next run 5 minutes later tries that alert again, so a Discord outage doesn't lose an alert (and a delivered one isn't repeated). The same
+goes for the daily report. The webhook URL is never written to the log.
 
 Edit [`powder-report/mountains.json`](powder-report/mountains.json) to change passes (`ikon`, `epic`, `local`), add `extra` mountains by name, or tune thresholds. State (what has been alerted) is committed to `powder-report/state/state.json`.
 
-Needs the repo secret `SLACK_WEBHOOK_URL` (an incoming webhook to Bradley's own Slack DM). Part of [My Life](https://github.com/lostak/my-life).
+Needs the repo secret `DISCORD_WEBHOOK_URL` (a webhook for the Discord powder channel; Slack was retired Nov 9, 2026).
+Part of [My Life](https://github.com/lostak/my-life).
 
-`.github/workflows/notify.yml` is a relay Claude's scheduled tasks use to post to Slack + the Discord powder channel:
+`.github/workflows/notify.yml` is a relay Claude's scheduled tasks use to post to the Discord powder channel (same
+retries as above; the run fails if Discord still refuses):
 `gh workflow run notify.yml -R lostak/powder-report --ref main -f text="$(cat /tmp/msg.txt)"`.
-Secrets: `SLACK_WEBHOOK_URL`, `DISCORD_WEBHOOK_URL`.
 
 A full snow report (every mountain, 7 days, overnight totals) posts every morning at 6 AM, or on demand:
 `gh workflow run powder-report.yml -R lostak/powder-report --ref main -f report=true` (Pocket: "personal snow report").
@@ -22,8 +32,10 @@ week into one "little or no snow" line, and names any source it couldn't read. W
 timeouts) are retried twice with a short backoff, and a cached NWS grid that starts answering 404 is looked up again,
 so one bad answer doesn't drop a mountain from an alert.
 
-Tests (no network; `test/fake-fetch.js` stands in for NWS / SNOTEL): `cd powder-report && node --test test/*.test.js`.
+Tests (no network; `test/fake-fetch.js` stands in for NWS / SNOTEL / Discord, `test/gcal.test.js` scripts Google):
+`cd powder-report && node --test test/*.test.js`.
 
 With `GCAL_SA_KEY` + `GCAL_CALENDAR_ID` set (a Google service account the calendar is shared with), the mountains come from
 the `PASSES:` / `MOUNTAINS:` lines of the app's silent **"Personal: life settings"** event, and alerts also become
-"Personal: powder alert – …" / "Personal: powder day – …" calendar events for the app and the morning brief.
+"Personal: powder alert – …" / "Personal: powder day – …" calendar events for the app and the morning brief. Calendar
+calls retry 429 / 5xx too, and each new event carries its own id, so a retried insert can't create a duplicate event.
