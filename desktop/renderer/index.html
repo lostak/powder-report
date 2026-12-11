@@ -145,6 +145,17 @@
   .pos{color:var(--good);font-weight:600} .neg{color:var(--bad);font-weight:600}
   details.card summary{cursor:pointer;font-weight:600}
   details .calc{background:var(--panel2)}
+  .glance{display:flex;gap:6px;padding:8px}
+  .glance button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--panel2);color:var(--ink);border-radius:10px;padding:9px 2px 8px}
+  .glance button b{font:700 24px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+  .glance button small{font-size:11.5px;font-weight:600;color:var(--mute);white-space:nowrap}
+  .glance button:disabled{opacity:1;cursor:default}
+  .glance button:disabled b{color:var(--mute);opacity:.6}
+  .glance button.warn b{color:var(--warn)} .glance button.bad b{color:var(--bad)}
+  .glance-ok{font-weight:600;padding:2px 4px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chips button{background:var(--panel2);color:var(--ink);border-radius:99px;padding:7px 12px;font-size:13px}
+  .chips button[aria-pressed="true"]{background:var(--btn);color:#fff}
 </style><link rel="stylesheet" href="wide.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="skin.css"><script src="theme.js"></script>
 </head>
 <body>
@@ -362,15 +373,27 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
       ${body ? `<div class="desc">${esc(body)}</div>` : ""}
       ${fields.map((f, i) => `<label>${esc(f.label)}</label>${f.type === "textarea" ? `<textarea data-i="${i}" placeholder="${esc(f.ph || "")}">${esc(f.value || "")}</textarea>`
         : f.type === "select" ? `<select data-i="${i}">${f.options.map(o => `<option>${esc(o)}</option>`).join("")}</select>`
+        : f.type === "chips" ? `<div class="chips" data-i="${i}" role="group" aria-label="${esc(f.label)}">${f.options.map(o => `<button type="button" data-chip="${esc(o.value)}" aria-pressed="${o.value === f.value}">${esc(o.label)}</button>`).join("")}</div>`
         : `<input data-i="${i}" type="${f.type || "text"}" placeholder="${esc(f.ph || "")}" value="${esc(f.value || "")}">`}`).join("")}
       ${note ? `<div class="note">${esc(note)}</div>` : ""}
       <div class="acts" style="margin-top:14px"><button class="ok">${esc(ok)}</button><button class="g no">Cancel</button></div></div>`;
     document.body.append(bg);
     const done = (v) => { bg.remove(); res(v); };
     bg.querySelector(".no").onclick = () => done(null);
-    bg.onclick = (e) => { if (e.target === bg) done(null); };
+    bg.onclick = (e) => {
+      if (e.target === bg) return done(null);
+      const c = e.target.closest("[data-chip]"); if (!c) return;            // chips: pick one, tap again to clear
+      const on = c.getAttribute("aria-pressed") !== "true";
+      c.parentNode.querySelectorAll("[data-chip]").forEach(x => x.setAttribute("aria-pressed", String(x === c && on)));
+    };
+    // phone keyboards: "Go" on a one-line field sends it; Escape cancels (desktop)
+    bg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") done(null);
+      else if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); bg.querySelector(".ok").click(); }
+    });
+    const valOf = (f, el) => f.type === "chips" ? el.querySelector('[aria-pressed="true"]')?.dataset.chip || "" : el.value.trim();
     bg.querySelector(".ok").onclick = () => {
-      const vals = fields.map((f, i) => bg.querySelector(`[data-i="${i}"]`).value.trim());
+      const vals = fields.map((f, i) => valOf(f, bg.querySelector(`[data-i="${i}"]`)));
       if (fields.some((f, i) => f.required && !vals[i])) { toast("Fill in the required field."); return; }
       done(vals);
     };
@@ -427,7 +450,15 @@ const REG = {};
 // an empty section says when something will show up there, and offers the action that adds it (`empty` is trusted HTML)
 const section = (name, html, btn = "", empty = "") => `<h2><span>${esc(name)}</span>${btn}</h2>${html || empty || '<div class="empty">Nothing right now.</div>'}`;
 const emptyMsg = (text, btns = "") => `<div class="empty">${esc(text)}${btns ? `<div class="acts" style="margin-top:8px">${btns}</div>` : ""}</div>`;
-const cmdBtn = (cmd, label, aria = "") => `<button class="g" data-cmd="${cmd}"${aria ? ` aria-label="${esc(aria)}"` : ""}>${esc(label)}</button>`;
+const cmdBtn = (cmd, label, aria = "", arg = "") => `<button class="g" data-cmd="${cmd}"${arg ? ` data-arg="${esc(arg)}"` : ""}${aria ? ` aria-label="${esc(aria)}"` : ""}>${esc(label)}</button>`;
+// "At a glance": one tap-to-jump tile per Today section, so the counts show before the (tall) morning brief
+const GLANCE = [["alerts", "alerts", "New alerts"], ["today", "today", "Today"], ["todos", "to-dos", "To-do"], ["overdue", "overdue", "Overdue (last 2 weeks)"], ["soon", "coming up", "Next 3 days"]];
+function glance(n) {
+  if (!GLANCE.some(([k]) => n[k])) return `<div class="card glance-ok">✓ Clear day: nothing on today's calendar, no open to-dos, nothing overdue.</div>`;
+  return `<div class="card glance" role="group" aria-label="At a glance">${GLANCE.filter(([k]) => k !== "alerts" || n.alerts).map(([k, lab, sec]) => {
+    const c = n[k] || 0, cls = c && k === "overdue" ? "warn" : c && k === "alerts" ? "bad" : "";
+    return `<button class="${cls}" data-jump="${esc(sec)}"${c ? "" : " disabled"} aria-label="${c} ${esc(lab)}${c ? ", jump to " + esc(sec) : ""}"><b>${c}</b><small>${esc(lab)}</small></button>`; }).join("")}</div>`;
+}
 const askBtn = (q, label = "Ask Claude") => `<button class="l" data-q="${esc(q)}" title="${esc(q)}">${esc(label)}</button>`;
 const NOTICE_RE = /^Personal: (picks review|(betting|weekly) recap|powder morning)/i;
 let OLD_NOTICES = [];
@@ -457,11 +488,12 @@ function renderToday() {
   const reset = latest("reset");
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
   $("#tab-today").innerHTML =
-    (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(n.summary.replace(/^Claude:?\s*/i, ""))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
+    glance({ alerts: alerts.length, today: reminders.length, todos: todos.reduce((k, e) => k + (String(e.description || "").match(/☐/g) || []).length, 0), overdue: overdue.length, soon: soon.length })
+    + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(n.summary.replace(/^Claude:?\s*/i, ""))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
-    + section("Today", reminders.map(e => card(e, { acts: doneActs })).join(""), `<button class="l" data-cmd="task" aria-label="Add a reminder for today">+ Add</button>`,
-      emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder")))
+    + section("Today", reminders.map(e => card(e, { acts: doneActs })).join(""), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
+      emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = /^Personal: ⛳ tee time/.test(title(e)), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
       emptyMsg("No open to-dos. Checklists due today or tomorrow show here; tick items off as you go.", cmdBtn("task", "Add a to-do")))
@@ -1186,6 +1218,9 @@ function openBetTools() {
 const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools };
 
 // ============ commands (same wording as your Pocket voice commands) ============
+// quick "when" for a reminder; the processor reads plain words, so the chip just adds them to what you typed
+const WHEN_CHIPS = [{ label: "Today", value: "today" }, { label: "Tonight", value: "tonight" }, { label: "Tomorrow", value: "tomorrow" }, { label: "This weekend", value: "this weekend" }, { label: "Next week", value: "next week" }];
+const taskText = (what, when) => { what = String(what || "").trim(); return when && !new RegExp("\\b" + when + "\\b", "i").test(what) ? `${what} ${when}` : what; };
 const CMDS = {
   clearnotices: async () => {
     const list = OLD_NOTICES.slice(); if (!list.length) return;
@@ -1195,7 +1230,7 @@ const CMDS = {
     for (const e of list) { try { await updateEvent(e.id, { summary: "✅ " + title(e), description: `DONE ${today()} – read (Life app)\n` + (e.description || ""), useDefaultReminders: false }); n++; } catch (err) { toast(writeErr(err)); break; } }
     if (n) { toast(`Marked ${n} read.`); reload(true); }
   },
-  task: async () => { const v = await confirmSheet({ heading: "Add a personal reminder or to-do", fields: [{ label: "What (add a day/time for a reminder; leave it off for a to-do)", ph: "pick up dry cleaning Saturday 10am", required: true }], ok: "Add", note: "Goes to your Pocket processor, same as saying \"personal …\"." }); if (v) queue(v[0]); },
+  task: async (when = "") => { const v = await confirmSheet({ heading: "Add a personal reminder or to-do", fields: [{ label: "What", ph: "pick up dry cleaning 10am", required: true }, { label: "When (pick none for a to-do)", type: "chips", options: WHEN_CHIPS, value: when }], ok: "Add", note: "Goes to your Pocket processor, same as saying \"personal …\"." }); if (v) queue(taskText(v[0], v[1])); },
   donefree: async () => { const v = await confirmSheet({ heading: "Mark something done", fields: [{ label: "What did you finish?", ph: "dry cleaning", required: true }], ok: "Mark done" }); if (v) queue("done: " + v[0]); },
   skidone: async () => { const v = await confirmSheet({ heading: "Log tonight's ski workout", fields: [{ label: "Notes (optional)", type: "textarea", ph: "legs burned on the wall sit" }], ok: "Log it" }); if (v) queue("did ski workout" + (v[0] ? ": " + v[0] : "")); },
   skirepeat: async () => { const v = await confirmSheet({ heading: "Log it and repeat this workout next time?", ok: "Log + repeat" }); if (v) queue("did ski workout, repeat"); },
@@ -1230,7 +1265,8 @@ document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button"); if (!b) return;
   if (b.dataset.more) { const d = document.getElementById(b.dataset.more); d.classList.remove("clip"); b.remove(); return; }
   if (b.dataset.todo) return toggleTodo(REG[b.dataset.todo], +b.dataset.i);
-  if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.();
+  if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.(b.dataset.arg);
+  if (b.dataset.jump) { const h = [...document.querySelectorAll("#tab-today h2")].find(h => h.firstElementChild?.textContent === b.dataset.jump); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
   if (b.dataset.goto) { document.querySelector(`nav button[data-tab="${b.dataset.goto}"]`)?.click(); scrollTo(0, 0); return; }
   if (b.dataset.q && fullEl) closeFull();
   if (b.dataset.act) return ACTS[b.dataset.act]?.(REG[b.dataset.id]);
