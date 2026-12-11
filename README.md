@@ -28,7 +28,10 @@ retries as above; the run fails if Discord still refuses):
 A full snow report (every mountain, 7 days, overnight totals) posts every morning at 6 AM, or on demand:
 `gh workflow run powder-report.yml -R lostak/powder-report --ref main -f report=true` (Pocket: "personal snow report").
 The report lists the snowiest mountain first with its 7-day total, bolds any 3"+ day, folds mountains with under 1" all
-week into one "little or no snow" line, and names any source it couldn't read. Weather APIs that hiccup (5xx, 429,
+week into one "little or no snow" line, and names any source it couldn't read. Under the mountains it gives the
+**best day to go** (the snowiest single day anywhere, with the other 3"+ mountains that day), the weekend pick, and
+**since yesterday**: which mountains' forecasts grew or shrank 2"+ for the same days since the last report, so you can
+tell a building storm from a fading one (e.g. `Since yesterday: Steamboat ↑10" · Winter Park ↓3"`). Weather APIs that hiccup (5xx, 429,
 timeouts) are retried twice with a short backoff, and a cached NWS grid that starts answering 404 is looked up again,
 so one bad answer doesn't drop a mountain from an alert.
 
@@ -39,3 +42,5 @@ With `GCAL_SA_KEY` + `GCAL_CALENDAR_ID` set (a Google service account the calend
 the `PASSES:` / `MOUNTAINS:` lines of the app's silent **"Personal: life settings"** event, and alerts also become
 "Personal: powder alert – …" / "Personal: powder day – …" calendar events for the app and the morning brief. Calendar
 calls retry 429 / 5xx too, and each new event carries its own id, so a retried insert can't create a duplicate event.
+`powder-report/gcal.js` is the canonical copy of the calendar helper the other watcher repos carry (golf-watcher,
+game-price-watcher, my-life/picks): to update one, copy `gcal.js` and `net.js` together.

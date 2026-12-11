@@ -3,6 +3,12 @@
 // (Bradley's Gmail address). The calendar must be shared with the service account's email ("Make changes to events").
 // Bradley's calendar is the one source of truth that the My Life app (web/Android/desktop), the Pocket processor,
 // the Claude tasks, Discord and these watchers all read and write; this module is copied into each watcher repo.
+//
+// CANONICAL COPY. The watcher repos each carry a copy, and they had drifted apart: golf-watcher's had no retries and
+// no `api` export; game-price-watcher's and my-life/picks' exported `api` but also had no retries, so a Google 5xx
+// dropped a calendar write and a retried insert could create the same event twice. This file is both: retries
+// (via net.js) + insert with its own event id, and every function any copy exports (test/gcal.test.js pins the
+// list). To update another repo, copy gcal.js AND net.js together; they have no other dependencies.
 'use strict';
 const crypto = require('crypto');
 const Net = require('./net');   // retries 429 / 5xx / timeouts (Google asks clients to back off and retry those)
@@ -31,6 +37,8 @@ async function accessToken() {
   token = j.access_token; tokenExp = Date.now() + (j.expires_in || 3600) * 1000;
   return token;
 }
+/** Raw Calendar API call on the calendar, e.g. api('GET', '/events', null, { timeMin, updatedMin, pageToken }).
+ *  null / undefined query values are left out. Throws an error with .status on failure (after net.js retries). */
 async function api(method, path, body, query) {
   const t = await accessToken();
   const qs = query ? '?' + new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null)).toString() : '';
@@ -76,7 +84,7 @@ async function insert({ summary, description, when, minutes = 15, popup = 0, loc
 function nextQuarter() { const d = new Date(); d.setSeconds(0, 0); d.setMinutes(Math.ceil((d.getMinutes() + 1) / 15) * 15); return d; }
 /** Replace the lines matching `re` in a description with `lines` (array), keeping everything else and the end marker last. */
 function replaceLines(description, re, lines, marker) {
-  const keep = String(description || '').split('\n').filter(l => !re.test(l) && l.trim() !== marker);
+  const keep = (description ? String(description).split('\n') : []).filter(l => !re.test(l) && l.trim() !== marker);
   return [...keep, ...lines, marker].filter(l => l !== undefined).join('\n');
 }
 /** Get or create a silent "log" event by exact title. */
@@ -88,4 +96,4 @@ async function ensureSilent(title, firstLines, marker) {
 const todayLocal = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
 const nowLocal = () => new Date().toLocaleString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-module.exports = { ready, search, findByTitle, get, patch, insert, nextQuarter, replaceLines, ensureSilent, todayLocal, nowLocal, TZ };
+module.exports = { ready, api, search, findByTitle, get, patch, insert, nextQuarter, replaceLines, ensureSilent, todayLocal, nowLocal, TZ };
