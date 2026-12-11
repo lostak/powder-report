@@ -16,6 +16,7 @@ const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) 
 
 const gcal = require('./gcal');
 const Snow = require('./snow');
+const Format = require('./format');   // the full snow report text
 const Base = require('./base');   // resort-reported base depth (skiresort.info), cached 3 h   // Bradley's calendar: PASSES/MOUNTAINS from "Personal: life settings"; alert events for the app and morning brief
 let mountains = cfg.mountains.filter(m => (cfg.passes || []).includes(m.pass) || (cfg.extra || []).includes(m.name));
 const calEvent = async (summary, description) => { if (DRY || !gcal.ready) return; try { await gcal.insert({ summary, description, when: gcal.nextQuarter() }); } catch (e) { log('Calendar event failed: ' + e.message.slice(0, 120)); } };
@@ -27,17 +28,23 @@ const nice = dateStr => new Date(dateStr + 'T12:00:00Z').toLocaleDateString('en-
 const inQuiet = (from, to) => (from > to) ? (now.hour >= from || now.hour < to) : (now.hour >= from && now.hour < to);
 const rnd = x => Math.round(x * 10) / 10;
 
-async function getJSON(url, headers = {}) {
-  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json, application/geo+json', ...headers } });
-  if (!r.ok) throw new Error(`${r.status} ${url.slice(0, 90)}`);
-  return r.json();
-}
+const Net = require('./net');   // retries 5xx / 429 / timeouts with a short backoff
+const getJSON = (url, headers = {}) => Net.getJSON(url, { headers: { 'User-Agent': UA, Accept: 'application/json, application/geo+json', ...headers } });
 
 // ---------- NWS forecast: inches per "ski day" (snow from 6 PM the evening before through 6 PM) ----------
 async function forecastFor(m) {
   const key = `${m.lat},${m.lng}`;
-  if (!state.grid[key]) { const pt = await getJSON(`https://api.weather.gov/points/${m.lat},${m.lng}`); state.grid[key] = pt.properties.forecastGridData; }
-  const g = await getJSON(state.grid[key]);
+  const resolve = async () => { const pt = await getJSON(`https://api.weather.gov/points/${m.lat},${m.lng}`); state.grid[key] = pt.properties.forecastGridData; };
+  const cached = !!state.grid[key];
+  if (!cached) await resolve();
+  let g;
+  try { g = await getJSON(state.grid[key]); } catch (e) {
+    // NWS occasionally re-maps its grids; a cached gridpoint URL then answers 404. Look the point up again, once.
+    if (!cached || !(e.status >= 400 && e.status < 500)) throw e;
+    dbg(`${m.name}: cached grid ${e.message} – looking it up again`);
+    await resolve();
+    g = await getJSON(state.grid[key]);
+  }
   return Snow.skiDays((g.properties.snowfallAmount && g.properties.snowfallAmount.values) || [], TZ);
 }
 
@@ -146,10 +153,7 @@ async function slack(text) {
   const dailyDue = !DRY && hourNow >= 6 && hourNow < 21 && state.lastReport !== now.date;
   if (REPORT || dailyDue) {
     if (!DRY) state.lastReport = now.date;
-    const days = horizon.slice(0, 7);
-    const rows = mountains.filter(m => fc[m.name]).map(m => `${m.name}: ${days.map(d => `${nice(d).slice(0, 3)} ${rnd(fc[m.name][d] || 0)}`).join(' · ')}${obs[m.name] ? ` | overnight +${rnd(obs[m.name].newSnow)}"` : ''}${Base.label(base[m.name]) ? ` | ${Base.label(base[m.name])}` : ""}`);
-    const best = mountains.filter(m => fc[m.name]).map(m => ({ n: m.name, w: (fc[m.name][sat] || 0) + (fc[m.name][sun] || 0) })).sort((a, b) => b.w - a.w)[0];
-    await slack(`❄️ *Snow report – ${nice(now.date)}* (inches, NWS forecast per ski day; overnight from the nearest SNOTEL; base / summit = what the resort reports)\n${rows.join('\n')}\n*Weekend pick:* ${best ? `${best.n} ${rnd(best.w)}" Sat+Sun` : '–'}${errors.length ? `\n(couldn't read: ${errors.map(e => e.split(':')[0]).join(', ')})` : ''}`);
+    await slack(Format.snowReport({ date: now.date, days: horizon.slice(0, 7), names: mountains.map(m => m.name), fc, obs, extra: n => Base.label(base[n]), sat, sun, errors }));
     summary.push('full report posted');
   }
   // 3) errors (once a day at most)

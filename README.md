@@ -17,6 +17,12 @@ Secrets: `SLACK_WEBHOOK_URL`, `DISCORD_WEBHOOK_URL`.
 
 A full snow report (every mountain, 7 days, overnight totals) posts every morning at 6 AM, or on demand:
 `gh workflow run powder-report.yml -R lostak/powder-report --ref main -f report=true` (Pocket: "personal snow report").
+The report lists the snowiest mountain first with its 7-day total, bolds any 3"+ day, folds mountains with under 1" all
+week into one "little or no snow" line, and names any source it couldn't read. Weather APIs that hiccup (5xx, 429,
+timeouts) are retried twice with a short backoff, and a cached NWS grid that starts answering 404 is looked up again,
+so one bad answer doesn't drop a mountain from an alert.
+
+Tests (no network; `test/fake-fetch.js` stands in for NWS / SNOTEL): `cd powder-report && node --test test/*.test.js`.
 
 With `GCAL_SA_KEY` + `GCAL_CALENDAR_ID` set (a Google service account the calendar is shared with), the mountains come from
 the `PASSES:` / `MOUNTAINS:` lines of the app's silent **"Personal: life settings"** event, and alerts also become
