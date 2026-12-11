@@ -15,6 +15,7 @@ const dbg = (...a) => { if (DEBUG) console.log('  [debug]', ...a); };
 const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : { grid: {}, alerts: {}, powderDays: {}, snotel: null };
 
 const gcal = require('./gcal');
+const Snow = require('./snow');
 const Base = require('./base');   // resort-reported base depth (skiresort.info), cached 3 h   // Bradley's calendar: PASSES/MOUNTAINS from "Personal: life settings"; alert events for the app and morning brief
 let mountains = cfg.mountains.filter(m => (cfg.passes || []).includes(m.pass) || (cfg.extra || []).includes(m.name));
 const calEvent = async (summary, description) => { if (DRY || !gcal.ready) return; try { await gcal.insert({ summary, description, when: gcal.nextQuarter() }); } catch (e) { log('Calendar event failed: ' + e.message.slice(0, 120)); } };
@@ -37,19 +38,7 @@ async function forecastFor(m) {
   const key = `${m.lat},${m.lng}`;
   if (!state.grid[key]) { const pt = await getJSON(`https://api.weather.gov/points/${m.lat},${m.lng}`); state.grid[key] = pt.properties.forecastGridData; }
   const g = await getJSON(state.grid[key]);
-  const vals = (g.properties.snowfallAmount && g.properties.snowfallAmount.values) || [];
-  const days = {};
-  for (const v of vals) {
-    const [start, dur] = v.validTime.split('/');
-    const hours = +(dur.match(/(\d+)H/) || [0, 1])[1] + 24 * +(dur.match(/P(\d+)D/) || [0, 0])[1];
-    const inches = (v.value || 0) / 25.4;
-    for (let h = 0; h < Math.max(1, hours); h++) {
-      const t = new Date(new Date(start).getTime() + h * 3600e3), lp = localParts(t);
-      const day = lp.hour >= 18 ? addDays(lp.date, 1) : lp.date;
-      days[day] = (days[day] || 0) + inches / Math.max(1, hours);
-    }
-  }
-  return days;
+  return Snow.skiDays((g.properties.snowfallAmount && g.properties.snowfallAmount.values) || [], TZ);
 }
 
 // ---------- SNOTEL: overnight new snow = rise in snow depth over the last 24 h at the nearest station ----------
@@ -71,12 +60,8 @@ async function overnightSnow(ms) {
   const data = await getJSON(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(ids.join(','))}&elements=SNWD&duration=HOURLY&beginDate=${encodeURIComponent(f(begin))}&endDate=${encodeURIComponent(f(end))}&periodRef=END`);
   const depth = {};
   for (const row of data) for (const el of row.data || []) {
-    const vals = (el.values || []).filter(v => v.value != null).map(v => ({ t: v.date, v: +v.value })).sort((a, b) => a.t.localeCompare(b.t));
-    if (vals.length < 2) continue;
-    const last = vals[vals.length - 1];
-    const dayAgo = vals.filter(v => new Date(v.t.replace(' ', 'T') + 'Z') <= new Date(new Date(last.t.replace(' ', 'T') + 'Z').getTime() - 24 * 3600e3));
-    const base = dayAgo.length ? Math.min(...dayAgo.slice(-6).map(v => v.v)) : Math.min(...vals.map(v => v.v));
-    depth[row.stationTriplet] = { newSnow: Math.max(0, last.v - base), depth: last.v, at: last.t };
+    const n = Snow.newSnow(el.values);
+    if (n) depth[row.stationTriplet] = n;
   }
   const out = {};
   for (const [name, { s, d }] of Object.entries(pick)) if (depth[s.id]) out[name] = { ...depth[s.id], station: s.name, miles: Math.round(d) };
