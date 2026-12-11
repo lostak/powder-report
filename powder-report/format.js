@@ -3,15 +3,18 @@
 const rnd = x => Math.round(x * 10) / 10;
 const nice = dateStr => new Date(dateStr + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 const dayName = dateStr => nice(dateStr).slice(0, 3);
+const addDays = (dateStr, n) => { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /**
  * date: today (YYYY-MM-DD); days: the 7 ski days shown; names: mountains in config order;
  * fc: { name: { day: inches } } (mountains whose forecast failed are simply missing); obs: { name: { newSnow } };
  * extra: name → '' or 'base 18"'; sat/sun: the coming weekend; errors: ['Copper forecast: 503 …', …].
+ * prev: the forecast the last report showed ({ date, fc: { name: { day: inches } } }, see snapshot()), or null.
  * Mountains are listed most snow first; any with under `dryUnder` inches all week share one line at the end, and
- * days of `boldAt`+ inches are bold so the storm days stand out.
+ * days of `boldAt`+ inches are bold so the storm days stand out. Below them: the best single day to go, the weekend
+ * pick, and how the forecast moved since the last report (mountains up or down `trendAt`+ inches for the same days).
  */
-function snowReport({ date, days, names, fc, obs = {}, extra = () => '', sat, sun, errors = [], boldAt = 3, dryUnder = 1 }) {
+function snowReport({ date, days, names, fc, obs = {}, extra = () => '', sat, sun, errors = [], boldAt = 3, dryUnder = 1, prev = null, trendAt = 2 }) {
   const rows = names.filter(n => fc[n]).map(n => {
     const per = days.map(d => fc[n][d] || 0);
     return { n, per, total: per.reduce((a, b) => a + b, 0), wk: (fc[n][sat] || 0) + (fc[n][sun] || 0), overnight: obs[n] ? obs[n].newSnow : null, extra: extra(n) };
@@ -23,9 +26,45 @@ function snowReport({ date, days, names, fc, obs = {}, extra = () => '', sat, su
   if (!rows.length) lines.push('_No forecasts could be read this time._');
   const best = [...rows].sort((a, b) => b.wk - a.wk)[0];
   const pick = best && best.wk >= dryUnder ? `${best.n} ${rnd(best.wk)}" Sat+Sun` : rows.length ? `no real snow forecast for ${nice(sat)}–${dayName(sun)}` : '–';
+  const top = bestDay(rows, days, boldAt);
+  const trend = sinceLast(rows, days, fc, prev, date, trendAt);
   return `❄️ *Snow report – ${nice(date)}*\n_Inches per ski day (NWS forecast, 6 PM to 6 PM), most snow first · overnight = nearest SNOTEL stake · base / summit = what the resort reports_\n`
-    + `${lines.join('\n')}\n*Weekend pick:* ${pick}`
+    + `${lines.join('\n')}${top ? `\n*Best day to go:* ${top}` : ''}\n*Weekend pick:* ${pick}${trend ? `\n${trend}` : ''}`
     + (errors.length ? `\n(couldn't read: ${errors.map(e => e.split(':')[0]).join(', ')})` : '');
 }
 
-module.exports = { snowReport, nice, rnd };
+/** The single snowiest ski day anywhere this week ('Thu, Dec 17 – Steamboat 9" (also Copper 6")'), or '' if no day
+ *  reaches `boldAt` inches. Ties go to the earlier day, then to the mountain listed first. */
+function bestDay(rows, days, boldAt) {
+  let best = null;
+  days.forEach((d, i) => rows.forEach(r => { if (r.per[i] >= boldAt && (!best || r.per[i] > best.v + 0.05)) best = { d, i, v: r.per[i], n: r.n }; }));
+  if (!best) return '';
+  const also = rows.filter(r => r.n !== best.n && r.per[best.i] >= boldAt).sort((a, b) => b.per[best.i] - a.per[best.i]).slice(0, 2);
+  return `${nice(best.d)} – ${best.n} ${Math.round(best.v)}"${also.length ? ` (also ${also.map(r => `${r.n} ${Math.round(r.per[best.i])}"`).join(', ')})` : ''}`;
+}
+
+/** How each mountain's forecast changed since the last report, over the days both reports cover. '' when there is no
+ *  usable earlier report (none, from the future, or over 3 days old). */
+function sinceLast(rows, days, fc, prev, date, trendAt) {
+  if (!prev || !prev.fc || !prev.date || prev.date > date || addDays(prev.date, 3) < date) return '';
+  const when = prev.date === date ? 'the last report' : prev.date === addDays(date, -1) ? 'yesterday' : nice(prev.date);
+  const moved = rows.filter(r => prev.fc[r.n]).map(r => {
+    const shared = days.filter(d => prev.fc[r.n][d] != null);
+    return { n: r.n, delta: shared.reduce((a, d) => a + (fc[r.n][d] || 0) - prev.fc[r.n][d], 0), shared: shared.length };
+  }).filter(x => x.shared);
+  if (!moved.length) return '';
+  const big = moved.filter(x => Math.abs(x.delta) >= trendAt).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const label = `*Since ${when}:* `;
+  if (!big.length) return label + 'forecast about the same';
+  const shown = big.slice(0, 5).map(x => `${x.n} ${x.delta > 0 ? '↑' : '↓'}${Math.round(Math.abs(x.delta))}"`);
+  return label + shown.join(' · ') + (big.length > 5 ? ` · +${big.length - 5} more` : '');
+}
+
+/** What to keep in state so the next report can say what changed: { date, fc: { name: { day: inches (0.1) } } }. */
+function snapshot(date, days, names, fc) {
+  const out = {};
+  for (const n of names) if (fc[n]) out[n] = Object.fromEntries(days.map(d => [d, rnd(fc[n][d] || 0)]));
+  return { date, fc: out };
+}
+
+module.exports = { snowReport, snapshot, nice, rnd };

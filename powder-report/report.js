@@ -164,8 +164,12 @@ async function discord(text) {
   const hourNow = +new Date().toLocaleString('en-US', { timeZone: 'America/Denver', hour: 'numeric', hour12: false }) % 24;
   const dailyDue = !DRY && hourNow >= 6 && hourNow < 21 && state.lastReport !== now.date;
   if (REPORT || dailyDue) {
-    if (await discord(Format.snowReport({ date: now.date, days: horizon.slice(0, 7), names: mountains.map(m => m.name), fc, obs, extra: n => Base.label(base[n]), sat, sun, errors }))) {
-      if (!DRY) state.lastReport = now.date;   // only once it's actually delivered; otherwise the next run tries again
+    const days = horizon.slice(0, 7), names = mountains.map(m => m.name);
+    if (await discord(Format.snowReport({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc }))) {
+      if (!DRY) {   // only once it's actually delivered; otherwise the next run tries again
+        state.lastReport = now.date;
+        if (Object.keys(fc).length) state.reportFc = Format.snapshot(now.date, days, names, fc);   // for "Since yesterday:" in the next report
+      }
       summary.push('full report posted');
     } else summary.push('full report not delivered – retrying next run');
   }

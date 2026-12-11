@@ -135,3 +135,21 @@ test('a bad webhook (400) is not retried: one try per message', () => {
   assert.strictEqual(posts.length, msgs.size);
   assert.match(out, /posts failed: Discord: 400 POST webhook;/);
 });
+
+test('the report says how the forecast moved since yesterday, and saves today\'s for tomorrow', () => {
+  const yesterday = new Date(Date.now() - 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+  const days = [...Array(8)].map((_, i) => new Date(Date.now() + (i - 1) * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }));
+  const quiet = Object.fromEntries(days.map(d => [d, 0]));
+  const seed = fresh({ lastReport: yesterday, reportFc: { date: yesterday, fc: { 'Winter Park': quiet, Copper: quiet } } });
+  const { code, out, state, delivered } = live({ FAKE_SNOW_MM: '30' }, { seed });   // ~4.7"/day now, nothing yesterday
+  assert.strictEqual(code, 0, out);
+  const report = delivered.find(c => /Snow report – /.test(c));
+  assert.ok(report, out);
+  assert.match(report, /\n\*\*Since yesterday:\*\* (Winter Park|Copper) ↑\d+" · (Winter Park|Copper) ↑\d+"/);
+  assert.match(report, /\n\*\*Best day to go:\*\* .+ – .+ \d+"/);
+  assert.strictEqual(state.reportFc.date, today());
+  assert.strictEqual(Object.keys(state.reportFc.fc).length, 6);
+  const copper = Object.values(state.reportFc.fc.Copper);   // today is partly over, so only the days after it are whole
+  assert.strictEqual(copper.length, 7);
+  assert.ok(copper.slice(1).every(v => v > 4 && v < 5.5), JSON.stringify(state.reportFc.fc.Copper));
+});
