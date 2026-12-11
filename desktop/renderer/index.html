@@ -151,7 +151,7 @@
 <div class="wrap">
   <header>
     <div><h1>My <span>Life</span></h1><div class="sub" id="dateLine"></div></div>
-    <div><button class="g" id="refresh">↻</button> <button id="cmdBtn">+ Command</button></div>
+    <div><button class="g" id="refresh" aria-label="Refresh" title="Refresh">↻</button> <button id="cmdBtn">+ Command</button></div>
   </header>
 
   <div id="setup" class="card hide"></div>
@@ -169,8 +169,8 @@
   <section id="tab-life" class="hide"></section>
 </div>
 
-<nav><div class="in">
-  <button data-tab="today" class="on">Today</button>
+<nav aria-label="Sections"><div class="in">
+  <button data-tab="today" class="on" aria-current="page">Today</button>
   <button data-tab="ski">Ski</button>
   <button data-tab="bets">Bets & Games</button>
   <button data-tab="pool">Pool</button>
@@ -413,7 +413,7 @@ function card(e, { acts = [], clip = true, todo = false, pills = "" } = {}) {
   let body;
   if (todo) {
     const lines = String(e.description || "").split("\n");
-    body = lines.map((l, i) => /[☐☑]/.test(l) ? `<div class="todo ${l.includes("☑") ? "done" : ""}"><button class="box ${l.includes("☑") ? "on" : ""}" data-todo="${e.id}" data-i="${i}" ${l.includes("☑") ? "disabled" : ""}></button><span>${esc(l.replace(/[☐☑]\s*/, ""))}</span></div>` : "").join("");
+    body = lines.map((l, i) => /[☐☑]/.test(l) ? `<div class="todo ${l.includes("☑") ? "done" : ""}"><button class="box ${l.includes("☑") ? "on" : ""}" data-todo="${e.id}" data-i="${i}" role="checkbox" aria-checked="${l.includes("☑")}" aria-label="${esc(l.replace(/[☐☑]\s*/, "").trim())}" ${l.includes("☑") ? "disabled" : ""}></button><span>${esc(l.replace(/[☐☑]\s*/, ""))}</span></div>` : "").join("");
   } else {
     const d = fmtDesc(e.description);
     const big = clip && richSize(d) > (clip === "tall" ? 30 : 8);
@@ -424,8 +424,11 @@ function card(e, { acts = [], clip = true, todo = false, pills = "" } = {}) {
     ${acts.length ? `<div class="acts">${acts.map(a => `<button class="${a.cls || "g"}" data-act="${a.act}" data-id="${e.id}" ${a.arg ? `data-arg="${esc(a.arg)}"` : ""}>${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`;
 }
 const REG = {};
-const section = (name, html, btn = "") => `<h2><span>${esc(name)}</span>${btn}</h2>${html || '<div class="empty">Nothing right now.</div>'}`;
-const askBtn = (q, label = "Ask Claude") => `<button class="l" data-q="${esc(q)}">${esc(label)}</button>`;
+// an empty section says when something will show up there, and offers the action that adds it (`empty` is trusted HTML)
+const section = (name, html, btn = "", empty = "") => `<h2><span>${esc(name)}</span>${btn}</h2>${html || empty || '<div class="empty">Nothing right now.</div>'}`;
+const emptyMsg = (text, btns = "") => `<div class="empty">${esc(text)}${btns ? `<div class="acts" style="margin-top:8px">${btns}</div>` : ""}</div>`;
+const cmdBtn = (cmd, label, aria = "") => `<button class="g" data-cmd="${cmd}"${aria ? ` aria-label="${esc(aria)}"` : ""}>${esc(label)}</button>`;
+const askBtn = (q, label = "Ask Claude") => `<button class="l" data-q="${esc(q)}" title="${esc(q)}">${esc(label)}</button>`;
 const NOTICE_RE = /^Personal: (picks review|(betting|weekly) recap|powder morning)/i;
 let OLD_NOTICES = [];
 const SOON_LABEL = { pay: "bill", ret: "return", travel: "trip", appt: "appt", renewal: "renewal", yearly: "date", expires: "expires", upkeep: "upkeep" };
@@ -457,10 +460,13 @@ function renderToday() {
     (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(n.summary.replace(/^Claude:?\s*/i, ""))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
-    + section("Today", reminders.map(e => card(e, { acts: doneActs })).join(""), `<button class="l" data-cmd="task">+ Add</button>`)
-    + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), lab = SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ' data-goto="life"' : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
-    + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task">+ Add</button>`)
-    + section("Overdue (last 2 weeks)", overdue.map(e => card(e, { acts: doneActs })).join("") + noticeCard)
+    + section("Today", reminders.map(e => card(e, { acts: doneActs })).join(""), `<button class="l" data-cmd="task" aria-label="Add a reminder for today">+ Add</button>`,
+      emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder")))
+    + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = /^Personal: ⛳ tee time/.test(title(e)), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
+    + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
+      emptyMsg("No open to-dos. Checklists due today or tomorrow show here; tick items off as you go.", cmdBtn("task", "Add a to-do")))
+    + section("Overdue (last 2 weeks)", overdue.map(e => card(e, { acts: doneActs })).join("") + noticeCard, "",
+      `<div class="empty">✓ All caught up. Anything from the last 2 weeks you haven't marked done or dropped shows up here.</div>`)
     + section("Sunday reset", reset ? card(reset, { acts: resetActs }) : `<div class="empty">Posts Sunday at 5:43 PM.</div>`);
 }
 
@@ -497,7 +503,8 @@ function renderSki() {
     + section("Ski days · 2026-27", ikonCard())
     + section("Weekend outlook", outlook ? card(outlook) : `<div class="empty">Posts Thursdays at 4:37 PM (Nov–Apr).</div>`, askBtn("Where should I ski this weekend? Use my weekend outlook and powder alerts.", "Ask Claude"))
     + live
-    + section("Powder", powder.map(e => card(e, { acts: [{ act: "done", label: "Seen", cls: "g" }] })).join(""))
+    + section("Powder", powder.map(e => card(e, { acts: [{ act: "done", label: "Seen", cls: "g" }] })).join(""), "",
+      emptyMsg("No powder alerts right now. One lands here when a big storm is in the forecast or fresh snow fell overnight at your mountains.", askBtn("Any powder coming in the next week at my mountains?", "Check the forecast")))
     + ""   // the raw season log used to show here; the "Ski days" card (life-ext.js) shows it properly
   figLoop();
 }
@@ -518,12 +525,14 @@ function renderBets() {
       <div class="when">${L.sessions} lessons logged${L.last ? " · last: " + esc(L.last.replace(/\(Pocket ID.*$/, "")) : ""}</div>
       <div class="when" style="margin-top:6px">${lesson ? "Tonight's lesson is ready." : "Claude can teach it now, or it posts at 8:37 PM."}</div>
       <div class="acts"><button data-open="bet">Start lesson</button><button class="g" data-open="bettools">Calculators</button></div></div>`)
-    + section("Picks log", picks ? (window.picksLogCard ? picksLogCard(picks) : card(picks)) : "")
+    + section("Picks log", picks ? (window.picksLogCard ? picksLogCard(picks) : card(picks)) : "", "", emptyMsg("No picks logged yet. Picks are logged here with each morning's slate (6:13 AM)."))
     + section("Home-game tickets (4 together)", (drops.map(e => card(e, { acts: [{ act: "done", label: "Seen", cls: "g" }] })).join(""))
       + (tixLines.length ? `<div class="card"><div class="desc">${fmtDesc(tixLines.join("\n"))}</div></div>` : ""),
-      askBtn("Which Broncos or Avs home game is the best value for 4 tickets right now? Use my ticket watch log.", "Ask Claude"))
+      askBtn("Which Broncos or Avs home game is the best value for 4 tickets right now? Use my ticket watch log.", "Ask Claude"),
+      emptyMsg("No ticket price drops right now. When 4 seats together for a Broncos or Avs home game get cheaper, it shows up here."))
     + section("Show watches", WATCH.show.filter(e => !isDone(e)).map(e => card(e, { acts: [{ act: "stopshow", label: "Stop watching" }] })).join("") + shows.map(e => card(e)).join(""),
-      `<button class="l" data-cmd="show">+ Add</button>`);
+      `<button class="l" data-cmd="show" aria-label="Add a show watch">+ Add</button>`,
+      emptyMsg("You're not watching for any shows. Add an artist, comedian or team and you'll get an alert here when a Denver date is announced.", cmdBtn("show", "Watch for a show")));
 }
 
 function renderPool() {
@@ -538,7 +547,9 @@ function renderPool() {
       <div class="desc"><b>CUE:</b> ${esc(POOL_PLANS[poolNum() - 1].cue)}</div>
       <div class="acts"><button data-open="pool">Start session</button><button class="g" data-cmd="poolnights">Set pool nights</button></div></div>`,
       askBtn("Based on my pool log, what should I focus on next session and why?", "Ask Claude"))
-    + section("Recent sessions", recent.length ? `<div class="card"><div class="desc">${fmtDesc(recent.map(l => "- " + l.replace(/\(Pocket ID.*$/, "")).join("\n"))}</div></div>` : "");
+    + section("Recent sessions", recent.length ? `<div class="card"><div class="desc">${fmtDesc(recent.map(l => "- " + l.replace(/\(Pocket ID.*$/, "")).join("\n"))}</div></div>` : "",
+      `<button class="l" data-cmd="pooldone" aria-label="Log a pool session">+ Log</button>`,
+      emptyMsg("No sessions logged yet. After you play, log your games, misses and notes and your last five sessions show up here.", cmdBtn("pooldone", "Log a session")));
 }
 
 function renderLife() {
@@ -556,17 +567,23 @@ function renderLife() {
   const car = LOGS["Personal: car log"];
   const inbox = latest("inbox");
   $("#tab-life").innerHTML =
-    section("Bills due (14 days)", pays.map(e => card(e, { acts: [{ act: "done", label: "Paid", cls: "" }] })).join("") + (bills ? card(bills) : ""), askBtn("What bills and renewals do I have coming up, and which ones aren't on autopay?", "Ask Claude"))
+    section("Bills due (14 days)", pays.map(e => card(e, { acts: [{ act: "done", label: "Paid", cls: "" }] })).join("") + (bills ? card(bills) : ""), askBtn("What bills and renewals do I have coming up, and which ones aren't on autopay?", "Ask Claude"),
+      emptyMsg("No bills due in the next 14 days."))
     + (renew.length ? section("Renewals & trials", renew.map(e => card(e, { acts: [{ act: "done", label: "Decided" }] })).join("")) : "")
-    + section("Returns", rets.map(e => card(e, { acts: [{ act: "done", label: "Returned / keeping", cls: "g" }] })).join(""))
+    + section("Returns", rets.map(e => card(e, { acts: [{ act: "done", label: "Returned / keeping", cls: "g" }] })).join(""), "",
+      emptyMsg("No open return windows. When something you ordered has a return deadline, it shows up here until you return it or decide to keep it."))
     + (deliv ? section("Deliveries today", card(deliv, { clip: false })) : "")
-    + section("Travel & appointments", travel.concat(appts).sort((a, b) => evStart(a) - evStart(b)).map(e => card(e, { acts: doneActs })).join(""))
+    + section("Travel & appointments", travel.concat(appts).sort((a, b) => evStart(a) - evStart(b)).map(e => card(e, { acts: doneActs })).join(""), "",
+      emptyMsg("Nothing booked in the next month. Flights, hotels and appointments show up here with their check-in and leave-by reminders.", cmdBtn("task", "Add an appointment", "Add an appointment or reminder")))
     + section("Price & flight watches", WATCH.price.filter(e => !isDone(e)).map(e => card(e, { acts: [{ act: "bought", label: "Bought it", cls: "" }, { act: "stopprice", label: "Stop watching" }] })).join("")
       + of("prices").filter(e => !isDone(e)).map(e => card(e, { acts: [{ act: "done", label: "Seen", cls: "g" }] })).join(""),
-      `<span><button class="l" data-cmd="price">+ Item</button><button class="l" data-cmd="flight">+ Flight</button></span>`)
-    + section("Birthdays & expirations", yearly.map(e => card(e)).join(""), `<span><button class="l" data-cmd="yearly">+ Date</button><button class="l" data-cmd="expires">+ Expires</button></span>`)
+      `<span><button class="l" data-cmd="price" aria-label="Watch an item's price">+ Item</button><button class="l" data-cmd="flight" aria-label="Watch a flight">+ Flight</button></span>`,
+      emptyMsg("You're not watching any prices. Add an item or a flight from Denver and you'll get an alert here when the price drops.", cmdBtn("price", "Watch an item") + cmdBtn("flight", "Watch a flight")))
+    + section("Birthdays & expirations", yearly.map(e => card(e)).join(""), `<span><button class="l" data-cmd="yearly" aria-label="Add a birthday or yearly date">+ Date</button><button class="l" data-cmd="expires" aria-label="Track an expiration">+ Expires</button></span>`,
+      emptyMsg("No birthdays, anniversaries or expirations in the next month.", cmdBtn("yearly", "Add a birthday") + cmdBtn("expires", "Track an expiration")))
     + section("Home & car", upkeep.map(e => card(e, { acts: doneActs })).join("") + (car ? card(car) : ""),
-      `<span><button class="l" data-cmd="oil">+ Oil change</button><button class="l" data-cmd="home">Home details</button></span>`)
+      `<span><button class="l" data-cmd="oil" aria-label="Log an oil change">+ Oil change</button><button class="l" data-cmd="home">Home details</button></span>`,
+      emptyMsg("No home or car upkeep due in the next month. Seasonal jobs and oil changes show up here when they're coming due."))
     + (inbox ? section("Inbox cleanup", card(inbox)) : "")
     + section("Other", `<div class="card"><div class="acts" style="margin-top:0"><button class="g" data-cmd="task">Add personal reminder or to-do</button><button class="g" data-cmd="donefree">Mark something done</button><button class="g" data-cmd="whostarts">WhoStarts is live</button></div></div>`);
 }
@@ -1233,6 +1250,8 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   Object.keys(TABS).forEach(k => $("#tab-" + k).classList.toggle("hide", k !== tab));
   renderSugs(); location.hash = tab; window.scrollTo(0, 0);
 });
+// screen readers: the selected tab is marked as the current page (bubbles after each tab's own handler, Golf's included)
+document.querySelector("nav").addEventListener("click", () => document.querySelectorAll("nav button[data-tab]").forEach(x => x.classList.contains("on") ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current")));
 // a tab tap always leaves a full page (bet history, a session…), including the Golf tab life-ext.js adds later
 document.querySelector("nav").addEventListener("click", (e) => { if (e.target.closest("button[data-tab]")) closeFull(); }, true);
 

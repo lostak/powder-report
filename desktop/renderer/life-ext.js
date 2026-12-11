@@ -463,12 +463,15 @@ function renderGolf() {
       + foundRows.map(f => `<div class="card"><div class="teamrow"><div><b>${esc(f.time)}</b> · ${esc(f.course)}<div class="when">${esc(dayName(f.date))}${f.rest ? " · " + esc(f.rest.replace(/https?:\/\/\S+/g, "").trim()) : ""}</div></div>
         <a class="l" href="${esc(golfLink(f.rest, f.course))}" target="_blank" rel="noopener">Book ↗</a></div>
         <div class="acts"><button class="l" data-golf="bookedfound" data-v="${esc(JSON.stringify(f))}">I booked it</button></div></div>`).join("")
-      || `<div class="empty">Nothing yet. You'll get a notification when a tee time opens on a day you want. Tap it, then "Book it" to open the course's own tee sheet.</div>`,
+      || `<div class="empty">${!g.courses.length ? "Nothing yet. Add the courses you'd play and the days you want, and open tee times show up here." : !wants.length ? "Nothing yet. Add a day you want to play and your courses are watched for openings that day." : `Nothing yet. You'll get a notification when a tee time opens on a day you want. Tap it, then "Book it" to open the course's own tee sheet.`}</div>`,
       `<button class="l" data-golf="addbooked">+ I booked a tee time myself</button>`)
     + section("Days you want to play", wants.map(w => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="t">${esc(dayName(w.date))}</div>
-        <div class="when">${esc(w.from)}–${esc(w.to)} · ${w.n} player${w.n > 1 ? "s" : ""}${w.at ? " · only " + esc(w.at.replace(/;\s*/g, ", ")) : ""} · ${g.found.filter(f => f.date === w.date).length} found</div></div><button class="l" data-golf="rmwant" data-v="${esc(w.raw)}">Remove</button></div>
-        ${teeTimeline(w, g.found)}</div>`).join(""), `<button class="l" data-golf="addwant">+ Add a day</button>`)
-    + section("Courses you'd play", `<div class="card"><div class="setpick">${g.courses.map(c => `<label>⛳ ${esc(c)} <button class="l" data-golf="rmcourse" data-v="${esc(c)}" style="padding:0 2px">✕</button></label>`).join("") || '<div class="empty">Add the public courses you want watched.</div>'}</div>
+        <div class="when">${esc(w.from)}–${esc(w.to)} · ${w.n} player${w.n > 1 ? "s" : ""}${w.at ? " · only " + esc(w.at.replace(/;\s*/g, ", ")) : ""} · ${g.found.filter(f => f.date === w.date).length} found</div></div><button class="l" data-golf="rmwant" data-v="${esc(w.raw)}" aria-label="Stop watching ${esc(dayName(w.date))}">Remove</button></div>
+        ${teeTimeline(w, g.found)}</div>`).join(""), `<button class="l" data-golf="addwant">+ Add a day</button>`,
+      g.courses.length ? emptyMsg("No days picked yet. Pick a day and a time window and every course you'd play is checked every hour for an opening.", `<button class="g" data-golf="addwant">Pick a day to play</button>`)
+        : emptyMsg("Add a course you'd play first, then pick the days and times you want to play."))
+    + section("Courses you'd play", `<div class="card"><div class="setpick">${g.courses.map(c => `<label>⛳ ${esc(c)} <button class="l" data-golf="rmcourse" data-v="${esc(c)}" aria-label="Stop watching ${esc(c)}" style="padding:0 2px">✕</button></label>`).join("") || '<div class="empty">No courses yet. Add the public courses you\'d play and their tee sheets are watched for the days you pick.</div>'}</div>
+        ${g.courses.length < 3 ? `<div class="when" style="margin-top:10px">Quick add</div><div class="setpick">${GOLF_COURSES.filter(c => !g.courses.includes(c)).slice(0, 4).map(c => `<button class="l" data-golf="quickcourse" data-v="${esc(c)}" aria-label="Watch ${esc(c)}">+ ${esc(c)}</button>`).join("")}</div>` : ""}
         <div class="acts"><button data-golf="addcourse">+ Add a course</button></div>${g.checked ? `<div class="when" style="margin-top:6px">Last checked: ${esc(g.checked)}</div>` : ""}</div>`)
     + section("Season", `<div class="card"><div class="t">${/^open/i.test(g.season) ? "⛳ Courses open" : g.season ? "❄️ Courses closed" : "Season not checked yet"}</div>
         <div class="when">${esc(g.seasonNote || (g.season ? "" : "The watch checks once a day whether your courses are open."))}</div>
@@ -476,6 +479,7 @@ function renderGolf() {
 }
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button[data-golf]"); if (!b) return; const k = b.dataset.golf, v = b.dataset.v;
+  if (k === "quickcourse" && v) { saveGolf(s => { if (!s.courses.includes(v)) s.courses.push(v); }); return; }
   if (k === "addcourse") { const g = golfState(); const left = GOLF_COURSES.filter(c => !g.courses.includes(c));
     const r = await confirmSheet({ heading: "Add a course to watch", fields: [{ label: "Pick a public course", type: "select", options: ["(type one below)", ...left] }, { label: "Or type another course", ph: "e.g. Raccoon Creek (Littleton)" }], ok: "Add" });
     const c = r && (r[1] || (r[0] !== "(type one below)" ? r[0] : "")); if (c) saveGolf(s => { if (!s.courses.includes(c)) s.courses.push(c); }); }
