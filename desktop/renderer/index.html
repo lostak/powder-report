@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Life</title>
+<meta name="claude:search" content="A personal life dashboard app: today's plan, sports picks, nightly betting lessons with live calculators, ski workouts and pool practice sessions. Tap through tabs to check things off and open guided sessions. Phone-style app layout with cards.">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Overpass:wght@400;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root{--bg:#0b1220;--panel:#121b2e;--panel2:#18233a;--line:#25324d;--ink:#e8eef9;--mute:#93a3bf;--acc:#7cc4ff;--btn:#3d8bff;--good:#5ee0a0;--warn:#ffc65c;--bad:#ff7b7b}
@@ -23,6 +24,7 @@
   .desc{font-size:13.5px;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;color:#cdd7ea}
   .desc b{color:var(--ink);font-weight:600}
   .desc.clip{max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
+  .desc.clip.tall{max-height:36em;-webkit-mask-image:linear-gradient(#000 88%,transparent)}
   .more{background:none;color:var(--acc);padding:4px 0;font-size:12.5px}
   .todo{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
   .todo:first-of-type{border-top:0}
@@ -64,6 +66,13 @@
   .tap{cursor:pointer;border-color:#2f4670}
   .tap:active{transform:scale(.99)}
   .tap .go{float:right;color:var(--acc);font-size:13px;font-weight:600}
+  .soon{padding:4px 14px}
+  .soon>*{border-radius:0;box-shadow:none;font-weight:400;display:flex;gap:10px;align-items:baseline;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:9px 0;min-height:40px}
+  .soon>button{cursor:pointer}
+  .soon>*:last-child{border-bottom:0}
+  .soon .d{flex:0 0 3.4em;color:var(--acc);font-weight:600;font-size:13px}
+  .soon .n{flex:1;font-size:14.5px}
+  .soon .k{color:var(--mute);font-size:12px}
   .full{position:fixed;inset:0;background:var(--bg);z-index:12;overflow:auto}
   .full .in{max-width:600px;margin:0 auto;padding:14px 14px 40px}
   .full .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -119,6 +128,9 @@
   .steps span{flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--mute);padding:6px 0;border-radius:8px;background:var(--panel2)}
   .steps span.on{color:#fff;background:var(--btn)}
   .recall{border-color:#6a5a2a}
+  .why{border-color:#2f5a46}
+  .mistakes{border-color:#6a2f2f}
+  .rules{border-color:#2f4670}
   .calc{border-color:#2f4670}
   .calc-f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
   .calc-f label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--mute)}
@@ -404,8 +416,8 @@ function card(e, { acts = [], clip = true, todo = false, pills = "" } = {}) {
     body = lines.map((l, i) => /[☐☑]/.test(l) ? `<div class="todo ${l.includes("☑") ? "done" : ""}"><button class="box ${l.includes("☑") ? "on" : ""}" data-todo="${e.id}" data-i="${i}" ${l.includes("☑") ? "disabled" : ""}></button><span>${esc(l.replace(/[☐☑]\s*/, ""))}</span></div>` : "").join("");
   } else {
     const d = fmtDesc(e.description);
-    const big = clip && richSize(d) > 8;
-    body = d && d !== '<div class="rich"></div>' ? `<div class="desc ${big ? "clip" : ""}" id="${id}">${d}</div>${big ? `<button class="more" data-more="${id}">Show all</button>` : ""}` : "";
+    const big = clip && richSize(d) > (clip === "tall" ? 30 : 8);
+    body = d && d !== '<div class="rich"></div>' ? `<div class="desc ${big ? (clip === "tall" ? "clip tall" : "clip") : ""}" id="${id}">${d}</div>${big ? `<button class="more" data-more="${id}">Show all</button>` : ""}` : "";
   }
   REG[e.id] = e;
   return `<div class="card">${pills}<div class="t">${esc(nice(e))}</div><div class="when">${esc(fmtWhen(e))}</div>${body}
@@ -414,6 +426,10 @@ function card(e, { acts = [], clip = true, todo = false, pills = "" } = {}) {
 const REG = {};
 const section = (name, html, btn = "") => `<h2><span>${esc(name)}</span>${btn}</h2>${html || '<div class="empty">Nothing right now.</div>'}`;
 const askBtn = (q, label = "Ask Claude") => `<button class="l" data-q="${esc(q)}">${esc(label)}</button>`;
+const NOTICE_RE = /^Personal: (picks review|(betting|weekly) recap|powder morning)/i;
+let OLD_NOTICES = [];
+const SOON_LABEL = { pay: "bill", ret: "return", travel: "trip", appt: "appt", renewal: "renewal", yearly: "date", expires: "expires", upkeep: "upkeep" };
+const soonDay = (e) => { const d = evDate(e); return d === localDate(addDays(1)) ? "Tmrw" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }); };
 const doneActs = [{ act: "done", label: "Done", cls: "" }, { act: "drop", label: "Drop" }];
 
 function renderToday() {
@@ -423,16 +439,28 @@ function renderToday() {
   const ALERTK = ["alert", "powder", "tickets", "prices", "shows"];
   const alerts = EV.filter(e => ALERTK.includes(kindOf(e)) && !isDone(e) && Date.now() - new Date(e.created || evStart(e)) < 48 * 3600e3);
   const reminders = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !alerts.includes(e) && !isDone(e) && onDay(e, t)).sort((a, b) => evStart(a) - evStart(b));
-  const overdue = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && !isDone(e) && evDate(e) < t && kindOf(e) !== "yearly").sort((a, b) => evStart(a) - evStart(b));
+  const overdueAll = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && !isDone(e) && evDate(e) < t && kindOf(e) !== "yearly").sort((a, b) => evStart(a) - evStart(b));
+  // read-once notices (picks reviews, weekly recaps) older than yesterday fold into one card instead of a wall of "overdue"
+  const yest = localDate(addDays(-1));
+  OLD_NOTICES = overdueAll.filter(e => NOTICE_RE.test(e.summary || "") && evDate(e) < yest);
+  const overdue = overdueAll.filter(e => !OLD_NOTICES.includes(e));
+  const noticeCard = OLD_NOTICES.length ? `<div class="card"><b>${OLD_NOTICES.length} older notice${OLD_NOTICES.length === 1 ? "" : "s"}</b>
+    <div class="when">Picks reviews, recaps and powder mornings. Nothing to do on these: open one to read it, or clear them all.</div>
+    <details><summary class="when">Show them</summary>${OLD_NOTICES.map(e => card(e, { acts: [{ act: "done", label: "Read" }] })).join("")}</details>
+    <div class="acts"><button data-cmd="clearnotices">Mark all read</button></div></div>` : "";
+  // a quick look ahead: bills, return deadlines, trips and dated reminders in the next 3 days
+  const in3 = localDate(addDays(3));
+  const soon = EV.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && evDate(e) > t && evDate(e) <= in3).sort((a, b) => evStart(a) - evStart(b)).slice(0, 8);
   const reset = latest("reset");
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
   $("#tab-today").innerHTML =
     (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(n.summary.replace(/^Claude:?\s*/i, ""))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
-    + section("Morning brief", brief ? card(brief, { clip: false }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
+    + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
     + section("Today", reminders.map(e => card(e, { acts: doneActs })).join(""), `<button class="l" data-cmd="task">+ Add</button>`)
+    + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), lab = SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ' data-goto="life"' : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task">+ Add</button>`)
-    + section("Overdue (last 2 weeks)", overdue.map(e => card(e, { acts: doneActs })).join(""))
+    + section("Overdue (last 2 weeks)", overdue.map(e => card(e, { acts: doneActs })).join("") + noticeCard)
     + section("Sunday reset", reset ? card(reset, { acts: resetActs }) : `<div class="empty">Posts Sunday at 5:43 PM.</div>`);
 }
 
@@ -1048,6 +1076,7 @@ function wireCalcs(root) {
 
 // Split the lesson description into its labeled parts
 const LESSON_LABELS = [["recall", /^RECALL:/], ["head", /^LESSON \d+ OF 20:/], ["idea", /^THE IDEA:/], ["math", /^THE MATH:/], ["example", /^REAL EXAMPLE:/], ["exercise", /^2-MINUTE EXERCISE:/],
+  ["why", /^WHY IT MATTERS:/], ["mistakes", /^COMMON MISTAKES:/], ["rules", /^RULES OF THUMB:/], ["deeper", /^GO DEEPER:/],
   ["review", /^REVIEW:/], ["done", /^DONE\?/], ["answer", /^RECALL ANSWER:/], ["sources", /^Sources:/]];
 function parseLesson(desc) {
   const lines = String(desc || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").split("\n");
@@ -1084,7 +1113,8 @@ function openBet() {
       <input id="rIn" placeholder="Your answer" value="${esc(st.recall || "")}" style="margin-top:10px">
       <div class="acts"><button class="g" id="rShow">Reveal answer</button>${sample ? `<button class="g" id="rCheck">Check my answer</button>` : ""}</div>
       <div class="lessonbox hide" id="rAns" style="margin-top:8px"><b>Answer:</b> ${esc(P.answer || "Not in tonight's lesson.")}</div><div class="lessonbox" id="rFb"></div></div>` : ""}
-    ${P ? sec("The idea", P.idea) + (P.math ? `<div class="card mono"><div class="when">The math</div><div class="lessonbox">${esc(P.math)}</div></div>` : "") + sec("Real example", P.example) + (P.review ? sec("Review of your picks", P.review) : "")
+    ${P ? sec("Why it matters", P.why, "why") + sec("The idea", P.idea) + (P.math ? `<div class="card mono"><div class="when">The math</div><div class="lessonbox">${esc(P.math)}</div></div>` : "") + sec("Real example", P.example)
+      + sec("Common mistakes", P.mistakes, "mistakes") + sec("Rules of thumb", P.rules, "rules") + (P.review ? sec("Review of your picks", P.review) : "")
       : `<div class="card"><div class="lessonbox" id="lBody"><span class="empty">Tonight's lesson posts at 8:37 PM. Want it now?</span></div><div class="acts"><button id="lTeach">Have Claude teach it now</button></div></div>`}
     <h2><span>Try it: live calculator</span></h2>
     <div class="when" style="margin:0 4px">Change any number. Prices take American (-110, +186) or decimal (2.86).</div>
@@ -1094,6 +1124,7 @@ function openBet() {
       ${sample ? `<div class="acts"><button class="g" id="xCheck">Check with Claude</button></div><div class="lessonbox" id="xFb"></div>` : ""}</div>` : ""}
     <div class="card"><div class="when">Quiz me</div><div class="lessonbox" id="qQ">${sample ? "Get a fresh numeric question on this lesson." : "Quizzes need Claude, which isn't available in this view."}</div>
       ${sample ? `<input id="qIn" class="hide" placeholder="Your answer" style="margin-top:10px"><div class="acts"><button class="g" id="qNew">New question</button><button class="g hide" id="qGo">Grade it</button></div><div class="lessonbox" id="qFb"></div>` : ""}</div>
+    ${P?.deeper ? `<div class="card deeper"><div class="when">Go deeper</div><div class="lessonbox">${fmtDesc(P.deeper)}</div></div>` : ""}
     <details class="card"><summary class="when">All calculators</summary>${Object.keys(CALCS).filter(k => k !== ck).map(k => calcCard(k)).join("")}</details>
     <div class="acts"><button id="bDone" style="flex:1;padding:14px">Done: log it with my answers</button><button class="g" data-cmd="betrepeat">Repeat this one</button></div>
     ${srcs.length ? `<div class="when" style="margin:12px 4px">Sources: ${srcs.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/, "").split("/")[0])}</a>`).join(" · ")}</div>` : ""}`);
@@ -1123,7 +1154,7 @@ function openBet() {
   f.querySelector("#bDone").onclick = () => { save(); const bits = [st.recall ? "recall: " + st.recall : "", st.ex ? "exercise: " + st.ex : ""].filter(Boolean).join("; "); CMDS.betdone(bits); };
   f.querySelector("#lTeach")?.addEventListener("click", async (e) => {
     const box = f.querySelector("#lBody");
-    const prompt = `Teach lesson ${n} of 20, "${name}", to Bradley, an experienced bettor who works professionally with betting markets and bets in Colorado on FanDuel, DraftKings and bet365 (table tennis, NFL/college football, NHL). Precise and quantitative, no basics padding. If his picks log has relevant numbers, use them (search_calendar "picks log"); otherwise use a realistic example and say it's illustrative. About 300 words, plain text with these labels on their own lines: THE IDEA:, THE MATH:, REAL EXAMPLE:, 2-MINUTE EXERCISE:. No markdown.`;
+    const prompt = `Teach lesson ${n} of 20, "${name}", to Bradley, an experienced bettor who works professionally with betting markets and bets in Colorado on FanDuel, DraftKings and bet365 (table tennis, NFL/college football, NHL). Precise and quantitative, no basics padding. If his picks log has relevant numbers, use them (search_calendar "picks log"); otherwise use a realistic example and say it's illustrative. Teach it properly: explain why it works, not only the rule. About 550 words, plain text with these labels on their own lines: WHY IT MATTERS:, THE IDEA:, THE MATH: (worked step by step), REAL EXAMPLE:, COMMON MISTAKES: (3 short lines), RULES OF THUMB: (3 short lines), 2-MINUTE EXERCISE:, GO DEEPER: (1–2 reputable links). No markdown.`;
     if (!sample && window.lifeDesktop) { window.lifeDesktop.openClaude(prompt.replace("(search_calendar \"picks log\")", "(my Google Calendar event \"Personal: picks log\")")); box.textContent = "Opened Claude to teach it."; return; }
     if (!sample) { box.textContent = "Asking Claude isn't available in this view."; return; }
     e.target.disabled = true; box.textContent = "Writing tonight's lesson…";
@@ -1139,6 +1170,14 @@ const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTool
 
 // ============ commands (same wording as your Pocket voice commands) ============
 const CMDS = {
+  clearnotices: async () => {
+    const list = OLD_NOTICES.slice(); if (!list.length) return;
+    const ok = await confirmSheet({ heading: `Mark ${list.length} older notices read?`, body: "They stay on your calendar with a ✅.", ok: "Mark all read" });
+    if (!ok) return;
+    let n = 0;
+    for (const e of list) { try { await updateEvent(e.id, { summary: "✅ " + title(e), description: `DONE ${today()} – read (Life app)\n` + (e.description || ""), useDefaultReminders: false }); n++; } catch (err) { toast(writeErr(err)); break; } }
+    if (n) { toast(`Marked ${n} read.`); reload(true); }
+  },
   task: async () => { const v = await confirmSheet({ heading: "Add a personal reminder or to-do", fields: [{ label: "What (add a day/time for a reminder; leave it off for a to-do)", ph: "pick up dry cleaning Saturday 10am", required: true }], ok: "Add", note: "Goes to your Pocket processor, same as saying \"personal …\"." }); if (v) queue(v[0]); },
   donefree: async () => { const v = await confirmSheet({ heading: "Mark something done", fields: [{ label: "What did you finish?", ph: "dry cleaning", required: true }], ok: "Mark done" }); if (v) queue("done: " + v[0]); },
   skidone: async () => { const v = await confirmSheet({ heading: "Log tonight's ski workout", fields: [{ label: "Notes (optional)", type: "textarea", ph: "legs burned on the wall sit" }], ok: "Log it" }); if (v) queue("did ski workout" + (v[0] ? ": " + v[0] : "")); },
@@ -1175,6 +1214,7 @@ document.addEventListener("click", (ev) => {
   if (b.dataset.more) { const d = document.getElementById(b.dataset.more); d.classList.remove("clip"); b.remove(); return; }
   if (b.dataset.todo) return toggleTodo(REG[b.dataset.todo], +b.dataset.i);
   if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.();
+  if (b.dataset.goto) { document.querySelector(`nav button[data-tab="${b.dataset.goto}"]`)?.click(); scrollTo(0, 0); return; }
   if (b.dataset.q && fullEl) closeFull();
   if (b.dataset.act) return ACTS[b.dataset.act]?.(REG[b.dataset.id]);
   if (b.dataset.q) return ask(b.dataset.q);
@@ -1258,10 +1298,11 @@ const LOAD_TIMEOUT = 120e3;
 const AFTER_RELOAD = [];                 // other views (bet history, …) re-read their data here after each load
 const busyTyping = () => { const a = document.activeElement; return !!a && (a.matches?.("input,textarea,select") || a.isContentEditable); };
 function freshLine() {
-  const day = new Date().toLocaleDateString([], { timeZone: TZ, weekday: "long", month: "long", day: "numeric" });
+  const narrow = innerWidth < 520;   // phones: "Thu, Dec 10 · 11:52 PM" fits on one line next to the header buttons
+  const day = new Date().toLocaleDateString([], { timeZone: TZ, weekday: narrow ? "short" : "long", month: narrow ? "short" : "long", day: "numeric" });
   const at = lastLoad ? new Date(lastLoad).toLocaleTimeString([], { timeZone: TZ, hour: "numeric", minute: "2-digit" }) : "";
   const el = $("#dateLine"); if (!el) return;
-  el.innerHTML = esc(day) + (loadFail ? ` · <span style="color:var(--warn)">⚠ couldn't refresh${at ? ", showing " + esc(at) : ""} – tap ↻</span>` : at ? ` · updated ${esc(at)}` : "");
+  el.innerHTML = esc(day) + (loadFail ? ` · <span style="color:var(--warn)">⚠ couldn't refresh${at ? ", showing " + esc(at) : ""} – tap ↻</span>` : at ? (narrow ? ` · ${esc(at)}` : ` · updated ${esc(at)}`) : "");
   el.title = loadFail ? calErr(loadFail) : "";
 }
 async function reload(refresh = true) {
