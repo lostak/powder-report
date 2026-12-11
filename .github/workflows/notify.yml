@@ -17,7 +17,22 @@ jobs:
         run: |
           node -e '
             const e = process.env, text = e.TEXT || "";
-            const post = async (url, body) => { if (!url) return "skipped"; const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return r.ok ? "ok" : "failed " + r.status; };
+            // 3 tries: Discord 429s (wait its Retry-After, max 10 s), 5xx and network errors are retried; other 4xx are not.
+            const post = async (url, body) => {
+              if (!url) return "skipped";
+              let res = "failed";
+              for (let i = 0; i < 3; i++) {
+                let r;
+                try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }); }
+                catch (err) { res = "failed (network)"; await new Promise(ok => setTimeout(ok, 1000 * 3 ** i)); continue; }
+                if (r.ok) return "ok";
+                res = "failed " + r.status;
+                if (r.status !== 429 && r.status < 500) break;
+                const after = parseFloat(r.headers.get("retry-after"));
+                await new Promise(ok => setTimeout(ok, Math.min(Number.isFinite(after) ? after * 1000 : 1000 * 3 ** i, 10000)));
+              }
+              return res;
+            };
             (async () => {
               const d = await post(e.DISCORD, { content: text.replace(/\*([^*\n]+)\*/g, "**$1**").slice(0, 1990) });
               console.log("discord:", d);

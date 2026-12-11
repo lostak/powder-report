@@ -76,12 +76,23 @@ async function overnightSnow(ms) {
 }
 
 // Post to Discord (DISCORD_WEBHOOK_URL). *bold* becomes Discord **bold**. (Slack was retired Nov 9, 2026.)
-async function slack(text) {
-  if (DRY) { log('  (dry) would post:\n' + text.split('\n').map(l => '    ' + l).join('\n')); return; }
-  const d = process.env.DISCORD_WEBHOOK_URL;
-  if (!d) throw new Error('DISCORD_WEBHOOK_URL not set');
-  const post = async (url, body, name) => { if (!url) return; const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(name + ' post failed ' + r.status); };
-  await post(d, { content: text.replace(/\*([^*\n]+)\*/g, '**$1**').slice(0, 1990) }, 'Discord');
+// Retries 429 (honoring Discord's Retry-After), 5xx and timeouts. Never throws: a post that still fails is logged and
+// returns false, so the caller leaves that alert unmarked (the next run, 5 minutes later, tries again) and the rest of
+// the run — other alerts, the state file — still goes through.
+const postErrors = [];
+async function discord(text) {
+  if (DRY) { log('  (dry) would post:\n' + text.split('\n').map(l => '    ' + l).join('\n')); return true; }
+  const url = process.env.DISCORD_WEBHOOK_URL;
+  try {
+    if (!url) throw new Error('DISCORD_WEBHOOK_URL not set');
+    await Net.request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text.replace(/\*([^*\n]+)\*/g, '**$1**').slice(0, 1990) }) });
+    return true;
+  } catch (e) {
+    const msg = String(e.message).replace(/https:\/\/\S+/g, 'webhook');   // never log the webhook URL (it is the secret)
+    postErrors.push(`Discord: ${msg.slice(0, 80)}`);
+    log(`Discord post failed (${msg.slice(0, 80)}): ${text.split('\n')[0].slice(0, 80)}`);
+    return false;
+  }
 }
 
 (async () => {
@@ -124,7 +135,7 @@ async function slack(text) {
     if (prev && s.best.in < prev.in + T.reAlertInches) continue;
     if (inQuiet(Q.forecastFrom, Q.forecastTo)) { summary.push(`holding forecast alert for ${s.label} until morning`); continue; }
     const rows = Object.entries(s.per).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${rnd(v)}"`).join(' · ');
-    await slack(`🚨 *POWDER ${prev ? 'UPDATE' : 'ALERT'} – ${s.label} – ${s.best.name} ${Math.round(s.best.in)}"*\n*Forecast (NWS):* ${rows}\n_Overnight snow counts toward the next day. Check the resort report the morning of._`);
+    if (!await discord(`🚨 *POWDER ${prev ? 'UPDATE' : 'ALERT'} – ${s.label} – ${s.best.name} ${Math.round(s.best.in)}"*\n*Forecast (NWS):* ${rows}\n_Overnight snow counts toward the next day. Check the resort report the morning of._`)) { summary.push(`forecast alert for ${s.label} not delivered – retrying next run`); continue; }
     state.alerts[s.key] = { in: s.best.in, at: new Date().toISOString() };
     summary.push(`alerted ${s.label}: ${s.best.name} ${rnd(s.best.in)}"`);
     await calEvent(`Personal: powder alert${prev ? ' UPDATE' : ''} – ${s.label} – ${s.best.name} ${Math.round(s.best.in)}"`, `FORECAST: ${s.best.name} ${rnd(s.best.in)}"\n${rows}\nBEST DAY TO GO: ${s.label}\nPOWDER-ALERT: ${s.key}\nSource: NWS gridpoint snowfall`);
@@ -142,26 +153,28 @@ async function slack(text) {
     const [top, o] = pow[0];
     const rows = Object.entries(obs).filter(([, x]) => x.newSnow >= 3).sort((a, b) => b[1].newSnow - a[1].newSnow).map(([n, x]) => `${n} +${Math.round(x.newSnow)}"${Base.current(base[n]) ? ` (base ${base[n].base}")` : ''}`).join(' · ');
     const link = (mountains.find(m => m.name === top) || {}).snowReport || '';
-    await slack(`🚨 *POWDER DAY – ${top} ${Math.round(o.newSnow)}" OVERNIGHT*\n*Snow stake nearest each mountain (SNOTEL, last 24 h):* ${rows}\n${link}\n_Confirm on the resort's snow report, then go._`);
-    state.powderDays[now.date] = { top, in: o.newSnow };
-    summary.push(`powder day: ${top} +${rnd(o.newSnow)}"`);
-    await calEvent(`Personal: powder day – ${top} ${Math.round(o.newSnow)}" overnight`, `${rows}\n${link}\nPOWDER-DAY: ${now.date}\nSource: SNOTEL snow depth change, last 24 h`);
+    if (await discord(`🚨 *POWDER DAY – ${top} ${Math.round(o.newSnow)}" OVERNIGHT*\n*Snow stake nearest each mountain (SNOTEL, last 24 h):* ${rows}\n${link}\n_Confirm on the resort's snow report, then go._`)) {
+      state.powderDays[now.date] = { top, in: o.newSnow };
+      summary.push(`powder day: ${top} +${rnd(o.newSnow)}"`);
+      await calEvent(`Personal: powder day – ${top} ${Math.round(o.newSnow)}" overnight`, `${rows}\n${link}\nPOWDER-DAY: ${now.date}\nSource: SNOTEL snow depth change, last 24 h`);
+    } else summary.push('powder day not delivered – retrying next run');
   }
   // 2b) full report on demand (Pocket / Discord "snow report") or on the daily schedule
   // Daily report: the first run after 6 AM each day (robust to late/missed runs), or on demand (--report).
   const hourNow = +new Date().toLocaleString('en-US', { timeZone: 'America/Denver', hour: 'numeric', hour12: false }) % 24;
   const dailyDue = !DRY && hourNow >= 6 && hourNow < 21 && state.lastReport !== now.date;
   if (REPORT || dailyDue) {
-    if (!DRY) state.lastReport = now.date;
-    await slack(Format.snowReport({ date: now.date, days: horizon.slice(0, 7), names: mountains.map(m => m.name), fc, obs, extra: n => Base.label(base[n]), sat, sun, errors }));
-    summary.push('full report posted');
+    if (await discord(Format.snowReport({ date: now.date, days: horizon.slice(0, 7), names: mountains.map(m => m.name), fc, obs, extra: n => Base.label(base[n]), sat, sun, errors }))) {
+      if (!DRY) state.lastReport = now.date;   // only once it's actually delivered; otherwise the next run tries again
+      summary.push('full report posted');
+    } else summary.push('full report not delivered – retrying next run');
   }
   // 3) errors (once a day at most)
   if (errors.length && !DRY && process.env.DISCORD_WEBHOOK_URL && !Object.keys(fc).length && state.lastErrorDay !== now.date) {
-    await slack('⚠️ Powder report could not read any forecasts: ' + errors.join('; ')); state.lastErrorDay = now.date;
+    if (await discord('⚠️ Powder report could not read any forecasts: ' + errors.join('; '))) state.lastErrorDay = now.date;
   }
   const most = mountains.filter(m => fc[m.name]).map(m => ({ n: m.name, v: Math.max(...horizon.map(d => fc[m.name][d] || 0)) })).sort((a, b) => b.v - a.v)[0];
-  log(`forecasts: ${Object.keys(fc).length}/${mountains.length} mountains; snotel: ${Object.keys(obs).length}; ${summary.join('; ') || 'nothing to alert'}; most in 7 days: ${most ? `${most.n} ${rnd(most.v)}"` : '–'}; errors: ${errors.join('; ') || 'none'}`);
+  log(`forecasts: ${Object.keys(fc).length}/${mountains.length} mountains; snotel: ${Object.keys(obs).length}; ${summary.join('; ') || 'nothing to alert'}; most in 7 days: ${most ? `${most.n} ${rnd(most.v)}"` : '–'}; errors: ${errors.join('; ') || 'none'}${postErrors.length ? `; posts failed: ${postErrors.join('; ')}` : ''}`);
   fs.mkdirSync('state', { recursive: true });
   fs.writeFileSync(STATE, JSON.stringify(state, null, 1));
 })().catch(e => { console.error(e); process.exit(1); });

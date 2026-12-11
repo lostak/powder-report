@@ -74,3 +74,64 @@ test('a re-mapped NWS grid (cached URL now 404s) is looked up again', () => {
   assert.match(out, /forecasts: 6\/6 mountains/);
   assert.match(state.grid[key], /gridpoints\/BOU\//);
 });
+
+// ---------- live posting (no --dry): a fake Discord webhook, see FAKE_DISCORD_FAIL in fake-fetch.js ----------
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+const fresh = (extra = {}) => ({ grid: {}, alerts: {}, powderDays: {}, snotel: null, lastReport: today(), ...extra });   // daily report already out
+function live(env, { args = [], seed = fresh() } = {}) {
+  const logFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'posts-')), 'posts.jsonl');
+  const r = run({ DISCORD_WEBHOOK_URL: 'https://discord.test/api/webhooks/1/SECRET', FAKE_POST_LOG: logFile, ...env }, args, seed);
+  const posts = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
+  fs.rmSync(path.dirname(logFile), { recursive: true, force: true });
+  return { ...r, posts, delivered: posts.filter(p => p.status < 300).map(p => p.content) };
+}
+const STORM = { FAKE_SNOW_MM: '30', FAKE_NEW_IN: '9' };
+
+test('Discord rate-limits (429): the posts are retried and each alert lands once', () => {
+  const { out, code, state, posts, delivered } = live({ ...STORM, FAKE_DISCORD_FAIL: '2', FAKE_DISCORD_STATUS: '429' });
+  assert.strictEqual(code, 0, out);
+  assert.deepStrictEqual(posts.slice(0, 2).map(p => p.status), [429, 429]);
+  assert.strictEqual(delivered.filter(c => /POWDER ALERT – .+ weekend/.test(c)).length, 1);
+  assert.strictEqual(delivered.filter(c => /POWDER DAY/.test(c)).length, 1);
+  assert.match(delivered.find(c => /POWDER DAY/.test(c)), /\*\*POWDER DAY – .+\*\*/, '*bold* becomes Discord **bold**');
+  assert.ok(Object.keys(state.alerts).length >= 1);
+  assert.strictEqual(state.powderDays[today()].in, 9);
+  assert.doesNotMatch(out, /posts failed/);
+});
+
+test('Discord down: the run still finishes, nothing is marked sent, and the next run delivers', () => {
+  const down = live({ ...STORM, FAKE_DISCORD_FAIL: 'always' }, { args: ['--report'], seed: fresh({ lastReport: '2000-01-01' }) });
+  assert.strictEqual(down.code, 0, down.out);
+  assert.strictEqual(down.delivered.length, 0);
+  assert.deepStrictEqual(down.state.alerts, {}, 'undelivered forecast alert not remembered');
+  assert.deepStrictEqual(down.state.powderDays, {}, 'undelivered powder day not remembered');
+  assert.strictEqual(down.state.lastReport, '2000-01-01', 'undelivered report not marked done');
+  assert.strictEqual(Object.keys(down.state.grid).length, 6, 'the rest of the state is still saved');
+  assert.match(down.out, /posts failed: Discord: 503 POST webhook \(after 3 tries\)/);
+  assert.match(down.out, /forecast alert for .+ not delivered – retrying next run/);
+  assert.doesNotMatch(down.out, /SECRET/, 'the webhook URL is never logged');
+
+  const back = live(STORM, { args: ['--report'], seed: down.state });
+  assert.strictEqual(back.code, 0, back.out);
+  assert.ok(back.delivered.some(c => /POWDER ALERT/.test(c)));
+  assert.ok(back.delivered.some(c => /POWDER DAY/.test(c)));
+  assert.ok(back.delivered.some(c => /Snow report – /.test(c)));
+  assert.strictEqual(back.state.lastReport, today());
+});
+
+test('a delivered alert is not posted again on the next run (same forecast)', () => {
+  const first = live(STORM);
+  assert.ok(first.delivered.length >= 2, first.out);
+  const second = live(STORM, { seed: first.state });
+  assert.strictEqual(second.code, 0, second.out);
+  assert.deepStrictEqual(second.delivered, []);
+  assert.match(second.out, /nothing to alert/);
+});
+
+test('a bad webhook (400) is not retried: one try per message', () => {
+  const { code, out, posts } = live({ ...STORM, FAKE_DISCORD_FAIL: 'always', FAKE_DISCORD_STATUS: '400' });
+  assert.strictEqual(code, 0, out);
+  const msgs = new Set(posts.map(p => p.content));
+  assert.strictEqual(posts.length, msgs.size);
+  assert.match(out, /posts failed: Discord: 400 POST webhook;/);
+});
