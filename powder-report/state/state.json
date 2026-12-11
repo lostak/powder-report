@@ -854,24 +854,24 @@
  "lastReport": "2026-12-11",
  "base": {
   "v": 2,
-  "at": 1796998031712,
+  "at": 1797008879558,
   "by": {
    "Winter Park": {
     "base": 19,
     "summit": 19,
-    "asOf": "09 Dec 2026",
+    "asOf": "11 Dec 2026",
     "url": "https://www.skiresort.info/ski-resort/winter-park-resort/snow-report/"
    },
    "Copper": {
     "base": 2,
     "summit": 18,
-    "asOf": "09 Dec 2026",
+    "asOf": "11 Dec 2026",
     "url": "https://www.skiresort.info/ski-resort/copper-mountain/snow-report/"
    },
    "A-Basin": {
     "base": 2,
     "summit": 18,
-    "asOf": "09 Dec 2026",
+    "asOf": "11 Dec 2026",
     "url": "https://www.skiresort.info/ski-resort/arapahoe-basin/snow-report/"
    },
    "Eldora": {
@@ -880,13 +880,13 @@
    "Steamboat": {
     "base": 11,
     "summit": 20,
-    "asOf": "10 Dec 2026",
+    "asOf": "11 Dec 2026",
     "url": "https://www.skiresort.info/ski-resort/steamboat/snow-report/"
    },
    "Aspen Snowmass": {
     "base": 14,
     "summit": 31,
-    "asOf": "10 Dec 2026",
+    "asOf": "11 Dec 2026",
     "url": "https://www.skiresort.info/ski-resort/snowmass/snow-report/"
    }
   }
