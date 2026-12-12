@@ -329,12 +329,32 @@ async function loadGolf(refresh) {
   else if (local) GOLF = { ...(found || {}), id: found?.id || local.id, summary: "Personal: golf watch", description: local.description };
   else GOLF = found;
 }
+// A watch's price cap ("watch Sat 7-11 for 4 under $50") is its own line next to the WANT line:
+//   WANT: 2026-12-12 07:00-11:00 4 players at Kennedy
+//   MAX PRICE: 2026-12-12 07:00-11:00 $50
+// not a suffix on WANT, because a golf-watcher from before caps reads WANT lines strictly (anything after the courses makes
+// it skip the whole watch) but keeps lines it doesn't know. A cap written on the WANT line itself ("4 players under $50",
+// "max $50", "$50 or less") is read too, and saved back as a MAX PRICE line. The cap is per player, like the tee sheets' prices.
+const GOLF_CAP_IN = /\s+(?:(?:under|max|below|up to|<=?|≤)\s*\$\s*(\d+(?:\.\d+)?)|\$\s*(\d+(?:\.\d+)?)\s+or\s+(?:less|under))(?=\s|$)/i;
+const GOLF_WANT = /^\s*WANT:\s*(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s+(\d)\s*players?(?:\s+(?:at|only)\s+(.+?))?\s*$/i;
+const golfWin = (date, from, to) => `${date} ${from.padStart(5, "0")}-${to.padStart(5, "0")}`;
+const golfMoney = (n) => "$" + (Number.isInteger(n) ? n : n.toFixed(2));
+function golfWants(d) {
+  const caps = {};
+  for (const m of d.matchAll(/^\s*MAX PRICE:\s*(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s+\$?\s*(\d+(?:\.\d+)?)/gim)) if (+m[4] > 0) caps[golfWin(m[1], m[2], m[3])] = +m[4];
+  return d.split("\n").filter(l => /^\s*WANT:/i.test(l)).map(l => {
+    const c = l.match(GOLF_CAP_IN), m = (c ? l.replace(c[0], "") : l).match(GOLF_WANT); if (!m) return null;
+    const max = c ? +(c[1] || c[2]) : caps[golfWin(m[1], m[2], m[3])];
+    // a WANT may name its own courses ("… 4 players at Kennedy"): that day is watched at those courses only
+    return { date: m[1], from: m[2], to: m[3], n: +m[4], at: m[5] || "", max: max > 0 ? max : null, raw: l.trim() };
+  }).filter(Boolean);
+}
+const golfLines = (w) => [`WANT: ${w.date} ${w.from}-${w.to} ${w.n} player${w.n > 1 ? "s" : ""}${w.at ? " at " + w.at : ""}`, w.max > 0 ? `MAX PRICE: ${golfWin(w.date, w.from, w.to)} ${golfMoney(+w.max)}` : ""];
 function golfState() {
   const d = String(GOLF?.description || ""), L = (re) => [...d.matchAll(re)];
   return {
     courses: L(/^\s*COURSE:\s*(.+?)\s*$/gm).map(m => m[1]),
-    // a WANT may name its own courses ("… 4 players at Kennedy"): that day is watched at those courses only
-    wants: L(/^\s*WANT:\s*(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s+(\d)\s*players?(?:\s+(?:at|only)\s+(.+?))?\s*$/gim).map(m => ({ date: m[1], from: m[2], to: m[3], n: +m[4], at: m[5] || "", raw: m[0].trim() })),
+    wants: golfWants(d),
     found: L(/^\s*FOUND:\s*(\d{4}-\d{2}-\d{2})\s+(.+?)\s+(\d{1,2}:\d{2}\s*[AP]M)(.*)$/gim).map(m => ({ date: m[1], course: m[2], time: m[3], rest: m[4].trim() })),
     checked: (d.match(/^\s*LAST CHECKED:\s*(.+)$/m) || [])[1] || "",
     season: (d.match(/^\s*SEASON:\s*(.+)$/m) || [])[1] || "", seasonNote: (d.match(/^\s*SEASON-NOTE:\s*(.+)$/m) || [])[1] || "",
@@ -344,7 +364,7 @@ async function saveGolf(mut) {
   if (!GOLF) { const l = golfLocal(); if (l) GOLF = { id: l.id, description: l.description }; }
   const s = golfState(); mut(s);
   const body = ["Tee-time watch for the Life app. The tee-time task checks these courses for the WANT days and adds FOUND lines.",
-    ...s.courses.map(c => "COURSE: " + c), ...s.wants.map(w => `WANT: ${w.date} ${w.from}-${w.to} ${w.n} player${w.n > 1 ? "s" : ""}${w.at ? " at " + w.at : ""}`),
+    ...s.courses.map(c => "COURSE: " + c), ...s.wants.flatMap(golfLines),
     ...s.found.map(f => `FOUND: ${f.date} ${f.course} ${f.time}${f.rest ? " " + f.rest : ""}`), s.season ? "SEASON: " + s.season : "", s.seasonNote ? "SEASON-NOTE: " + s.seasonNote : "", s.checked ? "LAST CHECKED: " + s.checked : "", "GOLF-WATCH"].filter(Boolean).join("\n");
   GOLF = { ...(GOLF || {}), summary: "Personal: golf watch", description: body }; golfKeep(GOLF);
   if (tab === "golf") renderGolf();
@@ -414,13 +434,14 @@ function wantSheet() {
   return new Promise(res => {
     const bg = document.createElement("div"); bg.className = "sheetbg";
     const row = (d = today(), f = "07:00", t = "11:00") => `<div class="wrow" style="display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:6px;align-items:end;margin-top:6px">
-      <div><label>Day</label><input type="date" class="wd" value="${d}"></div><div><label>From</label><input type="time" class="wf" value="${f}"></div>
-      <div><label>To</label><input type="time" class="wt" value="${t}"></div><button class="l wx" style="padding:6px">✕</button></div>`;
+      <div style="min-width:0"><label>Day</label><input type="date" class="wd" value="${d}" style="min-width:0;width:100%;padding-left:6px;padding-right:4px"></div><div style="min-width:0"><label>From</label><input type="time" class="wf" value="${f}" style="min-width:0;width:100%;padding-left:6px;padding-right:4px"></div>
+      <div style="min-width:0"><label>To</label><input type="time" class="wt" value="${t}" style="min-width:0;width:100%;padding-left:6px;padding-right:4px"></div><button class="l wx" style="padding:6px">✕</button></div>`;
     bg.innerHTML = `<div class="sheet"><div class="t" style="font-size:17px">Tee times to watch for</div>
       <div class="note">Add as many days and time windows as you like (two windows on one day is fine).</div>
       <div class="wrows">${row()}</div>
       <div class="acts" style="margin-top:8px"><button class="l wadd">+ Another day or time</button><button class="l wsame">+ Same times, next day</button></div>
-      <label>Players</label><select class="wn"><option>2</option><option>1</option><option>3</option><option>4</option></select>
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;align-items:end"><div><label>Players</label><select class="wn"><option>2</option><option>1</option><option>3</option><option>4</option></select></div>
+        <div><label>Max price a player (optional)</label><input type="number" class="wmax" min="1" step="1" inputmode="numeric" placeholder="Any price"></div></div>
       <div class="note">Every watched course is checked every hour, day and night, for these windows. Only daylight tee times count (sunrise to 2 hours before sunset). You get a notification the moment one opens.</div>
       <div class="acts" style="margin-top:14px"><button class="ok">Watch these</button><button class="g no">Cancel</button></div></div>`;
     document.body.append(bg);
@@ -432,8 +453,9 @@ function wantSheet() {
     box.onclick = (e) => { const x = e.target.closest(".wx"); if (x && box.querySelectorAll(".wrow").length > 1) x.closest(".wrow").remove(); };
     bg.querySelector(".no").onclick = () => done(null); bg.onclick = (e) => { if (e.target === bg) done(null); };
     bg.querySelector(".ok").onclick = () => {
-      const n = +bg.querySelector(".wn").value, t0 = today();
-      const rows = [...box.querySelectorAll(".wrow")].map(r => ({ date: r.querySelector(".wd").value, from: r.querySelector(".wf").value, to: r.querySelector(".wt").value, n }));
+      const n = +bg.querySelector(".wn").value, t0 = today(), mx = bg.querySelector(".wmax").value.trim(), max = mx ? Math.round(+mx * 100) / 100 : null;
+      if (mx && !(max > 0)) return toast("Max price should be a dollar amount, like 50.");
+      const rows = [...box.querySelectorAll(".wrow")].map(r => ({ date: r.querySelector(".wd").value, from: r.querySelector(".wf").value, to: r.querySelector(".wt").value, n, max }));
       if (rows.some(r => !r.date || !r.from || !r.to)) return toast("Fill in every day and time.");
       if (rows.some(r => r.date < t0)) return toast("Pick today or a later day.");
       if (rows.some(r => r.to <= r.from)) return toast("Each window's end has to be after its start.");
@@ -486,7 +508,8 @@ function renderGolf() {
       || `<div class="empty">${!g.courses.length ? "Nothing yet. Add the courses you'd play and the days you want, and open tee times show up here." : !wants.length ? "Nothing yet. Add a day you want to play and your courses are watched for openings that day." : `Nothing yet. You'll get a notification when a tee time opens on a day you want. Tap it, then "Book it" to open the course's own tee sheet.`}</div>`,
       `<button class="l" data-golf="addbooked">+ I booked a tee time myself</button>`)
     + section("Days you want to play", wants.map(w => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="t">${esc(dayName(w.date))} ${dayPill(w.date)}</div>
-        <div class="when">${esc(w.from)}–${esc(w.to)} · ${w.n} player${w.n > 1 ? "s" : ""}${w.at ? " · only " + esc(w.at.replace(/;\s*/g, ", ")) : ""} · ${g.found.filter(f => f.date === w.date).length} found</div></div><button class="l" data-golf="rmwant" data-v="${esc(w.raw)}" aria-label="Stop watching ${esc(dayName(w.date))}">Remove</button></div>
+        <div class="when">${esc(w.from)}–${esc(w.to)} · ${w.n} player${w.n > 1 ? "s" : ""}${w.at ? " · only " + esc(w.at.replace(/;\s*/g, ", ")) : ""} · ${g.found.filter(f => f.date === w.date).length} found</div></div>
+        <div style="display:flex;gap:6px;align-items:center;flex-shrink:0"><button class="l golfcap${w.max ? " on" : ""}" data-golf="capwant" data-v="${esc(w.raw)}" title="${w.max ? `Only tee times at ${golfMoney(w.max)} a player or less` : "Any price – tap to set a max"}" aria-label="${w.max ? `Max price ${golfMoney(w.max)} a player – change` : "Set a max price"} for ${esc(dayName(w.date))}">${w.max ? `≤ ${golfMoney(w.max)}` : "Any $"}</button><button class="l" data-golf="rmwant" data-v="${esc(w.raw)}" aria-label="Stop watching ${esc(dayName(w.date))}">Remove</button></div></div>
         ${teeTimeline(w, g.found)}</div>`).join(""), `<button class="l" data-golf="addwant">+ Add a day</button>`,
       g.courses.length ? emptyMsg("No days picked yet. Pick a day and a time window and every course you'd play is checked every hour for an opening.", `<button class="g" data-golf="addwant">Pick a day to play</button>`)
         : emptyMsg("Add a course you'd play first, then pick the days and times you want to play."))
@@ -517,8 +540,15 @@ document.addEventListener("click", async (ev) => {
   if (k === "addwant") {
     if (!golfState().courses.length) return toast("Add a course first.");
     const rows = await wantSheet(); if (!rows?.length) return;
-    saveGolf(s => { for (const w of rows) if (!s.wants.some(x => x.date === w.date && x.from === w.from && x.to === w.to)) s.wants.push(w); });
-    toast(`Watching ${rows.length} time window${rows.length > 1 ? "s" : ""} – checked every hour from now on (daylight tee times only).`); }
+    // the same window again only changes its price cap (when one is given)
+    saveGolf(s => { for (const w of rows) { const x = s.wants.find(x => x.date === w.date && golfWin(x.date, x.from, x.to) === golfWin(w.date, w.from, w.to)); if (!x) s.wants.push(w); else if (w.max) x.max = w.max; } });
+    toast(`Watching ${rows.length} time window${rows.length > 1 ? "s" : ""}${rows[0].max ? ` at ${golfMoney(rows[0].max)} a player or less` : ""} – checked every hour from now on (daylight tee times only).`); }
+  if (k === "capwant") { const w = golfState().wants.find(x => x.raw === v); if (!w) return;
+    const r = await confirmSheet({ heading: "Max price a player", fields: [{ label: `${new Date(w.date + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}, ${w.from}–${w.to} · leave empty for any price`, type: "number", value: w.max ? String(w.max) : "", ph: "e.g. 50" }],
+      ok: "Save", note: "Only tee times at this price or less are sent to you. Courses whose tee sheet shows no price still come through, marked \"price not listed\"." });
+    if (!r) return; const mx = String(r[0] || "").trim(), max = mx ? Math.round(+mx * 100) / 100 : null;
+    if (mx && !(max > 0)) return toast("Max price should be a dollar amount, like 50.");
+    saveGolf(s => { const x = s.wants.find(y => y.raw === v); if (x) x.max = max; }); }
   if (k === "rmwant" && await confirmSheet({ heading: "Stop watching this day?", body: v, ok: "Remove" })) saveGolf(s => { s.wants = s.wants.filter(w => w.raw !== v && `WANT: ${w.date} ${w.from}-${w.to} ${w.n} players` !== v); });
 });
 {
