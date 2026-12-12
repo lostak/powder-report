@@ -100,6 +100,12 @@
   .rich ul{margin:2px 0 8px;padding-left:18px}
   .rich li{margin:3px 0}
   .rich ul.sent{list-style:none;padding-left:0}
+  .rich ul.loglist{list-style:none;padding-left:0;margin:2px 0 0}
+  .loglist li{display:flex;gap:10px;align-items:baseline;padding:5px 0;margin:0;border-top:1px solid var(--line)}
+  .loglist li:first-child{border-top:0}
+  .loglist li.old{display:none}
+  .loglist.all li.old{display:flex}
+  .loglist .ld{flex:0 0 auto;min-width:6.6em;color:var(--acc);font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums}
   .rich ul.sent li{padding-left:10px;border-left:2px solid var(--line)}
   .rich .num{color:var(--ink);font-weight:600}
   .rich .dt{color:var(--warn);font-weight:600;white-space:nowrap}
@@ -161,6 +167,26 @@
   .chips{display:flex;gap:6px;flex-wrap:wrap}
   .chips button{background:var(--panel2);color:var(--ink);border-radius:99px;padding:7px 12px;font-size:13px}
   .chips button[aria-pressed="true"]{background:var(--btn);color:#fff}
+  .toast{width:max-content;max-width:min(92vw,520px)}
+  .toast-act{background:none;color:var(--gold,var(--acc));padding:2px 0 2px 12px;font-weight:800;text-decoration:underline;text-underline-offset:3px;border-radius:0;box-shadow:none}
+  .found{margin-top:8px}
+  .found-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);padding:2px 2px 2px 4px}
+  .found-h button.l{padding:4px 2px;font-size:13px}
+  .found-g{font-size:11.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.5px;margin:10px 4px 0}
+  .found .hit{display:flex;gap:10px;align-items:baseline;width:100%;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;color:var(--ink);font:inherit;text-align:left;padding:9px 4px;min-height:44px}
+  .found .hit .d{flex:0 0 3.4em;color:var(--acc);font-weight:700;font-size:13px}
+  .found .hit .n{flex:1;min-width:0;font-size:14.5px;overflow-wrap:anywhere}
+  .found .hit small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+  .found .hit .k{color:var(--mute);font-size:12px;white-space:nowrap}
+  .found .hit.done .n{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--line)}
+  .found .hit[aria-expanded="true"]{border-bottom:0}
+  .found mark{background:color-mix(in srgb,var(--gold,var(--warn)) 38%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+  .found>button.l{margin-top:4px}
+  .found-f{font-size:11.5px;color:var(--mute);margin:8px 4px 0}
+  .hit-open .card{margin:4px 0 10px}
+  .hit-lines{margin:8px 0 0;padding-left:18px;font-size:13.5px}
+  .hit-lines li{margin:4px 0}
+  .searchonly #askGo,.searchonly .sugs{display:none}
 </style><link rel="stylesheet" href="wide.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="skin.css"><script src="theme.js"></script>
 </head>
 <body>
@@ -173,7 +199,8 @@
   <div id="setup" class="card hide"></div>
 
   <div class="card ask" id="askCard">
-    <form id="askForm"><input id="askIn" placeholder="Ask Claude about anything in your life…" autocomplete="off"><button id="askGo">Ask</button></form>
+    <form id="askForm" role="search"><input id="askIn" type="search" placeholder="Search, or ask Claude…" aria-label="Search your calendar, or ask Claude" aria-controls="found" autocomplete="off"><button id="askGo">Ask</button></form>
+    <div id="found" class="found hide"></div>
     <div class="sugs" id="sugs"></div>
     <p id="answer" class="hide"></p>
   </div>
@@ -220,11 +247,18 @@ const title = (e) => (e.summary || "").replace(/^✅\s*/, "");
 const cap1 = (s) => String(s || "").replace(/^(\W*)(\p{Ll})/u, (m, pre, c) => pre + c.toUpperCase());
 const nice = (e) => cap1(title(e).replace(/^Personal:\s*/, ""));
 let toastT;
-function toast(msg) {
-  let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.append(t); }
-  t.textContent = msg; t.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = "none", 4200);
+// act: optional { label, fn } – a button in the toast (Undo); a toast with a button stays up longer
+function toast(msg, act) {
+  let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); document.body.append(t); }
+  t.textContent = msg; t.style.display = "block"; clearTimeout(toastT);
+  if (act) { const b = document.createElement("button"); b.className = "toast-act"; b.textContent = act.label; t.append(" ", b);
+    b.onclick = () => { clearTimeout(toastT); t.style.display = "none"; act.fn(); }; }
+  toastT = setTimeout(() => t.style.display = "none", act ? UNDO_MS : 4200);
 }
-// machine lines (markers, IDs) are hidden from display
+const UNDO_MS = 7000;
+// machine lines (markers like SKI-LOG / "SKI-DAY: 3", IDs) are hidden from display. The marker pattern also matches
+// dated lines ("2026-11-01: oil change"): on ordinary cards those are machine-written history, so they stay hidden;
+// log cards list them instead, newest first (logBody)
 const HIDE_LINE = /^(\s*[A-Z0-9]+(-[A-Z0-9]+)+(:.*)?\s*$|\s*(Done via )?(Pocket ID|Calendar note ID):.*$)/;
 // ---- readable rendering for every task's event text ----
 const shortUrl = (u) => u.replace(/^https?:\/\/(www\.)?/, "").split(/[/?#]/)[0];
@@ -303,6 +337,23 @@ function fmtDesc(text) {
     const facts = p.slice(1).filter(t => t.length <= 50), why = p.slice(1).filter(t => t.length > 50);
     return `<span class="li-h">${inline(p[0])}</span>${facts.length ? `<span class="li-f">${facts.map(inline).join(" · ")}</span>` : ""}${why.map(t => `<span class="li-w">${inline(t)}</span>`).join("")}`;
   }
+}
+// ---- log cards: the latest dated entries, newest first ----
+const DATED_LINE = /^\s*\d{4}-\d{2}-\d{2}\b/;
+const LOG_SHOW = 3;   // entries shown before "Show all"
+// "2026-11-01: oil change (Pocket ID …)" → { date, text }, newest first (same day: the later line first)
+const logEntries = (text) => String(text || "").split("\n")
+  .map((l, i) => { const m = l.replace(/\s*\((Pocket ID|Calendar note ID)[^)]*\)?\s*$/, "").match(/^\s*(\d{4}-\d{2}-\d{2})\b\s*[:–—-]?\s*(.*)$/); return m && { date: m[1], text: m[2].trim(), i }; })
+  .filter(Boolean).sort((a, b) => b.date.localeCompare(a.date) || b.i - a.i);
+const logDay = (iso) => { const [y, mo, d] = iso.split("-").map(Number), dt = new Date(y, mo - 1, d);
+  return dt.toLocaleDateString([], { month: "short", day: "numeric", ...(String(y) === today().slice(0, 4) ? { weekday: "short" } : { year: "numeric" }) }); };
+// a log's card body: its readable header lines (markers still hidden), then the latest entries; older ones behind "Show all"
+function logBody(desc, id) {
+  const all = logEntries(desc); if (!all.length) return "";
+  const head = fmtDesc(String(desc || "").split("\n").filter(l => !DATED_LINE.test(l)).join("\n")), more = all.length > LOG_SHOW;
+  return `<div class="desc logdesc"><div class="rich">${head === '<div class="rich"></div>' ? "" : head}<div class="lab">${more ? `Latest · ${all.length} entries` : "Latest"}</div>
+    <ul class="loglist" id="${id}">${all.map((x, k) => `<li${k >= LOG_SHOW ? ' class="old"' : ""}><span class="ld">${esc(logDay(x.date))}</span><span>${inline(x.text) || "–"}</span></li>`).join("")}</ul></div></div>`
+    + (more ? `<button class="more" data-logall="${id}" aria-expanded="false" aria-controls="${id}">Show all ${all.length}</button>` : "");
 }
 const richSize = (h) => (h.match(/<(p|li|tr|div class="lab")/g) || []).length;
 const line = (desc, label) => { const m = String(desc || "").match(new RegExp("^\\s*" + label + "\\s*(.*)$", "m")); return m ? m[1].trim() : null; };
@@ -419,19 +470,68 @@ async function queue(cmd, detail = "") {
 }
 async function updateEvent(id, patch) { await mcp.callTool(CAL, "update_event", { eventId: id, notificationLevel: "NONE", ...patch }); await mcp.invalidate(CAL).catch(() => {}); }
 const writeErr = (e) => e?.code === "approval_required" || e?.code === "not_in_manifest" ? "That needs your OK to let this page change your calendar." : e?.code === "needs_reauth" ? "Reconnect Google Calendar in Settings → Connectors." : "Couldn't update your calendar" + (e?.message ? `: ${e.message}` : ".");
-async function markDone(e, how = "done") {
-  const ok = await confirmSheet({ heading: how === "dropped" ? "Drop this item?" : "Mark done?", body: nice(e), ok: how === "dropped" ? "Drop" : "Mark done" });
-  if (!ok) return;
-  try {
-    await updateEvent(e.id, { summary: "✅ " + title(e), description: `DONE ${today()} – ${how} (Life app)\n` + (e.description || ""), useDefaultReminders: false });
-    toast("Marked " + how + "."); reload(true);
-  } catch (err) { toast(writeErr(err)); }
+// ---- one-tap quick actions with Undo ----
+// Done / Paid / Seen / Drop and to-do ticks used to ask "Mark done?" first. Now they act on the first tap: the card
+// leaves (and every count updates) at once, the calendar is written in the background, and the toast offers Undo
+// for 7 seconds, which puts the event back as it was. A failed write puts the card back and says why.
+const WRITES = {};   // one chain per event, so two quick ticks on one checklist can't land out of order
+const chainWrite = (id, fn) => (WRITES[id] = (WRITES[id] || Promise.resolve()).catch(() => {}).then(fn));
+// change an event here on the page (the card you tapped and the copy a background reload may have brought in).
+// The change is also kept as an overlay until a load that started after its write finished, so a refresh that was
+// already running when you tapped can't flash the old card back.
+const OVERLAY = {};
+function patchLocal(e, fields, write = null) {
+  const o = OVERLAY[e.id] = { fields, settled: write ? 0 : Date.now() };
+  write?.then(() => { o.settled = Date.now(); }, () => { o.settled = Date.now(); });
+  for (const x of new Set([e, EV.find(y => y.id === e.id), REG[e.id]])) if (x) Object.assign(x, fields);
+  renderAll();
 }
-async function toggleTodo(e, idx) {
-  const lines = String(e.description || "").split("\n"); const l = lines[idx]; if (!l || !l.includes("☐")) return;
-  const ok = await confirmSheet({ heading: "Check this off?", body: l.replace("☐", "").trim(), ok: "Check off" }); if (!ok) return;
+function applyOverlay(loadStart) {
+  for (const [id, o] of Object.entries(OVERLAY)) {
+    if (o.settled && o.settled < loadStart) { delete OVERLAY[id]; continue; }
+    const x = EV.find(y => y.id === id); if (x) Object.assign(x, o.fields);
+  }
+}
+// the newest copy of an event, with any change of yours not yet loaded back (a reload swaps EV out mid-flight)
+const liveEv = (e) => { const x = EV.find(y => y.id === e.id) || REG[e.id] || e; if (OVERLAY[e.id]) Object.assign(x, OVERLAY[e.id].fields); return x; };
+const short = (s, n = 38) => (s = String(s || "").trim()).length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
+// an event's reminders as update_event takes them back: the calendar's defaults, or its own list (custom times kept)
+const remindersArgs = (r) => !r ? {} : r.useDefault ? { useDefaultReminders: true }
+  : { useDefaultReminders: false, overrideReminders: (r.overrides || []).map(({ method, minutes }) => ({ method, minutes })) };
+// extra: fields sent to the calendar only (reminders). An action that changes reminders gets them back on Undo exactly
+// as they were: defaults, custom ones (a 2-hour popup, an email the day before) or none.
+async function quickWrite(e, after, msg, extra = {}) {
+  if (!mcp) return toast("Open this in Claude with Google Calendar connected.");
+  e = liveEv(e);
+  const before = Object.fromEntries(Object.keys(after).map(k => [k, e[k] ?? ""]));
+  const remTouched = "useDefaultReminders" in extra || "overrideReminders" in extra;
+  const rem0 = remTouched && e.reminders ? JSON.parse(JSON.stringify(e.reminders)) : null;
+  const local = rem0 ? { ...after, reminders: { useDefault: !!extra.useDefaultReminders, overrides: extra.overrideReminders || [] } } : after;
+  const back0 = rem0 ? { ...before, reminders: rem0 } : before;
+  let undone = false;
+  const write = chainWrite(e.id, () => updateEvent(e.id, { ...after, ...extra }));
+  patchLocal(e, local, write);
+  toast(msg, { label: "Undo", fn: async () => {
+    undone = true;
+    const back = chainWrite(e.id, () => updateEvent(e.id, { ...before, ...remindersArgs(rem0) }));
+    patchLocal(e, back0, back);
+    try { await back; toast("Undone."); } catch (err) { toast(writeErr(err)); }
+    reload(true);
+  } });
+  try { await write; if (!undone) reload(true); }
+  catch (err) { if (!undone) { patchLocal(e, back0); toast(writeErr(err)); } }
+}
+// label: the button's own word (Paid, Seen, Read…), so the toast says what you did
+function markDone(e, how = "done", label = "") {
+  if (!e) return;
+  const what = how === "dropped" ? `Dropped “${short(nice(e))}”.` : `“${short(nice(e))}” marked ${(label || "done").toLowerCase()}.`;
+  return quickWrite(e, { summary: "✅ " + title(e), description: `DONE ${today()} – ${how} (Life app)\n` + (e.description || "") }, what, { useDefaultReminders: false });
+}
+function toggleTodo(e, idx) {
+  if (!e) return;
+  const lines = String(liveEv(e).description || "").split("\n"); const l = lines[idx]; if (!l || !l.includes("☐")) return;
   lines[idx] = l.replace("☐", "☑") + ` – done ${today()}`;
-  try { await updateEvent(e.id, { description: lines.join("\n") }); toast("Checked off."); reload(true); } catch (err) { toast(writeErr(err)); }
+  return quickWrite(e, { description: lines.join("\n") }, `Checked off “${short(l.replace("☐", ""))}”.`);
 }
 
 // ============ rendering ============
@@ -442,6 +542,8 @@ function card(e, { acts = [], clip = true, todo = false, pills = "" } = {}) {
   if (todo) {
     const lines = String(e.description || "").split("\n");
     body = lines.map((l, i) => /[☐☑]/.test(l) ? `<div class="todo ${l.includes("☑") ? "done" : ""}"><button class="box ${l.includes("☑") ? "on" : ""}" data-todo="${e.id}" data-i="${i}" role="checkbox" aria-checked="${l.includes("☑")}" aria-label="${esc(l.replace(/[☐☑]\s*/, "").trim())}" ${l.includes("☑") ? "disabled" : ""}></button><span>${esc(l.replace(/[☐☑]\s*/, ""))}</span></div>` : "").join("");
+  } else if (kindOf(e) === "log" && logEntries(e.description).length) {
+    body = logBody(e.description, id);
   } else {
     const d = fmtDesc(e.description);
     const big = clip && richSize(d) > (clip === "tall" ? 30 : 8);
@@ -1289,7 +1391,7 @@ const CMDS = {
   whostarts: async () => { const v = await confirmSheet({ heading: "Is WhoStarts live on Google Play?", body: "This turns on your weekly WhoStarts Play check.", ok: "Yes, it's live" }); if (v) queue("WhoStarts is live"); },
 };
 const ACTS = {
-  done: (e) => markDone(e, "done"),
+  done: (e, label) => markDone(e, "done", label),
   drop: (e) => markDone(e, "dropped"),
   dropstale: async (e) => { const v = await confirmSheet({ heading: "Drop stale items", body: "Drops the stale items numbered in your Sunday reset.", fields: [{ label: "Which numbers (blank = all)", ph: "1 and 3" }], ok: "Drop" }); if (v) queue("drop stale" + (v[0] ? " " + v[0] : "")); },
   stopshow: async (e) => { const name = title(e).replace(/^Show watch:\s*/, ""); if (await confirmSheet({ heading: `Stop watching ${name}?`, ok: "Stop" })) queue("stop show watch " + name); },
@@ -1299,17 +1401,18 @@ const ACTS = {
 
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.logall) { const u = document.getElementById(b.dataset.logall), on = u.classList.toggle("all"), n = u.children.length;
+    b.textContent = on ? "Show latest" : `Show all ${n}`; b.setAttribute("aria-expanded", String(on)); return; }
   if (b.dataset.more) { const d = document.getElementById(b.dataset.more); d.classList.remove("clip"); b.remove(); return; }
   if (b.dataset.todo) return toggleTodo(REG[b.dataset.todo], +b.dataset.i);
   if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.(b.dataset.arg);
   if (b.dataset.jump) { const h = [...(b.closest("section") || $("#tab-today")).querySelectorAll("h2")].find(h => h.firstElementChild?.textContent === b.dataset.jump); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
   if (b.dataset.goto) { document.querySelector(`nav button[data-tab="${b.dataset.goto}"]`)?.click(); scrollTo(0, 0);
     // a "Next 3 days" row lands on its own card (with its Paid / Done buttons), not just the top of the tab
-    const c = b.dataset.ev && [...document.querySelectorAll(`#tab-${b.dataset.goto} [data-ev]`)].find(x => x.dataset.ev === b.dataset.ev);
-    if (c) { c.scrollIntoView({ block: "center" }); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
+    if (b.dataset.ev) landOn(b.dataset.goto, b.dataset.ev);
     return; }
   if (b.dataset.q && fullEl) closeFull();
-  if (b.dataset.act) return ACTS[b.dataset.act]?.(REG[b.dataset.id]);
+  if (b.dataset.act) return ACTS[b.dataset.act]?.(REG[b.dataset.id], b.textContent.trim());
   if (b.dataset.q) return ask(b.dataset.q);
 });
 document.addEventListener("click", (ev) => {
@@ -1370,7 +1473,97 @@ async function ask(q) {
     out.textContent = e?.code === "rate_limited" ? "Claude is busy. Try again in a minute." : e?.code === "not_granted" ? "Asking Claude isn't allowed in this view." : "Claude couldn't answer just now.";
   } finally { $("#askGo").disabled = false; }
 }
-$("#askForm").addEventListener("submit", (e) => { e.preventDefault(); ask($("#askIn").value); });
+$("#askForm").addEventListener("submit", (e) => { e.preventDefault();
+  if ($("#askCard").classList.contains("searchonly")) { $("#askIn").blur(); return; }   // no Claude here: Enter just closes the keyboard
+  showFound(""); ask($("#askIn").value); });
+
+// ============ search everything ============
+// Typing in the top box lists matching events at once, from everything this page has loaded: the last 2 weeks and
+// the next month of "Personal" events (done ones too), your logs, price/show watches and queued commands. No network,
+// so it works on a slow or dropped connection. Ask still sends the question to Claude. Tap a result to land on its card,
+// with its Done / Paid buttons; something with no card on any tab (done, a log) opens right there in the list.
+const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// the event's readable lines: machine markers and IDs dropped, but dated log entries ("2026-11-01: oil change…") kept
+const plainLines = (d) => String(d || "").split("\n").map(l => l.replace(/\s*\((Pocket ID|Calendar note ID)[^)]*\)?\s*$/, ""))
+  .filter(l => l.trim() && !(HIDE_LINE.test(l) && !/^\s*\d{4}-\d{2}-\d{2}\b/.test(l)));
+const HITS = {};   // id → the lines that matched (a log opens to these)
+const KIND_LABEL = { ...SOON_LABEL, brief: "brief", slate: "slate", lesson: "lesson", workout: "workout", pool: "pool", outlook: "outlook", powder: "powder", reset: "reset",
+  bills: "bills", deliv: "deliveries", tickets: "tickets", prices: "price drop", shows: "show", inbox: "inbox", todo: "to-do", log: "log", alert: "alert", reminder: "reminder" };
+const FOUND_GROUPS = ["Today & coming up", "Earlier & done", "Logs, watches & queued"];
+const reRx = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// matched words in <mark>, the rest escaped
+const markUp = (text, words) => { if (!words.length) return esc(text); const rx = new RegExp(`(${words.map(reRx).join("|")})`, "ig");
+  return String(text).split(rx).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join(""); };
+const hitDay = (e) => { const n = daysTo(e); if (n === 0) return "Today"; if (n === 1) return "Tmrw"; if (n === -1) return "Yest";
+  const d = new Date(evDate(e) + "T12:00:00"); return Math.abs(n) < 7 ? d.toLocaleDateString(undefined, { weekday: "short" }) : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+// q → null (too short) or [{ e, group, name, kind, day, snip, inTitle }], best first within each group
+function searchAll(q) {
+  const words = fold(q).split(/\s+/).filter(Boolean); if (fold(q).trim().length < 2) return null;
+  const t = today(), seen = new Set(), out = [];
+  const add = (e, how) => {
+    if (!e?.id || seen.has(e.id)) return; seen.add(e.id);
+    const name = how === "queued" ? cap1(String(e.summary || "").replace(/^Claude:?\s*(personal\s*)?/i, "")) : nice(e);
+    const lines = plainLines(e.description), ft = fold(name), all = ft + "\n" + fold(lines.join("\n"));
+    if (!words.every(w => all.includes(w))) return;
+    const k = how || kindOf(e), inTitle = words.every(w => ft.includes(w));
+    const group = how || k === "log" ? 2 : isDone(e) || evDate(e) < t ? 1 : 0;
+    // a line of the event's text that shows why it matched (when the title alone doesn't)
+    const isLog = how === "log" || k === "log", rest = words.filter(w => !ft.includes(w));
+    const line = rest.length ? (isLog ? [...lines].reverse() : lines).find(l => rest.some(w => fold(l).includes(w))) || "" : "";   // a log: its newest entry
+    let snip = line.replace(/^\s*[-•*☐☑]\s*/, "").trim();
+    if (snip.length > 110) { const at = Math.max(0, fold(snip).indexOf(rest.find(w => fold(snip).includes(w)) || "") - 40); snip = (at ? "…" : "") + snip.slice(at, at + 108).trim() + (at + 108 < snip.length ? "…" : ""); }
+    if (isLog) HITS[e.id] = lines.filter(l => words.some(w => fold(l).includes(w))).reverse().slice(0, 12);
+    out.push({ e, group, name, kind: how === "queued" ? "queued" : how === "watch" ? "watch" : KIND_LABEL[k] || "", day: group === 2 && how !== "queued" ? "" : hitDay(e), snip, inTitle, done: isDone(e) });
+  };
+  EV.forEach(e => add(e)); Object.values(LOGS).forEach(e => add(e, "log")); [...WATCH.price, ...WATCH.show].forEach(e => add(e, "watch")); NOTES.forEach(e => add(e, "queued"));
+  return out.sort((a, b) => a.group - b.group || b.inTitle - a.inTitle || (a.group === 0 ? evStart(a.e) - evStart(b.e) : a.group === 1 ? evStart(b.e) - evStart(a.e) : a.name.localeCompare(b.name)));
+}
+let foundAll = false;
+const FOUND_SHOW = 10;
+function showFound(q) {
+  const box = $("#found"), hits = searchAll(q);
+  box.classList.toggle("hide", !hits); $("#sugs").classList.toggle("hide", !!hits);
+  if (!hits) { box.innerHTML = ""; foundAll = false; return; }
+  const words = String(q).trim().split(/\s+/).filter(w => w.length > 1), shown = foundAll ? hits : hits.slice(0, FOUND_SHOW);
+  const canAsk = !$("#askCard").classList.contains("searchonly");
+  let g = -1;
+  box.innerHTML = `<div class="found-h">${hits.length ? `${hits.length} match${hits.length === 1 ? "" : "es"}` : `Nothing on your calendar matches “${esc(q.trim())}”.`}${canAsk ? ` <button type="button" class="l" data-ask-found>Ask Claude ›</button>` : ""}</div>`
+    + shown.map(h => { REG[h.e.id] = h.e;
+      const head = h.group !== g ? `<div class="found-g">${FOUND_GROUPS[g = h.group]}</div>` : "";
+      return head + `<button type="button" class="hit${h.done ? " done" : ""}" data-hit="${esc(h.e.id)}" aria-expanded="false"><span class="d">${esc(h.day)}</span><span class="n">${markUp(h.name, words)}${h.snip ? `<small>${markUp(h.snip, words)}</small>` : ""}</span>${h.kind ? `<span class="k">${esc(h.kind)}${h.done ? " ✓" : ""}</span>` : ""}</button>`; }).join("")
+    + (hits.length > shown.length ? `<button type="button" class="l" data-found-all>Show all ${hits.length}</button>` : "")
+    + `<div class="found-f">Searches the last 2 weeks, the next month, your logs and watches.</div>`;
+}
+// land on the card for event `id` on tab `k` (switching tabs if needed) and flash it; false if that tab has no such card
+function landOn(k, id) {
+  if (k !== tab) document.querySelector(`nav button[data-tab="${k}"]`)?.click();
+  const c = [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].find(x => x.dataset.ev === id);
+  if (!c) return false;
+  c.scrollIntoView({ block: "center" }); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
+  return true;
+}
+function openHit(b) {
+  const id = b.dataset.hit, onTab = (k) => [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].some(x => x.dataset.ev === id);
+  const lines = HITS[id], k = lines?.length ? null : onTab(tab) ? tab : Object.keys(TABS).find(onTab);
+  if (k && landOn(k, id)) return;
+  // a log, or nothing on any tab shows it (done, a queued command): open it right under the result
+  const open = b.nextElementSibling?.classList.contains("hit-open");
+  const words = String($("#askIn").value).trim().split(/\s+/).filter(w => w.length > 1);
+  // a log opens to its matching entries, newest first; anything else to its whole card (with its buttons)
+  const body = lines?.length ? `<div class="card"><div class="t">${esc(nice(REG[id]))}</div><ul class="hit-lines">${lines.map(l => `<li>${markUp(l, words)}</li>`).join("")}</ul></div>` : card(REG[id], { clip: "tall" });
+  if (open) b.nextElementSibling.remove(); else b.insertAdjacentHTML("afterend", `<div class="hit-open">${body}</div>`);
+  b.setAttribute("aria-expanded", String(!open));
+}
+$("#askIn").addEventListener("input", () => { foundAll = false; showFound($("#askIn").value); });
+$("#askIn").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#askIn").value) { e.preventDefault(); $("#askIn").value = ""; showFound(""); } });
+$("#found").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.hit) openHit(b);
+  else if (b.hasAttribute("data-found-all")) { foundAll = true; showFound($("#askIn").value); }
+  else if (b.hasAttribute("data-ask-found")) { const q = $("#askIn").value; showFound(""); ask(q); }
+});
+// "/" jumps to the search box (desktop), unless you're already typing somewhere
+document.addEventListener("keydown", (e) => { if (e.key === "/" && !busyTyping() && !e.metaKey && !e.ctrlKey && !fullEl && !$(".sheetbg")) { e.preventDefault(); $("#askIn").focus(); } });
 
 // ============ boot ============
 function setup(msg) { const s = $("#setup"); s.classList.remove("hide"); s.innerHTML = `<div class="t">Almost there</div><div class="desc">${esc(msg)}</div>`; }
@@ -1391,6 +1584,7 @@ let ARCHIVES = [];
 let loading = false, lastLoad = 0, loadFail = null, again = false;
 const LOAD_TIMEOUT = 120e3;
 const AFTER_RELOAD = [];                 // other views (bet history, …) re-read their data here after each load
+AFTER_RELOAD.push(() => { if ($("#askIn").value) showFound($("#askIn").value); });   // search results follow fresh data
 const busyTyping = () => { const a = document.activeElement; return !!a && (a.matches?.("input,textarea,select") || a.isContentEditable); };
 function freshLine() {
   const narrow = innerWidth < 520;   // phones: "Thu, Dec 10 · 11:52 PM" fits on one line next to the header buttons
@@ -1405,7 +1599,9 @@ async function reload(refresh = true) {
   loading = true; $("#refresh").disabled = true;
   try {
     // a load that never settles (phone slept mid-request) used to leave loading = true forever, so no reload ever ran again
+    const t0 = Date.now();
     await Promise.race([loadAll(refresh), new Promise((_, no) => setTimeout(() => no(new Error("calendar load timed out after 2 min")), LOAD_TIMEOUT))]);
+    applyOverlay(t0);   // a Done / tick you just made stays done even if this load began before it was saved
     lastLoad = Date.now(); loadFail = null; $("#setup").classList.add("hide"); renderAll();
     for (const f of AFTER_RELOAD) { try { await f(); } catch {} }
   } catch (e) { loadFail = e; if (!lastLoad) setup(calErr(e)); if (navigator.onLine !== false && typeof appError === "function") appError("calendar load failed", e?.message || e); }
@@ -1429,7 +1625,7 @@ Object.keys(TABS).forEach(k => $("#tab-" + k).innerHTML = '<div class="empty" st
 (async () => {
   const c = window.claude;
   if (!c?.use) { setup("Open this page in Claude to load your life data."); return; }
-  c.use("sample").then(s => { sample = s; if (!s && !window.lifeDesktop) $("#askCard").classList.add("hide"); });
+  c.use("sample").then(s => { sample = s; if (!s && !window.lifeDesktop) { $("#askCard").classList.add("searchonly"); $("#askIn").placeholder = "Search your calendar…"; $("#askIn").setAttribute("aria-label", "Search your calendar"); } });
   window.lifeDesktop?.onOpen?.((w) => { if (w === "today") document.querySelector('nav button[data-tab="today"]').click(); else { closeFull(); OPEN[w]?.(); } });
   if (window.lifeDesktop) { const g = document.createElement("button"); g.className = "g"; g.textContent = "⚙"; g.title = "Settings"; g.onclick = () => window.lifeDesktop.openSetup(); $("#refresh").before(g, " "); }
   mcp = await c.use("mcp");
