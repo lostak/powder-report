@@ -199,6 +199,18 @@ test('the daily report waits for 6 AM Mountain time, posts once that day, and st
   assert.ok(!late.delivered.some(c => /Snow report – /.test(c)), 'a day missed until 9 PM is skipped, not posted at night');
 });
 
+test('the morning report says where to ski today: the fresh snow at the stake, the day\'s conditions; not once lifts close', () => {
+  const { code, out, delivered } = live({ FAKE_SNOW_MM: '5', FAKE_NEW_IN: '7', FAKE_GUST_KMH: '40', FAKE_NOW: MORNING() }, { args: ['--report'] });
+  assert.strictEqual(code, 0, out);
+  const report = delivered.find(c => /Snow report – /.test(c));
+  assert.ok(report, out);
+  // the fake data has one stake (Berthoud Summit, 7" overnight) near Winter Park, A-Basin and Eldora: ties go to the first listed
+  assert.match(report, /\n\*\*Today:\*\* Winter Park – overnight \+7"(, \d+" more by 4 PM)? · 18°F, gusts 25 mph · also A-Basin \+7", Eldora \+7"\n\*\*Weekend pick:\*\* /, "first in the summary");
+  const late = live({ FAKE_SNOW_MM: '5', FAKE_NEW_IN: '7', FAKE_NOW: at(16) }, { args: ['--report'] });
+  assert.strictEqual(late.code, 0, late.out);
+  assert.doesNotMatch(late.delivered.find(c => /Snow report – /.test(c)) || '', /Today:/, 'an on-demand report at 4 PM has no day left to ski');
+});
+
 // ---------- weather on the day and NWS warnings ----------
 test('the report leads with NWS warnings and gives the best day\'s temperature, wind and snow quality', () => {
   const { code, out, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_TEMP_C: '-10', FAKE_GUST_KMH: '40', FAKE_SLR: '18', FAKE_NWS_ALERT: 'Winter Storm Warning' }, { args: ['--report'] });
@@ -286,7 +298,7 @@ test('the report says how the snowpack compares with normal, and saves tomorrow\
   const report = delivered.find(c => /Snow report – /.test(c));
   assert.ok(report, out);
   // Winter Park, A-Basin and Eldora are all within 15 miles of the one fake stake (Berthoud Summit): one entry
-  assert.match(report, /\n\*\*Snowpack vs normal:\*\* Winter Park, A-Basin, Eldora 80%\n\*\*Best day to go:\*\*/, 'between the mountains and the summary');
+  assert.match(report, /\n\*\*Snowpack vs normal:\*\* Winter Park, A-Basin, Eldora 80%\n(\*\*Today:\*\* .+\n)?\*\*Best day to go:\*\*/, 'between the mountains and the summary');
   assert.doesNotMatch(report, /Forecast check/, 'only on the check day');
   const tomorrow = addDays(today(), 1);
   assert.deepStrictEqual(Object.keys(state.dayAhead), [tomorrow]);

@@ -21,6 +21,7 @@ const Season = require('./season');   // snowpack vs normal and the weekly forec
 const Alerts = require('./alerts');   // NWS winter storm / wind / avalanche warnings for the report and powder-day post
 const Weekend = require('./weekend');   // "This weekend" section, Thursday and Friday reports
 const Tonight = require('./tonight');   // evening "powder tomorrow" heads-up
+const Today = require('./today');   // "Today": where the fresh snow is this morning, in the report's summary
 const Base = require('./base');   // resort-reported base depth (skiresort.info), cached 3 h   // Bradley's calendar: PASSES/MOUNTAINS from "Personal: life settings"; alert events for the app and morning brief
 let mountains = cfg.mountains.filter(m => (cfg.passes || []).includes(m.pass) || (cfg.extra || []).includes(m.name));
 const calEvent = async (summary, description) => { if (DRY || !gcal.ready) return; try { await gcal.insert({ summary, description, when: gcal.nextQuarter() }); } catch (e) { log('Calendar event failed: ' + e.message.slice(0, 120)); } };
@@ -234,7 +235,9 @@ async function discord(text) {
     try { season = await seasonLines(mountains, cfg.forecastCheckDay ?? 1, errors); } catch (e) { errors.push(`SNOTEL snowpack: ${e.message.slice(0, 80)}`); }
     // Thursday and Friday (weekendOutlookDays): Sat/Sun at a glance, from the forecast and warnings already in hand
     const weekend = (cfg.weekendOutlookDays ?? [4, 5]).includes(dow(now.date)) ? Weekend.section({ sat, sun, names, fc, wx, alerts: warned.list, TZ }) : '';
-    if (await discord(Format.snowReportParts({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn, season, weekend }))) {
+    // where to ski today (fresh snow at the stakes + still to fall, wind holds): until 3 PM, while there's a day left to ski
+    const today = now.hour < 15 ? Today.line({ today: now.date, names, fc, obs, wx }) : '';
+    if (await discord(Format.snowReportParts({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn, season, weekend, today }))) {
       if (!DRY) {   // only once it's actually delivered; otherwise the next run tries again
         state.lastReport = now.date;
         if (Object.keys(fc).length) state.reportFc = Format.snapshot(now.date, days, names, fc);   // for "Since yesterday:" in the next report

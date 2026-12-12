@@ -31,11 +31,12 @@ const toF = (v, uom = '') => /degF$/.test(uom) ? v : v * 9 / 5 + 32;
 const toMph = (v, uom = '') => /m_s-1$/.test(uom) ? v * 2.23694 : /kn$|kt$/.test(uom) ? v * 1.15078 : /mi_h-1$|mph$/.test(uom) ? v : v / 1.609344;   // NWS default: km/h
 const toMm = (v, uom = '') => /cm$/.test(uom) ? v * 10 : /in$/.test(uom) ? v * 25.4 : v;
 
-/** Ski-day weather from the same NWS grid: { day: { lo, hi (°F), gust (mph), snowMm, liquidMm } }.
- *  Temperature and wind gusts are for lift hours only (`open` to `close`, local time); snow and liquid water
+/** Ski-day weather from the same NWS grid: { day: { lo, hi (°F), gust (mph), snowMm, liquidMm, daySnowMm } }.
+ *  Temperature and wind gusts are for lift hours only (`open` to `close`, local time); daySnowMm is the snow forecast
+ *  from `early` (6 AM, after the overnight stake reading) to `close`: what falls on top while you ski. Snow and liquid water
  *  (quantitativePrecipitation) use the ski-day buckets above, so snowMm / liquidMm is NWS's own snow-to-liquid
  *  ratio for that day – high (15+) is light, dry snow; low (under 10) is heavy, wet snow. */
-function dayWeather(props, TZ, { open = 9, close = 16 } = {}) {
+function dayWeather(props, TZ, { open = 9, close = 16, early = 6 } = {}) {
   const out = {}, day = d => (out[d] ||= {});
   const liftHours = (layer, fn) => {
     for (const v of (layer && layer.values) || []) {
@@ -55,8 +56,9 @@ function dayWeather(props, TZ, { open = 9, close = 16 } = {}) {
       const { start, hours } = span(v.validTime);
       for (let h = 0; h < hours; h++) {
         const lp = localParts(new Date(start + h * 3600e3), TZ);
-        const d = day(lp.hour >= 18 ? addDays(lp.date, 1) : lp.date);
-        d[key] = (d[key] || 0) + toMm(v.value || 0, layer.uom) / hours;
+        const d = day(lp.hour >= 18 ? addDays(lp.date, 1) : lp.date), mm = toMm(v.value || 0, layer.uom) / hours;
+        d[key] = (d[key] || 0) + mm;
+        if (key === 'snowMm' && lp.hour >= early && lp.hour < close) d.daySnowMm = (d.daySnowMm || 0) + mm;
       }
     }
   }
