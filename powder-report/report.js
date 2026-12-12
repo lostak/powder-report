@@ -53,7 +53,7 @@ async function forecastFor(m) {
   return { days: Snow.skiDays((g.properties.snowfallAmount && g.properties.snowfallAmount.values) || [], TZ), wx: Snow.dayWeather(g.properties, TZ) };
 }
 
-// ---------- SNOTEL: overnight new snow = rise in snow depth over the last 24 h at the nearest station ----------
+// ---------- SNOTEL: overnight new snow = rise in snow depth over the last 24 h (and 72 h) at the nearest station ----------
 const miles = (a, b) => { const r = Math.PI / 180, dl = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), dp = (b.lat - a.lat) * r; return 3959 * Math.sqrt(dl * dl + dp * dp); };
 async function snotelStations() {
   if (state.snotel && Date.now() - state.snotel.at < 30 * 864e5) return state.snotel.list;
@@ -72,7 +72,9 @@ async function overnightSnow(ms) {
   const pick = await nearestStations(ms);
   const ids = [...new Set(Object.values(pick).map(x => x.s.id))];
   if (!ids.length) return {};
-  const end = new Date(), begin = new Date(end.getTime() - 30 * 3600e3);
+  // 72 h for the 3-day total plus slack: AWDB reads these UTC times as the station's local time (7 h earlier in winter) and
+  // the latest reading lags an hour or two, so 80 h only reached back 71 h live (and the old 30 h never reached a full day)
+  const end = new Date(), begin = new Date(end.getTime() - 96 * 3600e3);
   const f = d => d.toISOString().slice(0, 16).replace('T', ' ');
   const data = await getJSON(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(ids.join(','))}&elements=SNWD&duration=HOURLY&beginDate=${encodeURIComponent(f(begin))}&endDate=${encodeURIComponent(f(end))}&periodRef=END`);
   const depth = {};
@@ -187,7 +189,7 @@ async function discord(text) {
   // 2) overnight new snow (powder day)
   let obs = {};
   try { obs = await overnightSnow(mountains); } catch (e) { errors.push(`SNOTEL: ${e.message.slice(0, 80)}`); }
-  for (const [n, o] of Object.entries(obs)) dbg(`${n}: +${rnd(o.newSnow)}" (depth ${o.depth}" at ${o.station}, ${o.miles} mi, ${o.at})`);
+  for (const [n, o] of Object.entries(obs)) dbg(`${n}: +${rnd(o.newSnow)}"${o.threeDay != null ? `, 3 days +${rnd(o.threeDay)}"` : ', no 72 h of readings'} (depth ${o.depth}" at ${o.station}, ${o.miles} mi, ${o.at})`);
   let base = {};
   try { base = await Base.bases(mountains, state, dbg); } catch (e) { errors.push(`base depth: ${e.message.slice(0, 80)}`); }
   for (const [n, b] of Object.entries(base)) dbg(`${n}: ${Base.label(b) || (b.closed ? 'closed / no report' : 'no base reported')}${b.asOf ? ' (as of ' + b.asOf + ')' : ''}`);

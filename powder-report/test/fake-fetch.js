@@ -1,5 +1,6 @@
 // Preloaded by report.test.js (node --require): replaces fetch with canned NWS / SNOTEL / skiresort answers.
 // FAKE_SNOW_MM = mm of snow per 6-hour period for the next 8 days; FAKE_NEW_IN = inches of overnight rise at SNOTEL.
+// FAKE_EARLIER_IN = inches that rose at SNOTEL about 2½ days ago (shows as the 3-day total, not overnight).
 // FAKE_FLAKY = how many gridpoint requests answer 503 before NWS "recovers"; FAKE_DOWN = a latitude whose gridpoint
 // always answers 503 (one mountain's forecast is down). A gridpoint URL containing /OLD/ answers 404 (re-mapped grid).
 // The grid also carries lift-hours weather: FAKE_TEMP_C (default -8 °C), FAKE_GUST_KMH (default 20) and liquid water at
@@ -64,7 +65,9 @@ global.fetch = async (url, opts = {}) => {
   }
   if (url.includes('/data?')) {
     const end = Date.now(), f = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
-    const values = [...Array(30)].map((_, i) => ({ date: f(end - (29 - i) * 3600e3), value: 40 + (i >= 6 ? rise : 0) }));
+    // 80 hourly readings (report.js asks for 96 h; the live API answers from the station's local time, so less): FAKE_EARLIER_IN fell about 2½ days ago (inside the last 72 h, before last night), FAKE_NEW_IN in the last day
+    const earlier = +process.env.FAKE_EARLIER_IN || 0;
+    const values = [...Array(80)].map((_, i) => ({ date: f(end - (79 - i) * 3600e3), value: 40 + (i >= 20 ? earlier : 0) + (i >= 56 ? rise : 0) }));
     return json([{ stationTriplet: '335:CO:SNTL', data: [{ values }] }]);
   }
   return fail(404);   // skiresort.info etc.

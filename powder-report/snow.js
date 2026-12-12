@@ -64,14 +64,18 @@ function dayWeather(props, TZ, { open = 9, close = 16 } = {}) {
 }
 
 /** SNOTEL hourly snow depth ({ date: "2026-12-11 06:00", value: in }) → new snow over the last 24 h: latest depth minus
- *  the lowest of the 6 readings ending 24 h before it (settling and sensor noise make a single reading jumpy). */
+ *  the lowest of the 6 readings ending 24 h before it (settling and sensor noise make a single reading jumpy).
+ *  threeDay: the same rise over the last 72 h (never less than the 24 h one, since last night's snow is part of it), so a
+ *  storm that ended two days ago still shows; null when the readings don't reach back 72 h. Settling makes it read a little low. */
 function newSnow(values) {
   const vals = (values || []).filter(v => v.value != null).map(v => ({ t: v.date, v: +v.value })).sort((a, b) => a.t.localeCompare(b.t));
   if (vals.length < 2) return null;
   const last = vals[vals.length - 1], at = s => new Date(s.replace(' ', 'T') + 'Z').getTime();
-  const dayAgo = vals.filter(v => at(v.t) <= at(last.t) - 24 * 3600e3);
-  const base = dayAgo.length ? Math.min(...dayAgo.slice(-6).map(v => v.v)) : Math.min(...vals.map(v => v.v));
-  return { newSnow: Math.max(0, last.v - base), depth: last.v, at: last.t };
+  const before = h => vals.filter(v => at(v.t) <= at(last.t) - h * 3600e3).slice(-6).map(v => v.v);
+  const dayAgo = before(24), threeAgo = before(72);
+  const base = dayAgo.length ? Math.min(...dayAgo) : Math.min(...vals.map(v => v.v));
+  const fresh = Math.max(0, last.v - base);
+  return { newSnow: fresh, threeDay: threeAgo.length ? Math.max(fresh, last.v - Math.min(...threeAgo)) : null, depth: last.v, at: last.t };
 }
 
 module.exports = { localParts, addDays, skiDays, dayWeather, newSnow };
