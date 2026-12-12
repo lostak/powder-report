@@ -11,6 +11,8 @@
 // FAKE_DISCORD_FAIL_MATCH = a regex: posts whose content matches it always fail that way (one bad message of a split post).
 // SNOTEL daily (snowpack / forecast check): snow water FAKE_SWE (default 4") against a median of FAKE_SWE_MEDIAN (default
 // 5"), snow depth rising FAKE_DAILY_RISE inches a day (default 0) over the last 10 days; FAKE_DAILY_DOWN=1 makes it 503.
+// FAKE_DAILY_SHAPE varies the answer's shape: 'bare' = one row object (not an array) with numbers as strings, 'wrapped' =
+// { data: [rows] }, 'nomedian' = the documented array but no median field on any value.
 // FAKE_NOW pins the clock (fake-clock.js): every canned answer above is laid out from that "now", as report.js sees it.
 'use strict';
 require('./fake-clock');
@@ -55,8 +57,10 @@ global.fetch = async (url, opts = {}) => {
     if (process.env.FAKE_DAILY_DOWN) return fail(503);
     const swe = process.env.FAKE_SWE != null ? +process.env.FAKE_SWE : 4, med = +process.env.FAKE_SWE_MEDIAN || 5, rise = +process.env.FAKE_DAILY_RISE || 0;
     const day = i => new Date(Date.now() - (9 - i) * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+    const shape = process.env.FAKE_DAILY_SHAPE || '', str = x => shape === 'bare' ? String(x) : x;
     const series = (code, f) => ({ stationElement: { elementCode: code, durationName: 'DAILY' }, values: [...Array(10)].map((_, i) => ({ date: day(i), ...f(i) })) });
-    return json([{ stationTriplet: '335:CO:SNTL', data: [series('WTEQ', () => ({ value: swe, median: med })), series('SNWD', i => ({ value: 20 + i * rise, median: null }))] }]);
+    const row = { stationTriplet: '335:CO:SNTL', data: [series('WTEQ', () => shape === 'nomedian' ? { value: swe } : { value: str(swe), median: str(med) }), series('SNWD', i => ({ value: str(20 + i * rise), median: null }))] };
+    return json(shape === 'bare' ? row : shape === 'wrapped' ? { data: [row] } : [row]);
   }
   if (url.includes('/data?')) {
     const end = Date.now(), f = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ');

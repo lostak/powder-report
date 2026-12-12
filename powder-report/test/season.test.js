@@ -14,6 +14,49 @@ test('byStation: rows by station and element, dates trimmed, missing values drop
   assert.deepStrictEqual(S.byStation(null), {});
 });
 
+test('byStation takes any plausible answer shape: an array, one bare row, rows wrapped in { data }, else nothing', () => {
+  const row = station('1:CO:SNTL', [{ date: '2026-12-11', value: 4, median: 5 }], []);
+  const want = { '1:CO:SNTL': { WTEQ: { '2026-12-11': { value: 4, median: 5 } }, SNWD: {} } };
+  assert.deepStrictEqual(S.byStation([row]), want);
+  assert.deepStrictEqual(S.byStation(row), want, 'one station as a bare object');
+  assert.deepStrictEqual(S.byStation({ data: [row] }), want, 'wrapped');
+  for (const odd of [{ message: 'Internal error' }, 'oops', 42, [], [null, 7, 'x'], { data: 'nope' }, { stationTriplet: '1:CO:SNTL', data: 'nope' }, [{ data: [{ values: [{ date: '2026-12-11', value: 1 }] }] }]])
+    assert.deepStrictEqual(Object.values(S.byStation(odd)).filter(s => Object.values(s).some(x => Object.keys(x).length)), [], JSON.stringify(odd));
+});
+
+test('byStation: string numbers read, blanks / NaN / null dropped, a missing or blank median is null', () => {
+  const data = S.byStation([station('A', [
+    { date: '2026-12-08', value: '4.5', median: '5.0' },
+    { date: '2026-12-09', value: '', median: 5 },
+    { date: '2026-12-10', value: 'NaN', median: 5 },
+    { date: '2026-12-11', value: 4.8 },
+    { date: '2026-12-12T00:00:00', value: 5, median: '' },
+    { value: 9, median: 5 }, null, { date: '2026-12-13', value: true, median: 5 },
+  ], [])]);
+  assert.deepStrictEqual(data.A.WTEQ, { '2026-12-08': { value: 4.5, median: 5 }, '2026-12-11': { value: 4.8, median: null }, '2026-12-12': { value: 5, median: null } });
+  assert.deepStrictEqual(S.snowpack(data.A.WTEQ), { date: '2026-12-08', swe: 4.5, median: 5, pct: 90 }, 'the last day that has a median');
+  assert.deepStrictEqual(S.byStation([{ stationTriplet: 'A', data: [{ elementCode: 'WTEQ', values: [{ date: '2026-12-11', value: 2, median: 4 }] }] }]).A.WTEQ['2026-12-11'], { value: 2, median: 4 }, 'elementCode without stationElement');
+});
+
+test('byStation: a station split over rows is merged; a second sensor (ordinal 2) never mixes into the first', () => {
+  const sensor = (ordinal, value) => ({ stationElement: { elementCode: 'SNWD', ordinal }, values: [{ date: '2026-12-11', value }, { date: '2026-12-12', value: value + 1 }] });
+  const split = S.byStation([station('A', [{ date: '2026-12-11', value: 4, median: 5 }], []), { stationTriplet: 'A', data: [sensor(1, 30)] }]);
+  assert.deepStrictEqual(Object.keys(split.A).sort(), ['SNWD', 'WTEQ']);
+  const second = { stationTriplet: 'A', data: [sensor(1, 30), sensor(2, 80)] };
+  assert.strictEqual(S.byStation([second]).A.SNWD['2026-12-12'].value, 31);
+  assert.strictEqual(S.byStation([{ stationTriplet: 'A', data: [sensor(2, 80), sensor(1, 30)] }]).A.SNWD['2026-12-12'].value, 31, 'whichever comes first');
+  assert.strictEqual(S.depthRise(S.byStation([{ stationTriplet: 'A', data: [sensor(2, 80), sensor(1, 30)] }]).A.SNWD, '2026-12-11'), 1);
+});
+
+test('snowpack gap: named only when the answer has no stations or snow water without a single median', () => {
+  const pick = { 'Winter Park': 'A', Eldora: 'A', Copper: 'B' };
+  assert.strictEqual(S.snowpackGap(pick, S.byStation([station('A', [{ date: '2026-12-11', value: 4 }, { date: '2026-12-10', value: 4 }], [])])), 'no medians in the answer');
+  assert.strictEqual(S.snowpackGap(pick, S.byStation([])), 'no stations in the answer');
+  assert.strictEqual(S.snowpackGap(pick, S.byStation({ error: 'bad request' })), 'no stations in the answer');
+  assert.strictEqual(S.snowpackGap(pick, S.byStation([station('A', [{ date: '2026-12-11', value: 0, median: 0.1 }], [])])), '', 'early season: medians there, just tiny');
+  assert.strictEqual(S.snowpackGap(pick, S.byStation([station('A', [], [{ date: '2026-12-11', value: 0 }])])), '', 'no snow water reported: nothing to explain');
+});
+
 test('snowpack: latest snow water against its median; a near-zero median is no basis for a %', () => {
   assert.deepStrictEqual(S.snowpack({ '2026-12-10': { value: 3, median: 4 }, '2026-12-11': { value: 4.4, median: 4 } }), { date: '2026-12-11', swe: 4.4, median: 4, pct: 110 });
   assert.deepStrictEqual(S.snowpack({ '2026-12-10': { value: 3, median: 4 }, '2026-12-11': { value: 3.2, median: null } }).date, '2026-12-10', 'today\'s median not in yet: use yesterday');

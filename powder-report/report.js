@@ -20,6 +20,7 @@ const Format = require('./format');   // the full snow report text
 const Season = require('./season');   // snowpack vs normal and the weekly forecast check (SNOTEL daily)
 const Alerts = require('./alerts');   // NWS winter storm / wind / avalanche warnings for the report and powder-day post
 const Weekend = require('./weekend');   // "This weekend" section, Thursday and Friday reports
+const Tonight = require('./tonight');   // evening "powder tomorrow" heads-up
 const Base = require('./base');   // resort-reported base depth (skiresort.info), cached 3 h   // Bradley's calendar: PASSES/MOUNTAINS from "Personal: life settings"; alert events for the app and morning brief
 let mountains = cfg.mountains.filter(m => (cfg.passes || []).includes(m.pass) || (cfg.extra || []).includes(m.name));
 const calEvent = async (summary, description) => { if (DRY || !gcal.ready) return; try { await gcal.insert({ summary, description, when: gcal.nextQuarter() }); } catch (e) { log('Calendar event failed: ' + e.message.slice(0, 120)); } };
@@ -85,13 +86,16 @@ async function overnightSnow(ms) {
 }
 
 // ---------- SNOTEL daily (season.js): snowpack vs normal, and on the check day how last week's forecast did ----------
-async function seasonLines(ms, checkDay) {
+// A SNOTEL answer with no usable snow water medians is named in `errors` (it means the response changed shape).
+async function seasonLines(ms, checkDay, errors = []) {
   const near = await nearestStations(ms), pick = Object.fromEntries(Object.entries(near).map(([n, x]) => [n, x.s.id]));
   const ids = [...new Set(Object.values(pick))];
   if (!ids.length) return [];
   const rows = await getJSON(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(ids.join(','))}&elements=WTEQ,SNWD&duration=DAILY&beginDate=${addDays(now.date, -9)}&endDate=${now.date}&centralTendencyType=MEDIAN`);
-  const data = Season.byStation(rows);
-  return [Season.snowpackLine(pick, data), dow(now.date) === checkDay ? Season.forecastCheck(now.date, state.dayAhead, pick, data) : ''].filter(Boolean);
+  const data = Season.byStation(rows), line = Season.snowpackLine(pick, data), gap = line ? '' : Season.snowpackGap(pick, data);
+  if (gap) errors.push(`SNOTEL snowpack: ${gap}`);
+  dbg(`SNOTEL daily: ${Object.keys(data).length} station(s); ${line || gap || 'no snowpack line (stakes bare or medians under 0.5")'}`);
+  return [line, dow(now.date) === checkDay ? Season.forecastCheck(now.date, state.dayAhead, pick, data) : ''].filter(Boolean);
 }
 
 // Post to Discord (DISCORD_WEBHOOK_URL). *bold* becomes Discord **bold**. (Slack was retired Nov 9, 2026.)
@@ -201,6 +205,23 @@ async function discord(text) {
       await calEvent(`Personal: powder day – ${top} ${Math.round(o.newSnow)}" overnight`, `${rows}\n${link}\nPOWDER-DAY: ${now.date}\nSource: SNOTEL snow depth change, last 24 h`);
     } else summary.push('powder day not delivered – retrying next run');
   }
+  // 2a) evening heads-up: tomorrow looks like a powder day. First run from eveningHeadsUp.from (7 PM) until forecast quiet
+  //     hours, once per ski day; not when a storm alert for tomorrow went out in the last 3 hours (it said the same).
+  const HU = cfg.eveningHeadsUp === undefined ? { from: 19, inches: T.powderDayInches } : cfg.eveningHeadsUp;
+  const tomorrow = addDays(now.date, 1);
+  if (HU && now.hour >= HU.from && !inQuiet(Q.forecastFrom, Q.forecastTo) && (state.headsUp || {}).day !== tomorrow) {
+    const hu = Tonight.headsUp({ tomorrow, names: mountains.map(m => m.name), fc, wx, minIn: HU.inches ?? T.powderDayInches, powderDayIn: T.powderDayInches,
+      confirmAt: Q.powderDayFrom === Q.powderDayTo ? null : Q.powderDayTo });
+    const covers = k => k === tomorrow || (dow(k) === 6 && addDays(k, 1) === tomorrow);   // a weekend alert is keyed by its Saturday
+    const told = Object.entries(state.alerts).some(([k, a]) => covers(k) && Date.now() - Date.parse(a.at) < 3 * 3600e3);
+    if (hu && told) { state.headsUp = { day: tomorrow, top: hu.top, in: rnd(hu.inches), folded: true }; summary.push(`heads-up for ${nice(tomorrow)} left to the storm alert`); }
+    else if (hu) {
+      if (await discord([hu.parts[0], ...await warnings(), hu.parts[1]])) {
+        state.headsUp = { day: tomorrow, top: hu.top, in: rnd(hu.inches) };
+        summary.push(`heads-up for ${nice(tomorrow)}: ${hu.top} ${rnd(hu.inches)}"`);
+      } else summary.push('heads-up not delivered – retrying next run');
+    }
+  }
   // 2b) full report on demand (Pocket / Discord "snow report") or on the daily schedule
   // Daily report: the first run after 6 AM each day (robust to late/missed runs), or on demand (--report).
   const hourNow = +new Date().toLocaleString('en-US', { timeZone: 'America/Denver', hour: 'numeric', hour12: false }) % 24;
@@ -208,7 +229,7 @@ async function discord(text) {
   if (REPORT || dailyDue) {
     const days = horizon.slice(0, 7), names = mountains.map(m => m.name), warn = await warnings();
     let season = [];
-    try { season = await seasonLines(mountains, cfg.forecastCheckDay ?? 1); } catch (e) { errors.push(`SNOTEL snowpack: ${e.message.slice(0, 80)}`); }
+    try { season = await seasonLines(mountains, cfg.forecastCheckDay ?? 1, errors); } catch (e) { errors.push(`SNOTEL snowpack: ${e.message.slice(0, 80)}`); }
     // Thursday and Friday (weekendOutlookDays): Sat/Sun at a glance, from the forecast and warnings already in hand
     const weekend = (cfg.weekendOutlookDays ?? [4, 5]).includes(dow(now.date)) ? Weekend.section({ sat, sun, names, fc, wx, alerts: warned.list, TZ }) : '';
     if (await discord(Format.snowReportParts({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn, season, weekend }))) {
