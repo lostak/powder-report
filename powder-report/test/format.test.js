@@ -116,3 +116,11 @@ test('overnight shows only when the stake rose ("+0"" is noise)', () => {
   assert.match(text, /\n\*Bravo\* 2" – .+ \| overnight \+2"\n/);
   assert.match(text, /\n\*Little or no snow \(under 1" in 7 days\):\* Charlie \(base 18"\)\n/);
 });
+
+test('season lines go between the mountains and the summary, as their own part; none leaves no empty part', () => {
+  const opts = { ...base, names: ['Alpha'], fc: { Alpha: { '2026-12-12': 4 } } };
+  const parts = F.snowReportParts({ ...opts, season: ['*Snowpack vs normal:* Alpha 90%', ''] });
+  assert.deepStrictEqual(parts.slice(1, 3), ['*Alpha* 4" – Fri 0 · Sat *4* · Sun 0 · Mon 0 · Tue 0 · Wed 0 · Thu 0', '*Snowpack vs normal:* Alpha 90%']);
+  assert.match(parts[3], /^\*Best day to go:\*/);
+  assert.strictEqual(F.snowReportParts(opts).length, 3);
+});
