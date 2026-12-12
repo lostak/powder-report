@@ -23,10 +23,13 @@ jobs:
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          f="dist/MyLife-Setup.exe dist/MyLife-Setup.exe.blockmap dist/latest.yml"
+          # installer + blockmap first, the feed (latest.yml) last: an updater must never read a feed whose
+          # installer isn't up yet (that showed up as "checksum mismatch" on the desktop)
+          f="dist/MyLife-Setup.exe dist/MyLife-Setup.exe.blockmap"
+          up() { for i in 1 2 3; do gh release upload my-life-desktop "$@" --clobber && return 0; echo "upload failed, retry $i"; sleep $((i*20)); done; return 1; }
           notes="Version 1.1.${{ github.run_number }}, built $(TZ=America/Denver date '+%a %b %-d, %-I:%M %p'). First install: download MyLife-Setup.exe and run it (SmartScreen: More info → Run anyway). After that, My Life updates itself."
           if gh release view my-life-desktop >/dev/null 2>&1; then
-            gh release upload my-life-desktop $f --clobber && gh release edit my-life-desktop --notes "$notes"
+            up $f && up dist/latest.yml && gh release edit my-life-desktop --notes "$notes"
           else
-            gh release create my-life-desktop $f --target my-life-desktop --title "My Life for Windows" --notes "$notes" --latest=false
+            gh release create my-life-desktop $f --target my-life-desktop --title "My Life for Windows" --notes "$notes" --latest=false && up dist/latest.yml
           fi
