@@ -196,6 +196,7 @@
     <div><button class="g" id="refresh" aria-label="Refresh" title="Refresh">↻</button> <button id="cmdBtn">+ Command</button></div>
   </header>
 
+  <div id="netbar" class="card netbar hide" role="status"></div>
   <div id="setup" class="card hide"></div>
 
   <div class="card ask" id="askCard">
@@ -230,17 +231,24 @@ const CACHE = { cache: { staleTime: 5 * 60e3, gcTime: 24 * 3600e3 } };
 // ============ helpers ============
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const parts = (d) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(d).map(p => [p.type, p.value]));
+// one formatter for every date on the page: building an Intl.DateTimeFormat costs ~0.07 ms, and a render asks for
+// thousands of dates (every event's day, in every section's filter), which was most of a Today render on a phone
+const DTF = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+const parts = (d) => Object.fromEntries(DTF.formatToParts(d).map(p => [p.type, p.value]));
 const localISO = (d) => { const p = parts(d); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`; };
 const localDate = (d) => localISO(d).slice(0, 10);
 const addDays = (n) => new Date(Date.now() + n * 864e5);
 const today = () => localDate(new Date());
 const evStart = (e) => new Date(e.start?.dateTime || (e.start?.date + "T12:00:00"));
-const evDate = (e) => e.start?.date || localDate(evStart(e));
+const DAYOF = new Map();   // dateTime string -> its local day (Denver), so a render works each one out once
+const evDate = (e) => { if (e.start?.date) return e.start.date; const k = e.start?.dateTime; let d = DAYOF.get(k);
+  if (d === undefined) { if (DAYOF.size > 5000) DAYOF.clear(); DAYOF.set(k, d = localDate(evStart(e))); } return d; };
+const WHEN_DAY = new Intl.DateTimeFormat([], { timeZone: TZ, weekday: "short", month: "short", day: "numeric" });
+const WHEN_TIME = new Intl.DateTimeFormat([], { timeZone: TZ, hour: "numeric", minute: "2-digit" });
 const fmtWhen = (e) => {
-  const d = evStart(e);
-  const day = d.toLocaleDateString([], { timeZone: TZ, weekday: "short", month: "short", day: "numeric" });
-  return e.start?.date ? day : `${day}, ${d.toLocaleTimeString([], { timeZone: TZ, hour: "numeric", minute: "2-digit" })}`;
+  const d = evStart(e); if (isNaN(d)) return "";   // no usable start: say nothing (a shared formatter throws on it)
+  const day = WHEN_DAY.format(d);
+  return e.start?.date ? day : `${day}, ${WHEN_TIME.format(d)}`;
 };
 const isDone = (e) => /^✅/.test(e.summary || "");
 const title = (e) => (e.summary || "").replace(/^✅\s*/, "");
@@ -412,7 +420,11 @@ const K = {
   prices: /^Personal: (price drop|fare drop|keep watching)/, shows: /^Personal: (show announced|on-sale now|Red Rocks)/,
   inbox: /^Personal: inbox cleanup/, todo: /^Personal to-do/, log: / log$|\(log\)$|^Personal: (life settings|golf watch)$/,
 };
-const kindOf = (e) => { const t = title(e); for (const [k, re] of Object.entries(K)) if (re.test(t)) return k; const d = e.description || "";
+// an event's kind, remembered until its title or text changes (a render asks for it many times per event)
+const KINDS = new WeakMap();
+const kindOf = (e) => { const c = KINDS.get(e); if (c && c.s === e.summary && c.d === e.description) return c.k;
+  const k = kindOf0(e); KINDS.set(e, { s: e.summary, d: e.description, k }); return k; };
+const kindOf0 = (e) => { const t = title(e); for (const [k, re] of Object.entries(K)) if (re.test(t)) return k; const d = e.description || "";
   if (/^[A-Z0-9]+(-[A-Z0-9]+)+$/.test(d.trim().split("\n").pop().trim())) return "log";   // silent logs end in a bare marker (APP-CHECK, TASK-GUARDIAN…)
   if (/UPKEEP:/.test(d)) return "upkeep"; if (/YEARLY-DATE:/.test(d)) return "yearly"; if (/EXPIRES:/.test(d)) return "expires";
   if (/RENEWAL:/.test(d)) return "renewal"; if (/APPT:/.test(d)) return "appt"; if (/^Personal: (ski|ticket|price|show|tee time open|golf courses open)/.test(t)) return "alert"; return "reminder"; };
@@ -459,6 +471,7 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
 // Queue a command for the Pocket meeting processor (it reads calendar notes titled "Claude …").
 async function queue(cmd, detail = "") {
   if (!mcp) return toast("Open this in Claude with Google Calendar connected.");
+  if (offlineNow()) return;
   const now = new Date(), end = new Date(now.getTime() + 15 * 60e3);
   try {
     await mcp.callTool(CAL, "create_event", { summary: `Claude: personal ${cmd}`, description: (detail ? detail + "\n\n" : "") + "Sent from the Life app.",
@@ -502,6 +515,7 @@ const remindersArgs = (r) => !r ? {} : r.useDefault ? { useDefaultReminders: tru
 // as they were: defaults, custom ones (a 2-hour popup, an email the day before) or none.
 async function quickWrite(e, after, msg, extra = {}) {
   if (!mcp) return toast("Open this in Claude with Google Calendar connected.");
+  if (offlineNow()) return;
   e = liveEv(e);
   const before = Object.fromEntries(Object.keys(after).map(k => [k, e[k] ?? ""]));
   const remTouched = "useDefaultReminders" in extra || "overrideReminders" in extra;
@@ -1568,6 +1582,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "/" && !busyTyping()
 // ============ boot ============
 function setup(msg) { const s = $("#setup"); s.classList.remove("hide"); s.innerHTML = `<div class="t">Almost there</div><div class="desc">${esc(msg)}</div>`; }
 function calErr(e) {
+  if (navigator.onLine === false) return "You're offline. Your calendar loads by itself when you're back online.";
   switch (e?.code) {
     case "server_not_connected": case "selection_required": return "Connect Google Calendar in claude.ai Settings → Connectors, then reopen this page.";
     case "needs_reauth": return window.lifeDesktop ? "Sign in to Google again from ⚙ Settings." : "Reconnect Google Calendar in claude.ai Settings → Connectors.";
@@ -1586,26 +1601,83 @@ const LOAD_TIMEOUT = 120e3;
 const AFTER_RELOAD = [];                 // other views (bet history, …) re-read their data here after each load
 AFTER_RELOAD.push(() => { if ($("#askIn").value) showFound($("#askIn").value); });   // search results follow fresh data
 const busyTyping = () => { const a = document.activeElement; return !!a && (a.matches?.("input,textarea,select") || a.isContentEditable); };
+// "9:14 PM" today, else "yesterday 9:14 PM" ("Thu 9:14 PM" when short), else "Tue 9:14 PM": when the copy on screen was saved
+function savedWhen(ms, now = Date.now(), short = false) {
+  const t = WHEN_TIME.format(new Date(ms)), d = localDate(new Date(ms));
+  return d === localDate(new Date(now)) ? t : !short && d === localDate(new Date(now - 864e5)) ? "yesterday " + t
+    : new Date(ms).toLocaleDateString([], { timeZone: TZ, weekday: "short" }) + " " + t;
+}
+// the header's status after the date. s: { narrow, at (last live load, ms), snapAt (saved copy on screen, ms), loading, fail, offline, now }
+// Phones put it on its own short line under the date (the header buttons leave ~110 px); wider screens keep one line.
+function statusLine(s) {
+  const now = s.now || Date.now(), live = s.at ? WHEN_TIME.format(new Date(s.at)) : "", saved = s.snapAt ? savedWhen(s.snapAt, now, s.narrow) : "";
+  const shown = live || saved, tag = (cls, t) => s.narrow ? `<span class="st ${cls}">${t}</span>` : ` · <span class="${cls}">${t}</span>`;
+  if (s.offline) return tag("stale", s.narrow ? "📴 offline" : `📴 offline${shown ? ", showing " + esc(shown) : ""}`);
+  if (s.fail) return tag("stale", s.narrow ? "⚠ couldn't refresh" : `⚠ couldn't refresh${shown ? ", showing " + esc(shown) : ""} – tap ↻`);
+  if (live) return s.narrow ? ` · ${esc(live)}` : ` · updated ${esc(live)}`;
+  if (saved) return tag("saved", `saved ${esc(saved)}${s.loading && !s.narrow ? ", updating…" : ""}`);
+  return s.loading ? (s.narrow ? "" : " · loading…") : "";
+}
+// offline: a strip under the header says what's on screen and that changes wait (writes are refused until you're back)
+function netBar(s) {
+  if (!s.offline) return "";
+  const when = s.at ? WHEN_TIME.format(new Date(s.at)) : s.snapAt ? savedWhen(s.snapAt, s.now || Date.now()) : "";
+  return `<b>📴 You're offline.</b> ${when ? `Showing your calendar as of ${esc(when)}. ` : ""}Done, Paid and new reminders wait until you're back online; the page refreshes by itself then.`;
+}
 function freshLine() {
   const narrow = innerWidth < 520;   // phones: "Thu, Dec 10 · 11:52 PM" fits on one line next to the header buttons
   const day = new Date().toLocaleDateString([], { timeZone: TZ, weekday: narrow ? "short" : "long", month: narrow ? "short" : "long", day: "numeric" });
-  const at = lastLoad ? new Date(lastLoad).toLocaleTimeString([], { timeZone: TZ, hour: "numeric", minute: "2-digit" }) : "";
   const el = $("#dateLine"); if (!el) return;
-  el.innerHTML = esc(day) + (loadFail ? ` · <span style="color:var(--warn)">⚠ couldn't refresh${at ? ", showing " + esc(at) : ""} – tap ↻</span>` : at ? (narrow ? ` · ${esc(at)}` : ` · updated ${esc(at)}`) : "");
-  el.title = loadFail ? calErr(loadFail) : "";
+  const st = { narrow, at: lastLoad, snapAt, loading, fail: !!loadFail, offline: navigator.onLine === false };
+  el.innerHTML = esc(day) + statusLine(st);
+  const bar = $("#netbar"), nb = netBar(st); if (bar) { bar.innerHTML = nb; bar.classList.toggle("hide", !nb); }
+  el.title = loadFail ? (navigator.onLine === false ? "No connection. The page reloads by itself when you're back online." : calErr(loadFail))
+    : snapAt ? "Showing the copy saved on this device while your calendar loads." : "";
 }
+// ---- saved copy: open instantly, keep working offline ----
+// Loading the calendar takes a dozen connector calls (seconds on a phone, never on a dead connection). Each good load
+// is saved on this device, and the next visit shows that copy at once, marked "saved 9:14 PM", until the live load
+// replaces it. Copies older than a week aren't shown. Only the fields the page reads are kept.
+const SNAP_KEY = "life.snapshot.v1", SNAP_MAX_AGE = 7 * 864e5;
+const EV_KEEP = ["id", "summary", "description", "start", "end", "created", "updated", "reminders", "status", "location", "recurringEventId"];
+const slimEv = (e) => { const o = {}; for (const k of EV_KEEP) if (e?.[k] !== undefined) o[k] = e[k]; return o; };
+const slimMap = (m) => Object.fromEntries(Object.entries(m || {}).map(([k, e]) => [k, slimEv(e)]));
+let snapAt = 0;           // when the copy on screen was saved (0 once live data is up)
+function snapSave(at = Date.now()) {
+  const full = { v: 1, at, EV: EV.map(slimEv), LOGS: slimMap(LOGS), WATCH: { price: WATCH.price.map(slimEv), show: WATCH.show.map(slimEv) }, NOTES: NOTES.map(slimEv) };
+  // too big for this device's storage: keep today's events without the long logs; failing that, keep nothing stale
+  for (const v of [full, { ...full, LOGS: {} }]) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(v)); return true; } catch {} }
+  try { localStorage.removeItem(SNAP_KEY); } catch {}
+  return false;
+}
+function snapRead(now = Date.now()) {
+  try { const v = JSON.parse(localStorage.getItem(SNAP_KEY) || "null");
+    return v && v.v === 1 && Array.isArray(v.EV) && now - v.at < SNAP_MAX_AGE && v.at <= now + 60e3 ? v : null; } catch { return null; }
+}
+// show the saved copy, unless live data already arrived
+function snapShow() {
+  if (lastLoad) return false;
+  const v = snapRead(); if (!v) return false;
+  EV = v.EV; LOGS = v.LOGS || {}; WATCH = { price: v.WATCH?.price || [], show: v.WATCH?.show || [] }; NOTES = v.NOTES || []; snapAt = v.at;
+  renderAll(); freshLine();
+  if (loadFail && navigator.onLine === false) $("#setup").classList.add("hide");   // offline: the header says so
+  return true;
+}
+// writes need the connection: say so up front instead of flashing a change that then bounces back
+const offlineNow = () => navigator.onLine === false && (toast("You're offline. Nothing was changed; try again when you're back online."), true);
 async function reload(refresh = true) {
   if (!mcp) return; if (loading) { again = true; return; }   // a save during a background refresh still gets a fresh load after it
-  loading = true; $("#refresh").disabled = true;
+  loading = true; $("#refresh").disabled = true; $("#refresh").classList.add("spin"); freshLine();
   try {
     // a load that never settles (phone slept mid-request) used to leave loading = true forever, so no reload ever ran again
     const t0 = Date.now();
     await Promise.race([loadAll(refresh), new Promise((_, no) => setTimeout(() => no(new Error("calendar load timed out after 2 min")), LOAD_TIMEOUT))]);
     applyOverlay(t0);   // a Done / tick you just made stays done even if this load began before it was saved
-    lastLoad = Date.now(); loadFail = null; $("#setup").classList.add("hide"); renderAll();
+    lastLoad = Date.now(); loadFail = null; snapAt = 0; $("#setup").classList.add("hide"); renderAll();
+    setTimeout(() => snapSave(lastLoad), 0);   // after the paint: the next visit opens on this copy
     for (const f of AFTER_RELOAD) { try { await f(); } catch {} }
-  } catch (e) { loadFail = e; if (!lastLoad) setup(calErr(e)); if (navigator.onLine !== false && typeof appError === "function") appError("calendar load failed", e?.message || e); }
-  finally { loading = false; $("#refresh").disabled = false; freshLine(); if (again) { again = false; reload(true); } }
+  } catch (e) { loadFail = e; if (!lastLoad && !(snapAt && navigator.onLine === false)) setup(calErr(e)); if (navigator.onLine !== false && typeof appError === "function") appError("calendar load failed", e?.message || e); }
+  finally { loading = false; $("#refresh").disabled = false; $("#refresh").classList.remove("spin"); freshLine(); if (again) { again = false; reload(true); } }
 }
 let loadedDay = new Date().toDateString();
 function maybeReload(maxAge) {
@@ -1616,12 +1688,15 @@ function maybeReload(maxAge) {
 document.addEventListener("visibilitychange", () => maybeReload(60e3));
 window.addEventListener("focus", () => maybeReload(60e3));
 window.addEventListener("pageshow", () => maybeReload(60e3));
-window.addEventListener("online", () => maybeReload(0));
+window.addEventListener("online", () => { freshLine(); maybeReload(0); });
+window.addEventListener("offline", freshLine);
 setInterval(() => { maybeReload(5 * 60e3); freshLine(); }, 60e3);
 $("#refresh").onclick = () => reload(true);
 freshLine();
 if (TABS[location.hash.slice(1)]) document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`).click(); else renderSugs();
 Object.keys(TABS).forEach(k => $("#tab-" + k).innerHTML = '<div class="empty" style="padding:20px 4px">Loading your calendar…</div>');
+// the extension scripts below add tabs and sections, so the saved copy is drawn once they've run
+document.addEventListener("DOMContentLoaded", () => { try { snapShow(); } catch {} });
 (async () => {
   const c = window.claude;
   if (!c?.use) { setup("Open this page in Claude to load your life data."); return; }
