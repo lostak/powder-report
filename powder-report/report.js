@@ -19,6 +19,7 @@ const Snow = require('./snow');
 const Format = require('./format');   // the full snow report text
 const Season = require('./season');   // snowpack vs normal and the weekly forecast check (SNOTEL daily)
 const Alerts = require('./alerts');   // NWS winter storm / wind / avalanche warnings for the report and powder-day post
+const Weekend = require('./weekend');   // "This weekend" section, Thursday and Friday reports
 const Base = require('./base');   // resort-reported base depth (skiresort.info), cached 3 h   // Bradley's calendar: PASSES/MOUNTAINS from "Personal: life settings"; alert events for the app and morning brief
 let mountains = cfg.mountains.filter(m => (cfg.passes || []).includes(m.pass) || (cfg.extra || []).includes(m.name));
 const calEvent = async (summary, description) => { if (DRY || !gcal.ready) return; try { await gcal.insert({ summary, description, when: gcal.nextQuarter() }); } catch (e) { log('Calendar event failed: ' + e.message.slice(0, 120)); } };
@@ -141,9 +142,10 @@ async function discord(text) {
   let warned = null;
   const warnings = async () => {
     if (!warned) {
-      warned = { lines: [] };
+      warned = { lines: [], list: [] };
       try {
         const { list, failed } = await Alerts.active(mountains, getJSON);
+        warned.list = list;
         warned.lines = Alerts.lines(list, { TZ, allNames: mountains.map(m => m.name) });
         if (failed.length) errors.push(`NWS warnings: ${failed.map(f => f.name).join(', ')} ${failed[0].error.slice(0, 60)}`);
         dbg(`NWS warnings: ${list.map(a => `${a.event} (${a.names.join(', ')})`).join('; ') || 'none'}`);
@@ -207,7 +209,9 @@ async function discord(text) {
     const days = horizon.slice(0, 7), names = mountains.map(m => m.name), warn = await warnings();
     let season = [];
     try { season = await seasonLines(mountains, cfg.forecastCheckDay ?? 1); } catch (e) { errors.push(`SNOTEL snowpack: ${e.message.slice(0, 80)}`); }
-    if (await discord(Format.snowReportParts({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn, season }))) {
+    // Thursday and Friday (weekendOutlookDays): Sat/Sun at a glance, from the forecast and warnings already in hand
+    const weekend = (cfg.weekendOutlookDays ?? [4, 5]).includes(dow(now.date)) ? Weekend.section({ sat, sun, names, fc, wx, alerts: warned.list, TZ }) : '';
+    if (await discord(Format.snowReportParts({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn, season, weekend }))) {
       if (!DRY) {   // only once it's actually delivered; otherwise the next run tries again
         state.lastReport = now.date;
         if (Object.keys(fc).length) state.reportFc = Format.snapshot(now.date, days, names, fc);   // for "Since yesterday:" in the next report
