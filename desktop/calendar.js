@@ -106,6 +106,12 @@ class Calendar {
     if (i.summary !== undefined) body.summary = i.summary;
     if (i.description !== undefined) body.description = i.description;
     if (i.useDefaultReminders === false || i.overrideReminders) body.reminders = { useDefault: false, overrides: i.overrideReminders || [] };
+    // a move ("Tomorrow", a tee time): local times like the connector takes them; allDay = whole days, end = the day after
+    if (i.startTime) {
+      const end = i.endTime || i.startTime;
+      if (i.allDay) { body.start = { date: i.startTime.slice(0, 10), dateTime: null }; body.end = { date: end.slice(0, 10), dateTime: null }; }
+      else { body.start = { dateTime: i.startTime, timeZone: TZ, date: null }; body.end = { dateTime: end, timeZone: TZ, date: null }; }
+    }
     return this.req("PATCH", `${API}/${encodeURIComponent(i.eventId)}?sendUpdates=none`, body);
   }
 }

@@ -23,6 +23,14 @@ const cal = new Calendar({ get: () => ({ ...cfg }), set: (o) => { cfg = o; } }, 
   assert.deepEqual(c.reminders, { useDefault: false, overrides: [] }); assert.equal(c.start.timeZone, "America/Denver");
   await cal.update_event({ eventId: "e1", summary: "✅ Personal: x", useDefaultReminders: false });
   const u = calls.find(c => c[0] === "PATCH"); assert.ok(u[1].includes("/events/e1")); assert.equal(JSON.parse(u[2]).summary, "✅ Personal: x");
+  // moving an event: a timed one keeps its local times in Denver; an all-day one goes as whole days
+  await cal.update_event({ eventId: "m1", startTime: "2026-12-13T19:00:00", endTime: "2026-12-13T19:30:00" });
+  const m1 = JSON.parse(calls.filter(c => c[0] === "PATCH" && c[1].includes("/events/m1"))[0][2]);
+  assert.deepEqual([m1.start, m1.end], [{ dateTime: "2026-12-13T19:00:00", timeZone: "America/Denver", date: null }, { dateTime: "2026-12-13T19:30:00", timeZone: "America/Denver", date: null }]);
+  assert.equal(m1.summary, undefined, "a move changes nothing else");
+  await cal.update_event({ eventId: "m2", allDay: true, startTime: "2026-12-13T00:00:00", endTime: "2026-12-14T00:00:00" });
+  const m2 = JSON.parse(calls.filter(c => c[0] === "PATCH" && c[1].includes("/events/m2"))[0][2]);
+  assert.deepEqual([m2.start, m2.end], [{ date: "2026-12-13", dateTime: null }, { date: "2026-12-14", dateTime: null }]);
   assert.equal(calls.filter(c => c[1].includes("token")).length, 1, "token cached");
   // an expired sign-in (invalid_grant) must sign out, so the app shows the sign-in screen (Nov 17: stuck "signed in")
   let c2 = { clientId: "id", clientSecret: "sec", refreshToken: "dead" };

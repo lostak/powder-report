@@ -68,6 +68,11 @@ h2 > span:first-child::before, h2:not(:has(> span))::before {
   background: var(--gold); vertical-align: -1px;
 }
 h2 button { font: 700 13px var(--body); background: none; color: var(--acc); padding: 4px 2px; }
+/* two heading buttons (+ Item / + Flight, + Date / + Expires) sit side by side; a long name wraps beside them
+   instead of the buttons stacking into a tall column on a phone */
+h2 { gap: 10px; }
+h2 > span:first-child { min-width: 0; }
+h2 > span + span { display: flex; flex: none; gap: 10px; white-space: nowrap; }
 
 /* ---- cards ---- */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 15px; box-shadow: none; }

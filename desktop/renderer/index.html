@@ -511,6 +511,13 @@ const short = (s, n = 38) => (s = String(s || "").trim()).length > n ? s.slice(0
 // an event's reminders as update_event takes them back: the calendar's defaults, or its own list (custom times kept)
 const remindersArgs = (r) => !r ? {} : r.useDefault ? { useDefaultReminders: true }
   : { useDefaultReminders: false, overrideReminders: (r.overrides || []).map(({ method, minutes }) => ({ method, minutes })) };
+// an event's own fields as update_event takes them: a new start/end (snooze, and its Undo) goes as local
+// startTime/endTime, all-day events as whole days (allDay, end = the day after the last day)
+function calArgs(f) {
+  const { start, end, ...rest } = f; if (!start) return rest;
+  if (start.date) return { ...rest, allDay: true, startTime: start.date + "T00:00:00", endTime: (end?.date || plusDay(start.date)) + "T00:00:00" };
+  return { ...rest, startTime: localISO(new Date(start.dateTime)), endTime: localISO(new Date(end?.dateTime || start.dateTime)) };
+}
 // extra: fields sent to the calendar only (reminders). An action that changes reminders gets them back on Undo exactly
 // as they were: defaults, custom ones (a 2-hour popup, an email the day before) or none.
 async function quickWrite(e, after, msg, extra = {}) {
@@ -523,11 +530,11 @@ async function quickWrite(e, after, msg, extra = {}) {
   const local = rem0 ? { ...after, reminders: { useDefault: !!extra.useDefaultReminders, overrides: extra.overrideReminders || [] } } : after;
   const back0 = rem0 ? { ...before, reminders: rem0 } : before;
   let undone = false;
-  const write = chainWrite(e.id, () => updateEvent(e.id, { ...after, ...extra }));
+  const write = chainWrite(e.id, () => updateEvent(e.id, { ...calArgs(after), ...extra }));
   patchLocal(e, local, write);
   toast(msg, { label: "Undo", fn: async () => {
     undone = true;
-    const back = chainWrite(e.id, () => updateEvent(e.id, { ...before, ...remindersArgs(rem0) }));
+    const back = chainWrite(e.id, () => updateEvent(e.id, { ...calArgs(before), ...remindersArgs(rem0) }));
     patchLocal(e, back0, back);
     try { await back; toast("Undone."); } catch (err) { toast(writeErr(err)); }
     reload(true);
@@ -540,6 +547,23 @@ function markDone(e, how = "done", label = "") {
   if (!e) return;
   const what = how === "dropped" ? `Dropped “${short(nice(e))}”.` : `“${short(nice(e))}” marked ${(label || "done").toLowerCase()}.`;
   return quickWrite(e, { summary: "✅ " + title(e), description: `DONE ${today()} – ${how} (Life app)\n` + (e.description || "") }, what, { useDefaultReminders: false });
+}
+// ---- "Tomorrow": move a reminder to tomorrow at the same time of day (an all-day one stays all-day), one tap + Undo ----
+// a YYYY-MM-DD plus n calendar days (noon UTC, so no DST edge can change the day)
+const plusDay = (ymd, n = 1) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// a Denver wall-clock time ("2026-12-13T09:00:00") as the instant it is (DST-aware)
+const denverAt = (local) => { const want = Date.parse(local + "Z"); let t = want; for (let i = 0; i < 2; i++) t += want - Date.parse(localISO(new Date(t)) + "Z"); return new Date(t); };
+// the event's new start/end n days from TODAY (an item from last Tuesday lands tomorrow, not last Wednesday)
+function snoozeTimes(e, n = 1) {
+  const day = plusDay(today(), n);
+  if (e.start?.date) { const span = Math.max(1, Math.round((Date.parse((e.end?.date || plusDay(e.start.date)) + "T12:00:00Z") - Date.parse(e.start.date + "T12:00:00Z")) / 864e5));
+    return { start: { date: day }, end: { date: plusDay(day, span) } }; }
+  const s0 = evStart(e), dur = Math.max(0, new Date(e.end?.dateTime || s0) - s0), s1 = denverAt(day + "T" + localISO(s0).slice(11));
+  return { start: { dateTime: s1.toISOString() }, end: { dateTime: new Date(+s1 + dur).toISOString() } };
+}
+function snooze(e) {
+  if (!e) return;
+  return quickWrite(e, snoozeTimes(liveEv(e)), `Moved “${short(nice(e))}” to tomorrow.`);
 }
 function toggleTodo(e, idx) {
   if (!e) return;
@@ -565,7 +589,7 @@ function card(e, { acts = [], clip = true, todo = false, pills = "" } = {}) {
   }
   REG[e.id] = e;
   return `<div class="card" data-ev="${esc(e.id)}">${pills}<div class="t">${esc(nice(e))}</div><div class="when">${esc(fmtWhen(e))}</div>${body}
-    ${acts.length ? `<div class="acts">${acts.map(a => `<button class="${a.cls || "g"}" data-act="${a.act}" data-id="${e.id}" ${a.arg ? `data-arg="${esc(a.arg)}"` : ""}>${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`;
+    ${acts.length ? `<div class="acts">${acts.map(a => `<button class="${a.cls || "g"}" data-act="${a.act}" data-id="${e.id}" ${a.arg ? `data-arg="${esc(a.arg)}"` : ""}${a.aria ? ` aria-label="${esc(a.aria)}"` : ""}>${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`;
 }
 const REG = {};
 // an empty section says when something will show up there, and offers the action that adds it (`empty` is trusted HTML)
@@ -588,6 +612,8 @@ let OLD_NOTICES = [];
 const SOON_LABEL = { pay: "bill", ret: "return", travel: "trip", appt: "appt", renewal: "renewal", yearly: "date", expires: "expires", upkeep: "upkeep" };
 const soonDay = (e) => { const d = evDate(e); return d === localDate(addDays(1)) ? "Tmrw" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }); };
 const doneActs = [{ act: "done", label: "Done", cls: "" }, { act: "drop", label: "Drop" }];
+// Today and Overdue reminders can also wait a day
+const snoozeActs = [doneActs[0], { act: "snooze", label: "Tomorrow", aria: "Move to tomorrow" }, doneActs[1]];
 
 // ---- Admin tab: how far off each deadline is, and a summary row at the top ----
 // whole days from today to the event's day (negative = already past)
@@ -641,12 +667,12 @@ function renderToday() {
     + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(n.summary.replace(/^Claude:?\s*/i, ""))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
-    + section("Today", reminders.map(e => card(e, { acts: doneActs })).join(""), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
+    + section("Today", reminders.map(e => card(e, { acts: snoozeActs })).join(""), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = /^Personal: ⛳ tee time/.test(title(e)), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}" data-ev="${esc(e.id)}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
       emptyMsg("No open to-dos. Checklists due today or tomorrow show here; tick items off as you go.", cmdBtn("task", "Add a to-do")))
-    + section("Overdue (last 2 weeks)", overdue.map(e => card(e, { acts: doneActs })).join("") + noticeCard, "",
+    + section("Overdue (last 2 weeks)", overdue.map(e => card(e, { acts: snoozeActs })).join("") + noticeCard, "",
       `<div class="empty">✓ All caught up. Anything from the last 2 weeks you haven't marked done or dropped shows up here.</div>`)
     + section("Sunday reset", reset ? card(reset, { acts: resetActs }) : `<div class="empty">Posts Sunday at 5:43 PM.</div>`);
 }
@@ -1407,6 +1433,7 @@ const CMDS = {
 const ACTS = {
   done: (e, label) => markDone(e, "done", label),
   drop: (e) => markDone(e, "dropped"),
+  snooze: (e) => snooze(e),
   dropstale: async (e) => { const v = await confirmSheet({ heading: "Drop stale items", body: "Drops the stale items numbered in your Sunday reset.", fields: [{ label: "Which numbers (blank = all)", ph: "1 and 3" }], ok: "Drop" }); if (v) queue("drop stale" + (v[0] ? " " + v[0] : "")); },
   stopshow: async (e) => { const name = title(e).replace(/^Show watch:\s*/, ""); if (await confirmSheet({ heading: `Stop watching ${name}?`, ok: "Stop" })) queue("stop show watch " + name); },
   stopprice: async (e) => { const name = title(e).replace(/^Price watch:\s*/, "").replace(/ – (target|any).*$/, ""); if (await confirmSheet({ heading: `Stop watching ${name}?`, ok: "Stop" })) queue("stop watching " + name); },
