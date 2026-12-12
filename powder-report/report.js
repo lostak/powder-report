@@ -72,7 +72,9 @@ async function overnightSnow(ms) {
   const pick = await nearestStations(ms);
   const ids = [...new Set(Object.values(pick).map(x => x.s.id))];
   if (!ids.length) return {};
-  const end = new Date(), begin = new Date(end.getTime() - 80 * 3600e3);   // 72 h for the 3-day total, plus a few hours' slack
+  // 72 h for the 3-day total plus slack: AWDB reads these UTC times as the station's local time (7 h earlier in winter) and
+  // the latest reading lags an hour or two, so 80 h only reached back 71 h live (and the old 30 h never reached a full day)
+  const end = new Date(), begin = new Date(end.getTime() - 96 * 3600e3);
   const f = d => d.toISOString().slice(0, 16).replace('T', ' ');
   const data = await getJSON(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(ids.join(','))}&elements=SNWD&duration=HOURLY&beginDate=${encodeURIComponent(f(begin))}&endDate=${encodeURIComponent(f(end))}&periodRef=END`);
   const depth = {};

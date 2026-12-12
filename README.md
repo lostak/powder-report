@@ -43,7 +43,7 @@ A full snow report (every mountain, 7 days, overnight totals) posts every mornin
 The report lists the snowiest mountain first with its 7-day total, bolds any 3"+ day, adds overnight snow where the
 stake rose and, where 1"+ more fell earlier in the last 72 hours, the stake's **3-day** rise, so a storm that ended a day or
 two ago still points you at the fresh snow (e.g. `*Steamboat* 7.8" – Sat *4.1* · … | overnight +2" | 3 days +11" | base 11"`;
-it comes from the same hourly SNOTEL request, which now reaches back 80 hours, and settling makes it read a little low), folds mountains with under 1" all week into one "little or no snow" line, and names any source it couldn't read. Under the mountains it gives the
+it comes from the same hourly SNOTEL request, which now asks for 96 hours, and settling makes it read a little low), folds mountains with under 1" all week into one "little or no snow" line, and names any source it couldn't read. Under the mountains it gives the
 **best day to go** (the snowiest single day anywhere, with the other 3"+ mountains that day), the weekend pick, and
 **since yesterday**: which mountains' forecasts grew or shrank 2"+ for the same days since the last report, so you can
 tell a building storm from a fading one (e.g. `Since yesterday: Steamboat ↑10" · Winter Park ↓3"`). The best day and

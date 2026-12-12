@@ -65,7 +65,7 @@ global.fetch = async (url, opts = {}) => {
   }
   if (url.includes('/data?')) {
     const end = Date.now(), f = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
-    // 80 hourly readings: FAKE_EARLIER_IN fell about 2½ days ago (inside the last 72 h, before last night), FAKE_NEW_IN in the last day
+    // 80 hourly readings (report.js asks for 96 h; the live API answers from the station's local time, so less): FAKE_EARLIER_IN fell about 2½ days ago (inside the last 72 h, before last night), FAKE_NEW_IN in the last day
     const earlier = +process.env.FAKE_EARLIER_IN || 0;
     const values = [...Array(80)].map((_, i) => ({ date: f(end - (79 - i) * 3600e3), value: 40 + (i >= 20 ? earlier : 0) + (i >= 56 ? rise : 0) }));
     return json([{ stationTriplet: '335:CO:SNTL', data: [{ values }] }]);
