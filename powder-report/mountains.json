@@ -16,6 +16,10 @@
     "powderDayTo": 4.5
   },
   "forecastCheckDay": 1,
+  "weekendOutlookDays": [
+    4,
+    5
+  ],
   "mountains": [
     {
       "name": "Winter Park",

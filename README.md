@@ -55,6 +55,24 @@ from one SNOTEL daily request (`duration=DAILY`, `centralTendencyType=MEDIAN`), 
 fails the report still goes out and names "SNOTEL snowpack" as unread. Change the day with `forecastCheckDay` in
 `mountains.json` (0 = Sunday … 6 = Saturday).
 
+**This weekend:** the **Thursday and Friday** reports add a short section for Saturday and Sunday in place of the
+one-line weekend pick: the best mountain each day with its snow (as the range NWS amounts usually land in 2–3 days out,
+±20%), temperature, gusts and snow quality, plus the next two snowiest; any NWS warning that is on between Friday 6 PM
+and Sunday 4 PM (with when it starts, if it hasn't yet); and a one-line verdict, e.g.
+
+```
+This weekend – Sat, Dec 19 & Sun, Dec 20
+Sat: Steamboat 6–9" · 8–14°F, gusts 12 mph, light dry snow · also Winter Park 5", Copper 4"
+Sun: Steamboat 2–3" · 5–12°F, gusts 30 mph · also Winter Park 1"
+⚠️ Weekend warnings: Winter Storm Warning Fri 11 PM–Sun 5 AM (Steamboat, Winter Park)
+Verdict: Saturday at Steamboat looks best: 6–9", light dry snow
+```
+
+Snow decides the best mountain, but one with gusts of 45 mph+ (lift holds likely) counts for half its inches; on a dry
+day the calmest, warmest mountain is named instead. It uses only the forecast and warnings the report already read (no
+extra requests) and is one part of the post, so a long report never splits it. Change the days with
+`weekendOutlookDays` in `mountains.json` (0 = Sunday … 6 = Saturday; `[]` turns it off).
+
 **NWS warnings:** the report (and a 🚨 POWDER DAY post) opens with any active National Weather Service alert that matters
 for a ski day at your mountains – winter storm / blizzard / winter weather (the drive: check [cotrip.org](https://cotrip.org)),
 high wind (lift holds), avalanche warnings and extreme cold – one line each, most serious first, e.g.
@@ -64,7 +82,8 @@ timeouts) are retried twice with a short backoff, and a cached NWS grid that sta
 so one bad answer doesn't drop a mountain from an alert.
 
 Tests (no network; `test/fake-fetch.js` stands in for NWS (forecast grid and alerts) / SNOTEL / Discord, `test/gcal.test.js` scripts Google,
-`test/discord.test.js` covers splitting long posts, `test/season.test.js` the snowpack and forecast check):
+`test/discord.test.js` covers splitting long posts, `test/season.test.js` the snowpack and forecast check,
+`test/weekend.test.js` the "This weekend" section):
 `cd powder-report && node --test test/*.test.js`.
 
 With `GCAL_SA_KEY` + `GCAL_CALENDAR_ID` set (a Google service account the calendar is shared with), the mountains come from

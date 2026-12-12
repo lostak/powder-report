@@ -16,9 +16,10 @@ const KINDS = [
 const kind = event => KINDS.findIndex(([re]) => re.test(event || ''));
 const level = event => /Warning/i.test(event) ? 0 : /Watch/i.test(event) ? 1 : 2;   // warnings before watches before advisories
 
-/** Active ski-relevant NWS alerts for each mountain → { list: [{ event, ends, names: [mountain, …] }], failed: [{ name, error }] }.
+/** Active ski-relevant NWS alerts for each mountain → { list: [{ event, onset, ends, names: [mountain, …] }], failed: [{ name, error }] }.
  *  One entry per kind of alert (a Winter Storm Warning over several mountains, even from different NWS offices, is one
- *  line), ending at the latest of their end times. getJSON(url) is net.js's (with retries). */
+ *  line), from the earliest of their start times to the latest of their end times (null = not given).
+ *  getJSON(url) is net.js's (with retries). */
 async function active(mountains, getJSON) {
   const byKey = new Map(), failed = [];
   for (const m of mountains) {
@@ -27,10 +28,11 @@ async function active(mountains, getJSON) {
     for (const f of (fc && fc.features) || []) {
       const p = f.properties || {};
       if (p.status !== 'Actual' || p.messageType === 'Cancel' || kind(p.event) < 0) continue;
-      const ends = p.ends || p.expires || null;
-      if (!byKey.has(p.event)) byKey.set(p.event, { event: p.event, ends, names: [] });
+      const ends = p.ends || p.expires || null, onset = p.onset || p.effective || null;
+      if (!byKey.has(p.event)) byKey.set(p.event, { event: p.event, onset, ends, names: [] });
       const a = byKey.get(p.event);
       if (ends && a.ends && Date.parse(ends) > Date.parse(a.ends)) a.ends = ends;
+      if (a.onset && (!onset || Date.parse(onset) < Date.parse(a.onset))) a.onset = onset;   // no start time = already on
       if (!a.names.includes(m.name)) a.names.push(m.name);
     }
   }
@@ -54,4 +56,4 @@ function lines(list, { TZ = 'America/Denver', allNames = [], max = 3 } = {}) {
   return out;
 }
 
-module.exports = { active, lines };
+module.exports = { active, lines, until };

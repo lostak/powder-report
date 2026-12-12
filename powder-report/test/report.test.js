@@ -10,6 +10,7 @@ function run(env, args = ['--dry'], seedState, cfgPatch = {}) {
   if (seedState) { fs.mkdirSync(path.join(dir, 'state')); fs.writeFileSync(path.join(dir, 'state', 'state.json'), JSON.stringify(seedState)); }
   const cfg = JSON.parse(fs.readFileSync(path.join(SRC, 'mountains.json'), 'utf8'));
   cfg.quietHours = { forecastFrom: 0, forecastTo: 0, powderDayFrom: 0, powderDayTo: 0 };   // never quiet, so the test doesn't depend on the clock
+  cfg.weekendOutlookDays = [];   // likewise no "This weekend" section unless a test asks for it (it's for Thu/Fri)
   Object.assign(cfg, cfgPatch);
   fs.writeFileSync(path.join(dir, 'mountains.json'), JSON.stringify(cfg));
   const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'fake-fetch.js'), 'report.js', ...args],
@@ -271,4 +272,51 @@ test('SNOTEL daily down: the report still posts, without the snowpack line, and 
   assert.ok(report, out);
   assert.doesNotMatch(report, /Snowpack/);
   assert.match(report, /\(couldn't read: SNOTEL snowpack\)$/);
+});
+
+// ---------- "This weekend" (weekend.js): Thursday and Friday by default, here whichever day the test runs ----------
+test('on a weekend-outlook day the report gets a "This weekend" section, from the same forecast and warnings', () => {
+  const { code, out, delivered, posts } = live({ FAKE_SNOW_MM: '30', FAKE_TEMP_C: '-10', FAKE_GUST_KMH: '40', FAKE_SLR: '18', FAKE_NWS_ALERT: 'Winter Storm Warning', FAKE_NWS_ALERT_ENDS_H: '400' },
+    { args: ['--report'], cfg: { weekendOutlookDays: [todayDow()] } });
+  assert.strictEqual(code, 0, out);
+  const report = delivered.find(c => /Snow report – /.test(c));
+  assert.ok(report, out);
+  const lines = report.split('\n'), at = lines.findIndex(l => /^\*\*This weekend – Sat, \w{3} \d{1,2} & Sun, \w{3} \d{1,2}\*\*$/.test(l));
+  assert.ok(at > 0, report);
+  if (todayDow() !== 6) assert.match(lines[at + 1], /^\*\*Sat:\*\* .+ \d+–\d+" · 14°F, gusts 25 mph, light dry snow · also .+$/);   // run on a Saturday, its lift hours may be over
+  else assert.match(lines[at + 1], /^\*\*Sat:\*\* /);
+  assert.match(lines[at + 2], /^\*\*Sun:\*\* .+ \d+–\d+" · 14°F, gusts 25 mph, light dry snow · also .+$/);
+  assert.match(lines[at + 3], /^⚠️ \*\*Weekend warnings:\*\* Winter Storm Warning until \w{3} \d{1,2}(:\d\d)? [AP]M \(all your mountains\)$/);
+  assert.match(lines[at + 4], /^\*\*Verdict:\*\* (Saturday|Sunday) at .+ looks best: \d+–\d+", light dry snow$/);
+  assert.doesNotMatch(report, /Weekend pick/, 'the section replaces the one-line pick');
+  assert.strictEqual(posts.filter(p => /Snow report/.test(p.content)).length, 1);
+  assert.match(out, /errors: none/);
+});
+
+test('a warning that misses the weekend is left out of the weekend section; other days have no section', () => {
+  // starts 9 days out: after the coming Sunday whatever day this runs (unit tests in weekend.test.js cover the edges)
+  const { delivered } = live({ FAKE_SNOW_MM: '30', FAKE_NWS_ALERT: 'High Wind Watch', FAKE_NWS_ALERT_ONSET_H: '216', FAKE_NWS_ALERT_ENDS_H: '240' }, { args: ['--report'], cfg: { weekendOutlookDays: [todayDow()] } });
+  const report = delivered.find(c => /Snow report – /.test(c)) || '';
+  assert.match(report, /\n⚠️ \*\*High Wind Watch\*\* until /, 'still in the header, as before');
+  assert.doesNotMatch(report, /Weekend warnings/);
+  assert.match(report, /\*\*This weekend – /);
+  const other = live({ FAKE_SNOW_MM: '30' }, { args: ['--report'], cfg: { weekendOutlookDays: [(todayDow() + 1) % 7, (todayDow() + 2) % 7] } });
+  const plain = other.delivered.find(c => /Snow report – /.test(c));
+  assert.ok(plain, other.out);
+  assert.doesNotMatch(plain, /This weekend/);
+  assert.match(plain, /\*\*Weekend pick:\*\* .+ Sat\+Sun/);
+});
+
+test('17 mountains on a weekend-outlook day: the section rides whole in one message, every message under the limit', () => {
+  const { code, out, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_NWS_ALERT: 'Winter Storm Warning', FAKE_NWS_ALERT_ENDS_H: '400' }, { args: ['--report'], cfg: { ...ALL, weekendOutlookDays: [todayDow()] } });
+  assert.strictEqual(code, 0, out);
+  assert.match(out, /forecasts: 17\/17 mountains/);
+  const msgs = reportParts(delivered);
+  assert.ok(msgs.length >= 2, `split into ${msgs.length} message(s)`);
+  for (const m of msgs) assert.ok(m.length <= 1990, `message of ${m.length} chars`);
+  const holder = msgs.filter(m => /This weekend/.test(m));
+  assert.strictEqual(holder.length, 1);
+  assert.match(holder[0], /\*\*This weekend – .+\*\*\n\*\*Sat:\*\* .+\n\*\*Sun:\*\* .+\n⚠️ \*\*Weekend warnings:\*\* .+\(all your mountains\)\n\*\*Verdict:\*\* .+ looks best: .+/);
+  assert.ok(msgs.indexOf(holder[0]) >= msgs.length - 2, 'down by the summary');
+  assert.match(msgs[msgs.length - 1], /\*\*Best day to go:\*\* /);
 });

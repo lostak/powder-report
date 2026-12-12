@@ -4,7 +4,8 @@
 // always answers 503 (one mountain's forecast is down). A gridpoint URL containing /OLD/ answers 404 (re-mapped grid).
 // The grid also carries lift-hours weather: FAKE_TEMP_C (default -8 °C), FAKE_GUST_KMH (default 20) and liquid water at
 // a snow-to-liquid ratio of FAKE_SLR (default 12). NWS alerts: FAKE_NWS_ALERT = an event name active at every mountain
-// (e.g. 'Winter Storm Warning'), FAKE_NWS_ALERT_AT = only at this latitude; FAKE_ALERTS_DOWN=1 makes the alerts API 503.
+// (e.g. 'Winter Storm Warning'), FAKE_NWS_ALERT_AT = only at this latitude; it runs from FAKE_NWS_ALERT_ONSET_H hours from now
+// (default: no onset, already on) to FAKE_NWS_ALERT_ENDS_H hours from now (default 24); FAKE_ALERTS_DOWN=1 makes the alerts API 503.
 // Discord: posts to https://discord.test/… are appended (one JSON line each) to FAKE_POST_LOG. FAKE_DISCORD_FAIL =
 // how many posts answer FAKE_DISCORD_STATUS (default 503, with Retry-After: 0) before Discord recovers; 'always' never recovers.
 // FAKE_DISCORD_FAIL_MATCH = a regex: posts whose content matches it always fail that way (one bad message of a split post).
@@ -31,7 +32,8 @@ global.fetch = async (url, opts = {}) => {
     if (process.env.FAKE_ALERTS_DOWN) return fail(503);
     const ev = process.env.FAKE_NWS_ALERT, at = process.env.FAKE_NWS_ALERT_AT;
     const here = ev && (!at || url.includes('point=' + at + ','));
-    return json({ type: 'FeatureCollection', features: here ? [{ properties: { status: 'Actual', messageType: 'Alert', event: ev, ends: new Date(Date.now() + 864e5).toISOString() } },
+    const hrs = h => new Date(Date.now() + h * 3600e3).toISOString(), on = process.env.FAKE_NWS_ALERT_ONSET_H, end = process.env.FAKE_NWS_ALERT_ENDS_H;
+    return json({ type: 'FeatureCollection', features: here ? [{ properties: { status: 'Actual', messageType: 'Alert', event: ev, onset: on != null ? hrs(+on) : undefined, ends: hrs(end != null ? +end : 24) } },
       { properties: { status: 'Actual', messageType: 'Alert', event: 'Air Quality Alert', ends: null } }] : [] });
   }
   if (url.includes('api.weather.gov/points/')) return json({ properties: { forecastGridData: 'https://api.weather.gov/gridpoints/BOU/' + url.split('/points/')[1] } });
