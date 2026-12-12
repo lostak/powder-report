@@ -32,6 +32,7 @@ function run(env, args = ['--dry'], seedState, cfgPatch = {}) {
   const cfg = JSON.parse(fs.readFileSync(path.join(SRC, 'mountains.json'), 'utf8'));
   cfg.quietHours = { forecastFrom: 0, forecastTo: 0, powderDayFrom: 0, powderDayTo: 0 };   // never quiet, so the test doesn't depend on the clock
   cfg.weekendOutlookDays = [];   // likewise no "This weekend" section unless a test asks for it (it's for Thu/Fri)
+  cfg.eveningHeadsUp = null;   // and no evening "powder tomorrow" post (FAKE_NOW may be an evening)
   Object.assign(cfg, cfgPatch);
   fs.writeFileSync(path.join(dir, 'mountains.json'), JSON.stringify(cfg));
   const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'fake-fetch.js'), 'report.js', ...args],
@@ -304,6 +305,24 @@ test('SNOTEL daily down: the report still posts, without the snowpack line, and 
   assert.match(report, /\(couldn't read: SNOTEL snowpack\)$/);
 });
 
+test('SNOTEL daily in another shape (one bare row, numbers as strings, or wrapped) still gives the snowpack line', () => {
+  for (const shape of ['bare', 'wrapped']) {
+    const { code, out, delivered } = live({ FAKE_SNOW_MM: '5', FAKE_SWE: '6', FAKE_SWE_MEDIAN: '5', FAKE_DAILY_SHAPE: shape }, { args: ['--report'] });
+    assert.strictEqual(code, 0, out);
+    assert.match(delivered.find(c => /Snow report – /.test(c)) || '', /\n\*\*Snowpack vs normal:\*\* Winter Park, A-Basin, Eldora 120%\n/, shape);
+  }
+});
+
+test('SNOTEL daily without medians: no made-up %, and the gap is named so a changed API gets noticed', () => {
+  const { code, out, delivered } = live({ FAKE_SNOW_MM: '5', FAKE_DAILY_SHAPE: 'nomedian' }, { args: ['--report'] });
+  assert.strictEqual(code, 0, out);
+  const report = delivered.find(c => /Snow report – /.test(c));
+  assert.ok(report, out);
+  assert.doesNotMatch(report, /Snowpack|%/);
+  assert.match(report, /\(couldn't read: SNOTEL snowpack\)$/);
+  assert.match(out, /errors: SNOTEL snowpack: no medians in the answer/);
+});
+
 // ---------- "This weekend" (weekend.js): Thursday and Friday by default, here whichever day the test runs ----------
 test('on a weekend-outlook day the report gets a "This weekend" section, from the same forecast and warnings', () => {
   const { code, out, delivered, posts } = live({ FAKE_SNOW_MM: '30', FAKE_TEMP_C: '-10', FAKE_GUST_KMH: '40', FAKE_SLR: '18', FAKE_NWS_ALERT: 'Winter Storm Warning', FAKE_NWS_ALERT_ENDS_H: '400' },
@@ -349,4 +368,52 @@ test('17 mountains on a weekend-outlook day: the section rides whole in one mess
   assert.match(holder[0], /\*\*This weekend – .+\*\*\n\*\*Sat:\*\* .+\n\*\*Sun:\*\* .+\n⚠️ \*\*Weekend warnings:\*\* .+\(all your mountains\)\n\*\*Verdict:\*\* .+ looks best: .+/);
   assert.ok(msgs.indexOf(holder[0]) >= msgs.length - 2, 'down by the summary');
   assert.match(msgs[msgs.length - 1], /\*\*Best day to go:\*\* /);
+});
+
+// ---------- evening "powder tomorrow" heads-up (tonight.js) ----------
+const EVENING = () => new Date(Date.parse(at(19)) + 30 * 60e3).toISOString();   // 7:30 PM Mountain time
+// 70 mm / 6 h ≈ 11" a ski day; storm alerts off (thresholds out of reach) so whichever weekday the suite runs on,
+// nothing else posts and no Saturday weekend alert covers tomorrow
+const HU = { eveningHeadsUp: { from: 19, inches: 6 }, thresholds: { bigWeekendInches: 99, majorWeekdayInches: 99, reAlertInches: 4, powderDayInches: 6 } };
+
+test('evening heads-up: from 7 PM, tomorrow\'s best mountain with the others and conditions, once per ski day', () => {
+  const tomorrow = addDays(today(), 1);
+  const first = live({ FAKE_SNOW_MM: '70', FAKE_NEW_IN: '0', FAKE_NOW: EVENING(), FAKE_SLR: '18' }, { cfg: HU });
+  assert.strictEqual(first.code, 0, first.out);
+  assert.strictEqual(first.delivered.length, 1, first.out);
+  const lines = first.delivered[0].split('\n');
+  assert.match(lines[0], /^🌙 \*\*Powder tomorrow – [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2} – Winter Park 11"\*\*$/);
+  assert.match(lines[1], /^\*\*NWS forecast, 6 PM tonight to 6 PM tomorrow:\*\* Winter Park 11" · \S.+ 11" · .+ 11"/);
+  assert.match(lines[2], /^\*\*Conditions at Winter Park \(lift hours\):\*\* 18°F, gusts 12 mph, light dry snow$/);
+  assert.strictEqual(lines[lines.length - 1], '_The snow stakes are checked overnight: if 6"+ lands, a POWDER DAY post follows as soon as it does._', 'test config has no quiet hours');
+  assert.deepStrictEqual(first.state.headsUp, { day: tomorrow, top: 'Winter Park', in: 11 });
+  const again = live({ FAKE_SNOW_MM: '70', FAKE_NEW_IN: '0', FAKE_NOW: EVENING() }, { cfg: HU, seed: fresh({ headsUp: first.state.headsUp }) });
+  assert.strictEqual(again.delivered.length, 0, 'not twice for the same day');
+});
+
+test('evening heads-up: not before 7 PM, not under the threshold, not in quiet hours; carries NWS warnings', () => {
+  assert.strictEqual(live({ FAKE_SNOW_MM: '70', FAKE_NOW: at(15) }, { cfg: HU }).delivered.length, 0, '3 PM');
+  const light = live({ FAKE_SNOW_MM: '30', FAKE_NOW: EVENING() }, { cfg: HU });   // ≈ 4.7"
+  assert.strictEqual(light.delivered.length, 0, light.out);
+  assert.strictEqual(light.state.headsUp, undefined, 'a later run can still post if the forecast grows');
+  const quiet = live({ FAKE_SNOW_MM: '70', FAKE_NOW: EVENING() }, { cfg: { ...HU, quietHours: { forecastFrom: 19, forecastTo: 6, powderDayFrom: 22, powderDayTo: 4.5 } } });
+  assert.strictEqual(quiet.delivered.length, 0, 'forecast quiet hours win');
+  const off = live({ FAKE_SNOW_MM: '70', FAKE_NOW: EVENING() }, { cfg: { ...HU, eveningHeadsUp: null } });
+  assert.strictEqual(off.delivered.length, 0, 'eveningHeadsUp: null turns it off');
+  const warned = live({ FAKE_SNOW_MM: '70', FAKE_NOW: EVENING(), FAKE_NWS_ALERT: 'Winter Storm Warning' },
+    { cfg: { ...HU, quietHours: { forecastFrom: 22, forecastTo: 6, powderDayFrom: 22, powderDayTo: 4.5 } } });
+  assert.match(warned.delivered[0] || '', /\n⚠️ \*\*Winter Storm Warning\*\* until .+\n_The snow stakes .+ follows around 4:30 AM\._$/, warned.out);
+});
+
+test('evening heads-up: Discord down is retried next run; a storm alert for tomorrow sent within 3 hours stands in for it', () => {
+  const down = live({ FAKE_SNOW_MM: '70', FAKE_NOW: EVENING(), FAKE_DISCORD_FAIL: 'always' }, { cfg: HU });
+  assert.strictEqual(down.code, 0, down.out);
+  assert.strictEqual(down.state.headsUp, undefined);
+  assert.match(down.out, /heads-up not delivered – retrying next run/);
+  const tomorrow = addDays(today(), 1), alerted = new Date(Date.parse(EVENING()) - 3600e3).toISOString();
+  const told = live({ FAKE_SNOW_MM: '70', FAKE_NOW: EVENING() }, { cfg: HU, seed: fresh({ alerts: { [tomorrow]: { in: 13, at: alerted } } }) });
+  assert.strictEqual(told.delivered.length, 0, told.out);
+  assert.strictEqual(told.state.headsUp.folded, true);
+  const old = new Date(Date.parse(EVENING()) - 20 * 3600e3).toISOString();
+  assert.strictEqual(live({ FAKE_SNOW_MM: '70', FAKE_NOW: EVENING() }, { cfg: HU, seed: fresh({ alerts: { [tomorrow]: { in: 13, at: old } } }) }).delivered.length, 1, 'an alert from this morning doesn\'t');
 });

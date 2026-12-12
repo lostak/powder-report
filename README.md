@@ -6,6 +6,13 @@ Every 5 minutes a GitHub Actions job checks the snow at Bradley's ski mountains 
   - 🚨 **POWDER ALERT** when any mountain is forecast 8"+ over the coming weekend, or 12"+ on a weekday. One alert per storm day; a 🚨 **POWDER UPDATE** follows only if the forecast grows by 4"+ more.
 - **Overnight** – the nearest SNOTEL snow stake (USDA, within 15 miles) for each mountain; new snow = rise in snow depth over the last 24 hours.
   - 🚨 **POWDER DAY** when any stake shows 6"+ new snow, once per day, with a link to the resort's own snow report.
+- 🌙 **Powder tomorrow** (evening heads-up): from 7 PM, when any mountain's NWS forecast for tomorrow's ski day (6 PM tonight
+  through 6 PM tomorrow) is 6"+, one post per ski day names the best mountain (wind holds count against it, as in "This
+  weekend"), the others with 1"+, its lift-hours temperature, gusts and snow quality, and any NWS warnings, so there's
+  time to set the alarm and pack the car before the 4:30 AM POWDER DAY post confirms it, e.g.
+  `🌙 Powder tomorrow – Thu, Dec 10 – Steamboat 9"` / `NWS forecast, 6 PM tonight to 6 PM tomorrow: Steamboat 9" · Winter Park 7" · Copper 4"`.
+  It stops when forecast quiet hours start (10 PM), and is skipped when a 🚨 POWDER ALERT for that day went out in the
+  last 3 hours. Change it under `eveningHeadsUp` in `mountains.json` (`from`: hour it starts, `inches`; `null` turns it off).
 
 **Quiet hours** (Mountain time): forecast alerts that come up between 10 PM and 6 AM wait and post on the first run after
 6 AM (if the storm is still forecast then); a powder day found between 10 PM and 4:30 AM posts on the first run after 4:30 AM.
@@ -52,7 +59,11 @@ verdict, e.g. `Forecast check, Dec 7–13: NWS was about right – Steamboat 14"
 "Ran high" means the stakes saw under 60% of the forecast (new snow settles, so stakes read a little low); "more snow
 fell" means 25%+ over. It needs 5+ days of saved forecasts, so it first shows a week after this went in. Both come
 from one SNOTEL daily request (`duration=DAILY`, `centralTendencyType=MEDIAN`), made only when the report posts; if it
-fails the report still goes out and names "SNOTEL snowpack" as unread. Change the day with `forecastCheckDay` in
+fails the report still goes out and names "SNOTEL snowpack" as unread. The parse is defensive, since the live answer is
+only known from AWDB's docs: it takes the documented array of station rows, one bare row or rows wrapped in `{ data }`,
+reads numbers sent as strings, drops blank or `NaN` readings (never 0" or `NaN%`), merges a station split over rows, and
+reads only a stake's first sensor when it has two. If SNOTEL answers but with no medians at all (the sign the field
+changed), there is no made-up %: the report names "SNOTEL snowpack" as unread and the run log says `no medians in the answer`. Change the day with `forecastCheckDay` in
 `mountains.json` (0 = Sunday … 6 = Saturday).
 
 **This weekend:** the **Thursday and Friday** reports add a short section for Saturday and Sunday in place of the
@@ -83,7 +94,7 @@ so one bad answer doesn't drop a mountain from an alert.
 
 Tests (no network; `test/fake-fetch.js` stands in for NWS (forecast grid and alerts) / SNOTEL / Discord, `test/gcal.test.js` scripts Google,
 `test/discord.test.js` covers splitting long posts, `test/season.test.js` the snowpack and forecast check,
-`test/weekend.test.js` the "This weekend" section):
+`test/weekend.test.js` the "This weekend" section, `test/tonight.test.js` the evening heads-up):
 `cd powder-report && node --test test/*.test.js`.
 The end-to-end tests run on a pinned clock (`test/fake-clock.js`), Wednesday Dec 9 2026 at noon Mountain time by default,
 so they pass whatever day or hour CI runs. To try another moment, set `FAKE_NOW`, e.g.

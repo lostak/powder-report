@@ -20,6 +20,10 @@
     4,
     5
   ],
+  "eveningHeadsUp": {
+    "from": 19,
+    "inches": 6
+  },
   "mountains": [
     {
       "name": "Winter Park",

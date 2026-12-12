@@ -9,23 +9,60 @@
 const addDays = (dateStr, n) => { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const md = dateStr => new Date(dateStr + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-/** AWDB /data rows ([{ stationTriplet, data: [{ stationElement: { elementCode }, values: [{ date, value, median }] }] }])
- *  → { '335:CO:SNTL': { WTEQ: { '2026-12-11': { value, median } }, SNWD: { … } } }. Dates trimmed to YYYY-MM-DD. */
-function byStation(rows) {
-  const out = {};
-  for (const row of rows || []) for (const el of row.data || []) {
-    const code = el.stationElement && el.stationElement.elementCode;
-    if (!code) continue;
-    const series = ((out[row.stationTriplet] ||= {})[code] ||= {});
-    for (const v of el.values || []) if (v && v.date && v.value != null) series[String(v.date).slice(0, 10)] = { value: +v.value, median: v.median != null ? +v.median : null };
+/** A reading as a number, or null: AWDB sends numbers, but a blank, "NaN" or a string number shouldn't become 0" or NaN%. */
+const num = x => x == null || x === '' || typeof x === 'boolean' ? null : Number.isFinite(+x) ? +x : null;
+
+/** The station rows of an AWDB /data answer, whatever shape it comes in: the documented array of rows, one bare row,
+ *  or rows wrapped in { data: [...] }. Anything else (an error object, text, null) is no rows. */
+function stationRows(body) {
+  if (Array.isArray(body)) return body.filter(r => r && typeof r === 'object');
+  if (body && typeof body === 'object') {
+    if (body.stationTriplet) return [body];
+    for (const k of ['data', 'results', 'items']) if (Array.isArray(body[k]) && body[k].some(r => r && r.stationTriplet)) return stationRows(body[k]);
+  }
+  return [];
+}
+
+/** AWDB /data rows ([{ stationTriplet, data: [{ stationElement: { elementCode, ordinal }, values: [{ date, value, median }] }] }])
+ *  → { '335:CO:SNTL': { WTEQ: { '2026-12-11': { value, median } }, SNWD: { … } } }. Dates trimmed to YYYY-MM-DD.
+ *  Defensive, since the live answer is only known from AWDB's docs: any shape stationRows() takes; numbers sent as
+ *  strings; blank / null / missing values dropped and a blank or missing median kept as null (that day gives no %);
+ *  a station split over several rows merged; and where a stake has a second sensor for the same element
+ *  (ordinal 2+), only the first one is read, so two sensors' depths never mix into a fake rise or drop. */
+function byStation(body) {
+  const out = {}, ord = {};   // ord: the sensor ordinal each station/element series was read from
+  for (const row of stationRows(body)) for (const el of Array.isArray(row.data) ? row.data : []) {
+    if (!el || typeof el !== 'object') continue;
+    const se = el.stationElement || {}, code = se.elementCode || el.elementCode;
+    if (!code || !row.stationTriplet) continue;
+    const key = `${row.stationTriplet}|${code}`, o = num(se.ordinal) ?? 1;
+    if (ord[key] != null && o > ord[key]) continue;   // a later sensor: keep the first one's series
+    const st = (out[row.stationTriplet] ||= {});
+    if (ord[key] != null && o < ord[key]) st[code] = {};   // the first sensor came after a later one: it wins
+    ord[key] = o;
+    const series = (st[code] ||= {});
+    for (const v of Array.isArray(el.values) ? el.values : []) {
+      const value = v && num(v.value);
+      if (value == null || !v.date) continue;
+      series[String(v.date).slice(0, 10)] = { value, median: num(v.median) };
+    }
   }
   return out;
+}
+
+/** Why there's no snowpack line though SNOTEL answered: '' when there's nothing to explain (a line was made, or the
+ *  stakes simply have no snow water yet), else a few words for the report's "couldn't read" note. A snow water series
+ *  with values but not one median means the answer had no medians at all, the sign AWDB changed the field. */
+function snowpackGap(pick, data) {
+  const series = [...new Set(Object.values(pick))].map(id => data[id] && data[id].WTEQ).filter(s => s && Object.keys(s).length);
+  if (!series.length) return Object.keys(data).length ? '' : 'no stations in the answer';
+  return series.some(s => Object.values(s).some(v => v.median != null)) ? '' : 'no medians in the answer';
 }
 
 /** The latest snow water equivalent with a usable median → { date, swe, median, pct }, or null. A median under half
  *  an inch (a stake that is usually bare this early) would make the % meaningless, so it's skipped. */
 function snowpack(wteq, minMedian = 0.5) {
-  const d = Object.keys(wteq || {}).sort().reverse().find(k => wteq[k].median >= minMedian);
+  const d = Object.keys(wteq || {}).sort().reverse().find(k => wteq[k] && wteq[k].median >= minMedian && Number.isFinite(wteq[k].value));
   if (!d) return null;
   const { value, median } = wteq[d];
   return { date: d, swe: value, median, pct: Math.round(100 * value / median) };
@@ -91,4 +128,4 @@ function remember(dayAhead, date, fc, rnd = x => Math.round(x * 10) / 10) {
   return out;
 }
 
-module.exports = { byStation, snowpack, snowpackLine, depthRise, forecastCheck, remember, addDays };
+module.exports = { byStation, stationRows, snowpackGap, num, snowpack, snowpackLine, depthRise, forecastCheck, remember, addDays };

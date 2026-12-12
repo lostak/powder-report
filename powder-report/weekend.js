@@ -82,4 +82,4 @@ function section({ sat, sun, names, fc, wx = {}, alerts = [], TZ = 'America/Denv
   return [`*This weekend – ${nice(sat)} & ${nice(sun)}*`, ...days.map(dayLine), warningLine(alerts, sat, sun, { TZ, now, allNames: names }), `*Verdict:* ${verdict}`].filter(Boolean).join('\n');
 }
 
-module.exports = { section, warningLine, range };
+module.exports = { section, warningLine, range, pickDay: day, holds };
