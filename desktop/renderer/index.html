@@ -43,6 +43,8 @@
   .stat b{display:block;font:700 22px/1 "Barlow Condensed";color:var(--acc)}
   .stat small{color:var(--mute);font-size:11px;text-transform:uppercase}
   .empty{color:var(--mute);font-size:13.5px;padding:4px 2px}
+  .bulk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:0 2px;color:var(--mute);font-size:13.5px}
+  .bulk button{flex:none;white-space:nowrap}
   .err{color:var(--bad);font-size:13px}
   nav{position:fixed;left:0;right:0;bottom:0;background:#0b1220f2;border-top:1px solid var(--line);backdrop-filter:blur(8px);z-index:5}
   nav .in{max-width:600px;margin:0 auto;display:flex}
@@ -493,11 +495,12 @@ const chainWrite = (id, fn) => (WRITES[id] = (WRITES[id] || Promise.resolve()).c
 // The change is also kept as an overlay until a load that started after its write finished, so a refresh that was
 // already running when you tapped can't flash the old card back.
 const OVERLAY = {};
-function patchLocal(e, fields, write = null) {
+// render false: the caller changes several events and draws once
+function patchLocal(e, fields, write = null, render = true) {
   const o = OVERLAY[e.id] = { fields, settled: write ? 0 : Date.now() };
   write?.then(() => { o.settled = Date.now(); }, () => { o.settled = Date.now(); });
   for (const x of new Set([e, EV.find(y => y.id === e.id), REG[e.id]])) if (x) Object.assign(x, fields);
-  renderAll();
+  if (render) renderAll();
 }
 function applyOverlay(loadStart) {
   for (const [id, o] of Object.entries(OVERLAY)) {
@@ -520,27 +523,43 @@ function calArgs(f) {
 }
 // extra: fields sent to the calendar only (reminders). An action that changes reminders gets them back on Undo exactly
 // as they were: defaults, custom ones (a 2-hour popup, an email the day before) or none.
-async function quickWrite(e, after, msg, extra = {}) {
+const quickWrite = (e, after, msg, extra = {}) => quickWriteAll([{ e, after, extra }], msg);
+// the same for several events at once ("All to tomorrow" on Overdue): every card changes at once, the writes go one
+// after another (no burst of calendar calls), one toast, and its Undo puts every one back. A write that fails puts
+// only its own card back.
+async function quickWriteAll(list, msg) {
   if (!mcp) return toast("Open this in Claude with Google Calendar connected.");
-  if (offlineNow()) return;
-  e = liveEv(e);
-  const before = Object.fromEntries(Object.keys(after).map(k => [k, e[k] ?? ""]));
-  const remTouched = "useDefaultReminders" in extra || "overrideReminders" in extra;
-  const rem0 = remTouched && e.reminders ? JSON.parse(JSON.stringify(e.reminders)) : null;
-  const local = rem0 ? { ...after, reminders: { useDefault: !!extra.useDefaultReminders, overrides: extra.overrideReminders || [] } } : after;
-  const back0 = rem0 ? { ...before, reminders: rem0 } : before;
-  let undone = false;
-  const write = chainWrite(e.id, () => updateEvent(e.id, { ...calArgs(after), ...extra }));
-  patchLocal(e, local, write);
+  if (offlineNow() || !list.length) return;
+  let undone = false, prev = Promise.resolve();
+  const jobs = list.map(({ e, after, extra = {} }) => {
+    e = liveEv(e);
+    const before = Object.fromEntries(Object.keys(after).map(k => [k, e[k] ?? ""]));
+    const remTouched = "useDefaultReminders" in extra || "overrideReminders" in extra;
+    const rem0 = remTouched && e.reminders ? JSON.parse(JSON.stringify(e.reminders)) : null;
+    const local = rem0 ? { ...after, reminders: { useDefault: !!extra.useDefaultReminders, overrides: extra.overrideReminders || [] } } : after;
+    const back0 = rem0 ? { ...before, reminders: rem0 } : before;
+    const wait = prev, write = chainWrite(e.id, () => wait.then(() => updateEvent(e.id, { ...calArgs(after), ...extra })));
+    prev = write.catch(() => {});
+    patchLocal(e, local, write, false);
+    return { e, before, rem0, back0, write };
+  });
+  renderAll();
   toast(msg, { label: "Undo", fn: async () => {
     undone = true;
-    const back = chainWrite(e.id, () => updateEvent(e.id, { ...calArgs(before), ...remindersArgs(rem0) }));
-    patchLocal(e, back0, back);
-    try { await back; toast("Undone."); } catch (err) { toast(writeErr(err)); }
+    let p = Promise.resolve();
+    const backs = jobs.map(j => { const wait = p, back = chainWrite(j.e.id, () => wait.then(() => updateEvent(j.e.id, { ...calArgs(j.before), ...remindersArgs(j.rem0) })));
+      p = back.catch(() => {}); patchLocal(j.e, j.back0, back, false); return back; });
+    renderAll();
+    try { await Promise.all(backs); toast("Undone."); } catch (err) { toast(writeErr(err)); }
     reload(true);
   } });
-  try { await write; if (!undone) reload(true); }
-  catch (err) { if (!undone) { patchLocal(e, back0); toast(writeErr(err)); } }
+  const res = await Promise.allSettled(jobs.map(j => j.write));
+  if (undone) return;
+  const bad = jobs.filter((j, i) => res[i].status === "rejected");
+  if (bad.length) { bad.forEach(j => patchLocal(j.e, j.back0, null, false)); renderAll();
+    const err = res.find(r => r.status === "rejected").reason;
+    toast((bad.length < jobs.length ? `${bad.length} of ${jobs.length} didn't save. ` : "") + writeErr(err)); }
+  if (bad.length < jobs.length) reload(true);
 }
 // label: the button's own word (Paid, Seen, Read…), so the toast says what you did
 function markDone(e, how = "done", label = "") {
@@ -564,6 +583,12 @@ function snoozeTimes(e, n = 1) {
 function snooze(e) {
   if (!e) return;
   return quickWrite(e, snoozeTimes(liveEv(e)), `Moved “${short(nice(e))}” to tomorrow.`);
+}
+// "All to tomorrow" on Overdue: every overdue item at once, one Undo for the lot
+function snoozeAll(list) {
+  list = list.filter(Boolean); if (!list.length) return;
+  if (list.length === 1) return snooze(list[0]);
+  return quickWriteAll(list.map(e => ({ e, after: snoozeTimes(liveEv(e)) })), `Moved ${list.length} overdue items to tomorrow.`);
 }
 function toggleTodo(e, idx) {
   if (!e) return;
@@ -608,7 +633,7 @@ function glance(n) {
 }
 const askBtn = (q, label = "Ask Claude") => `<button class="l" data-q="${esc(q)}" title="${esc(q)}">${esc(label)}</button>`;
 const NOTICE_RE = /^Personal: (picks review|(betting|weekly) recap|powder morning)/i;
-let OLD_NOTICES = [];
+let OLD_NOTICES = [], OVERDUE = [];
 const SOON_LABEL = { pay: "bill", ret: "return", travel: "trip", appt: "appt", renewal: "renewal", yearly: "date", expires: "expires", upkeep: "upkeep" };
 const soonDay = (e) => { const d = evDate(e); return d === localDate(addDays(1)) ? "Tmrw" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }); };
 const doneActs = [{ act: "done", label: "Done", cls: "" }, { act: "drop", label: "Drop" }];
@@ -641,6 +666,9 @@ function adminGlance(g) {
   return tileRow(items, "Admin at a glance") + (next ? `<div class="when nextup">Next up: <b>${esc(nice(next))}</b> · ${esc(dueText(next))}</div>` : "");
 }
 
+// two or more overdue: how many and how late the oldest is, and one tap to move them all to tomorrow (one Undo)
+const overdueBulk = (list) => list.length < 2 ? "" : `<div class="bulk"><span>${list.length} items · oldest ${esc(dueText(list[0]))}</span>
+  <button class="g" data-cmd="snoozeall" aria-label="Move all ${list.length} overdue items to tomorrow">All to tomorrow</button></div>`;
 function renderToday() {
   const t = today();
   const brief = latest("brief", e => onDay(e, t));
@@ -652,7 +680,7 @@ function renderToday() {
   // read-once notices (picks reviews, weekly recaps) older than yesterday fold into one card instead of a wall of "overdue"
   const yest = localDate(addDays(-1));
   OLD_NOTICES = overdueAll.filter(e => NOTICE_RE.test(e.summary || "") && evDate(e) < yest);
-  const overdue = overdueAll.filter(e => !OLD_NOTICES.includes(e));
+  const overdue = OVERDUE = overdueAll.filter(e => !OLD_NOTICES.includes(e));
   const noticeCard = OLD_NOTICES.length ? `<div class="card"><b>${OLD_NOTICES.length} older notice${OLD_NOTICES.length === 1 ? "" : "s"}</b>
     <div class="when">Picks reviews, recaps and powder mornings. Nothing to do on these: open one to read it, or clear them all.</div>
     <details><summary class="when">Show them</summary>${OLD_NOTICES.map(e => card(e, { acts: [{ act: "done", label: "Read" }] })).join("")}</details>
@@ -672,7 +700,7 @@ function renderToday() {
     + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = /^Personal: ⛳ tee time/.test(title(e)), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}" data-ev="${esc(e.id)}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
       emptyMsg("No open to-dos. Checklists due today or tomorrow show here; tick items off as you go.", cmdBtn("task", "Add a to-do")))
-    + section("Overdue (last 2 weeks)", overdue.map(e => card(e, { acts: snoozeActs })).join("") + noticeCard, "",
+    + section("Overdue (last 2 weeks)", overdueBulk(overdue) + overdue.map(e => card(e, { acts: snoozeActs, pills: duePill(e) })).join("") + noticeCard, "",
       `<div class="empty">✓ All caught up. Anything from the last 2 weeks you haven't marked done or dropped shows up here.</div>`)
     + section("Sunday reset", reset ? card(reset, { acts: resetActs }) : `<div class="empty">Posts Sunday at 5:43 PM.</div>`);
 }
@@ -1400,6 +1428,7 @@ const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTool
 const WHEN_CHIPS = [{ label: "Today", value: "today" }, { label: "Tonight", value: "tonight" }, { label: "Tomorrow", value: "tomorrow" }, { label: "This weekend", value: "this weekend" }, { label: "Next week", value: "next week" }];
 const taskText = (what, when) => { what = String(what || "").trim(); return when && !new RegExp("\\b" + when + "\\b", "i").test(what) ? `${what} ${when}` : what; };
 const CMDS = {
+  snoozeall: () => snoozeAll(OVERDUE.slice()),
   clearnotices: async () => {
     const list = OLD_NOTICES.slice(); if (!list.length) return;
     const ok = await confirmSheet({ heading: `Mark ${list.length} older notices read?`, body: "They stay on your calendar with a ✅.", ok: "Mark all read" });
