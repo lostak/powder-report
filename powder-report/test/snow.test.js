@@ -21,12 +21,23 @@ test('ski day: day-long durations (P1DT6H) and empty values', () => {
 const hourly = (from, depths) => depths.map((v, i) => ({ date: new Date(Date.parse(from + 'Z') + i * 3600e3).toISOString().slice(0, 16).replace('T', ' '), value: v }));
 test('overnight: latest depth minus the low point of the readings a day earlier', () => {
   const v = hourly('2026-12-10T00:00', [...Array(25).fill(30), 31, 33, 35, 37, 38]);
-  assert.deepStrictEqual(S.newSnow(v), { newSnow: 8, depth: 38, at: '2026-12-11 05:00' });
+  assert.deepStrictEqual(S.newSnow(v), { newSnow: 8, threeDay: null, depth: 38, at: '2026-12-11 05:00' }, 'only 30 h of data: no 3-day total');
 });
 test('overnight: a one-hour sensor dip a day ago uses the 6-reading low, settling never goes negative', () => {
   const v = hourly('2026-12-10T00:00', [30, 30, 30, 27, 30, 30, ...Array(24).fill(32)]);
   assert.strictEqual(S.newSnow(v).newSnow, 5, 'low of the window (27) is the base');
   assert.strictEqual(S.newSnow(hourly('2026-12-10T00:00', [...Array(26).fill(40), 38])).newSnow, 0);
+});
+test('3 days: a storm that ended two days ago still counts, last night included; never under the overnight rise', () => {
+  // 80 h: 30" until 2½ days ago, +10" then, +4" overnight
+  const v = hourly('2026-12-08T00:00', [...Array(20).fill(30), ...Array(36).fill(40), ...Array(24).fill(44)]);
+  assert.deepStrictEqual(S.newSnow(v), { newSnow: 4, threeDay: 14, depth: 44, at: '2026-12-11 07:00' });
+  // a sensor dip 3 days ago uses the 6-reading low, like overnight
+  const dip = hourly('2026-12-08T00:00', [...Array(5).fill(30), 28, ...Array(74).fill(33)]);
+  assert.strictEqual(S.newSnow(dip).threeDay, 5);
+  // the old snow settled 3" while 6" fell last night: the net 3-day rise is 3", but 6" fell, so it says 6"
+  const settled = hourly('2026-12-08T00:00', [...Array(56).fill(40), ...Array(24).fill(43)].map((x, i) => i < 56 ? x - (i >= 20 ? 3 : 0) : x));
+  assert.deepStrictEqual([S.newSnow(settled).newSnow, S.newSnow(settled).threeDay], [6, 6]);
 });
 test('overnight: too little data or null readings', () => {
   assert.strictEqual(S.newSnow([]), null);

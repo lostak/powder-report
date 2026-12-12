@@ -67,6 +67,15 @@ test('--report posts the full snow report with a weekend pick', () => {
   assert.match(out, /overnight \+2"/);
 });
 
+test("--report: snow from a storm two days ago shows as the stake's 3-day rise, last night's on top of it", () => {
+  const { out, code } = run({ FAKE_SNOW_MM: '5', FAKE_NEW_IN: '2', FAKE_EARLIER_IN: '7' }, ['--dry', '--report']);
+  assert.strictEqual(code, 0, out);
+  assert.match(out, /\| overnight \+2" \| 3 days \+9"/);
+  const quiet = run({ FAKE_SNOW_MM: '5', FAKE_NEW_IN: '2' }, ['--dry', '--report']).out;
+  assert.match(quiet, /overnight \+2"/);
+  assert.doesNotMatch(quiet, /3 days \+/, 'all of it fell last night: no second number saying the same');
+});
+
 test('--report on a dry week: one "little or no snow" line and no fake weekend pick', () => {
   const { out, code } = run({ FAKE_SNOW_MM: '0', FAKE_NEW_IN: '0' }, ['--dry', '--report']);
   assert.strictEqual(code, 0, out);

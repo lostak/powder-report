@@ -117,6 +117,19 @@ test('overnight shows only when the stake rose ("+0"" is noise)', () => {
   assert.match(text, /\n\*Little or no snow \(under 1" in 7 days\):\* Charlie \(base 18"\)\n/);
 });
 
+test('3-day stake rise shows where snow fell before last night, so a storm that ended a day or two ago still shows', () => {
+  const text = F.snowReport({ ...base, names: ['Alpha', 'Bravo', 'Charlie', 'Delta'], fc: { Alpha: { '2026-12-12': 4 }, Bravo: { '2026-12-12': 3 }, Charlie: { '2026-12-12': 2 }, Delta: {} },
+    obs: { Alpha: { newSnow: 0, threeDay: 9 }, Bravo: { newSnow: 5, threeDay: 12 }, Charlie: { newSnow: 4, threeDay: 4.6 }, Delta: { newSnow: 0, threeDay: 3 } },
+    extra: n => n === 'Bravo' ? 'base 30"' : '' });
+  assert.match(text, /overnight \/ 3 days = rise at the nearest SNOTEL stake/);
+  assert.match(text, /\n\*Alpha\* 4" – .+ \| 3 days \+9"\n/, 'nothing overnight, but the storm two days ago shows');
+  assert.match(text, /\n\*Bravo\* 3" – .+ \| overnight \+5" \| 3 days \+12" \| base 30"\n/);
+  assert.match(text, /\n\*Charlie\* 2" – [^|\n]+ \| overnight \+4"\n/, 'under 1" more than overnight: says the same, left out');
+  assert.match(text, /\n\*Little or no snow \(under 1" in 7 days\):\* Delta \(3 days \+3"\)\n/);
+  const none = F.snowReport({ ...base, names: ['Alpha'], fc: { Alpha: { '2026-12-12': 4 } }, obs: { Alpha: { newSnow: 2, threeDay: null } } });
+  assert.match(none, /\n\*Alpha\* 4" – .+ \| overnight \+2"\n/, 'no 72 h of readings: overnight only');
+});
+
 test('season lines go between the mountains and the summary, as their own part; none leaves no empty part', () => {
   const opts = { ...base, names: ['Alpha'], fc: { Alpha: { '2026-12-12': 4 } } };
   const parts = F.snowReportParts({ ...opts, season: ['*Snowpack vs normal:* Alpha 90%', ''] });

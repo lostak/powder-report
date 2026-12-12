@@ -41,7 +41,9 @@ retries as above; the run fails if Discord still refuses):
 A full snow report (every mountain, 7 days, overnight totals) posts every morning at 6 AM, or on demand:
 `gh workflow run powder-report.yml -R lostak/powder-report --ref main -f report=true` (Pocket: "personal snow report").
 The report lists the snowiest mountain first with its 7-day total, bolds any 3"+ day, adds overnight snow where the
-stake rose, folds mountains with under 1" all week into one "little or no snow" line, and names any source it couldn't read. Under the mountains it gives the
+stake rose and, where 1"+ more fell earlier in the last 72 hours, the stake's **3-day** rise, so a storm that ended a day or
+two ago still points you at the fresh snow (e.g. `*Steamboat* 7.8" – Sat *4.1* · … | overnight +2" | 3 days +11" | base 11"`;
+it comes from the same hourly SNOTEL request, which now reaches back 80 hours, and settling makes it read a little low), folds mountains with under 1" all week into one "little or no snow" line, and names any source it couldn't read. Under the mountains it gives the
 **best day to go** (the snowiest single day anywhere, with the other 3"+ mountains that day), the weekend pick, and
 **since yesterday**: which mountains' forecasts grew or shrank 2"+ for the same days since the last report, so you can
 tell a building storm from a fading one (e.g. `Since yesterday: Steamboat ↑10" · Winter Park ↓3"`). The best day and
@@ -58,7 +60,8 @@ tomorrow's forecast in `state.dayAhead`, two weeks kept) against how much the st
 verdict, e.g. `Forecast check, Dec 7–13: NWS was about right – Steamboat 14" forecast → 11" fell · Winter Park 6" → 9"`.
 "Ran high" means the stakes saw under 60% of the forecast (new snow settles, so stakes read a little low); "more snow
 fell" means 25%+ over. It needs 5+ days of saved forecasts, so it first shows a week after this went in. Both come
-from one SNOTEL daily request (`duration=DAILY`, `centralTendencyType=MEDIAN`), made only when the report posts; if it
+from one SNOTEL daily request (`duration=DAILY`, `centralTendencyType=MEDIAN`), made only when the report posts
+(confirmed against the live AWDB API on Dec 12, 2026: each daily value carries its `median`); if it
 fails the report still goes out and names "SNOTEL snowpack" as unread. The parse is defensive, since the live answer is
 only known from AWDB's docs: it takes the documented array of station rows, one bare row or rows wrapped in `{ data }`,
 reads numbers sent as strings, drops blank or `NaN` readings (never 0" or `NaN%`), merges a station split over rows, and

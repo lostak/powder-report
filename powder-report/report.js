@@ -53,7 +53,7 @@ async function forecastFor(m) {
   return { days: Snow.skiDays((g.properties.snowfallAmount && g.properties.snowfallAmount.values) || [], TZ), wx: Snow.dayWeather(g.properties, TZ) };
 }
 
-// ---------- SNOTEL: overnight new snow = rise in snow depth over the last 24 h at the nearest station ----------
+// ---------- SNOTEL: overnight new snow = rise in snow depth over the last 24 h (and 72 h) at the nearest station ----------
 const miles = (a, b) => { const r = Math.PI / 180, dl = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), dp = (b.lat - a.lat) * r; return 3959 * Math.sqrt(dl * dl + dp * dp); };
 async function snotelStations() {
   if (state.snotel && Date.now() - state.snotel.at < 30 * 864e5) return state.snotel.list;
@@ -72,7 +72,7 @@ async function overnightSnow(ms) {
   const pick = await nearestStations(ms);
   const ids = [...new Set(Object.values(pick).map(x => x.s.id))];
   if (!ids.length) return {};
-  const end = new Date(), begin = new Date(end.getTime() - 30 * 3600e3);
+  const end = new Date(), begin = new Date(end.getTime() - 80 * 3600e3);   // 72 h for the 3-day total, plus a few hours' slack
   const f = d => d.toISOString().slice(0, 16).replace('T', ' ');
   const data = await getJSON(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(ids.join(','))}&elements=SNWD&duration=HOURLY&beginDate=${encodeURIComponent(f(begin))}&endDate=${encodeURIComponent(f(end))}&periodRef=END`);
   const depth = {};
