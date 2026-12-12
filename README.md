@@ -52,6 +52,15 @@ wind gusts (45 mph+ adds "lift holds likely") and snow quality from NWS's snow-t
 "heavy wet snow" under 10:1), e.g. `Best day to go: Tue, Dec 15 – Steamboat 9" · 8–14°F, gusts 12 mph, light dry snow`;
 a 🚨 POWDER ALERT carries the same `Conditions at …` line.
 
+**Today:** the summary opens with where to ski *today*, since the best day and the weekend pick look ahead: the mountain
+with the most fresh snow right now – last night's rise at its stake, plus the NWS snow still to fall from 6 AM to 4 PM,
+plus half of anything else that rose in the last 3 days (skied and blown around since) – with its lift-hours
+temperature, gusts and snow quality, and the next two with 2"+. As in "This weekend", a mountain with gusts of 45 mph+
+counts for half, so when a snowier one isn't the pick it is listed right after with "(wind holds)" and the reason is on
+the line, e.g. `Today: Steamboat – overnight +7", 2" more by 4 PM · 8–14°F, gusts 20 mph, light dry snow · also Winter Park +9" (wind holds), Copper +4"`.
+With no new snow anywhere it names the calmest, warmest mountain (`Today: no new snow – calmest: Copper 18–25°F, calm`).
+It uses only what the report already read, and an on-demand report from 3 PM on leaves it out (no day left to ski).
+
 **Season so far:** above the best day, the report says how deep the snowpack is against normal at each mountain's
 SNOTEL stake (snow water today as a % of its 1991–2020 median for the date; mountains sharing a stake share an entry),
 e.g. `Snowpack vs normal: Steamboat 112% · Winter Park, Eldora 85% · Copper 64%`. Every **Monday** it adds a
@@ -97,7 +106,7 @@ so one bad answer doesn't drop a mountain from an alert.
 
 Tests (no network; `test/fake-fetch.js` stands in for NWS (forecast grid and alerts) / SNOTEL / Discord, `test/gcal.test.js` scripts Google,
 `test/discord.test.js` covers splitting long posts, `test/season.test.js` the snowpack and forecast check,
-`test/weekend.test.js` the "This weekend" section, `test/tonight.test.js` the evening heads-up):
+`test/weekend.test.js` the "This weekend" section, `test/tonight.test.js` the evening heads-up, `test/today.test.js` the "Today" line):
 `cd powder-report && node --test test/*.test.js`.
 The end-to-end tests run on a pinned clock (`test/fake-clock.js`), Wednesday Dec 9 2026 at noon Mountain time by default,
 so they pass whatever day or hour CI runs. To try another moment, set `FAKE_NOW`, e.g.

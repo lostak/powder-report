@@ -17,6 +17,8 @@ const addDays = (dateStr, n) => { const d = new Date(dateStr + 'T12:00:00Z'); d.
  * season: ready-made season lines (season.js: snowpack vs normal, Monday's forecast check), between the rows and the summary.
  * weekend: the ready-made "This weekend" section (weekend.js, Thursday and Friday), its own part just above the summary;
  * when there is one it takes the place of the one-line weekend pick.
+ * today: the ready-made "Today" line (today.js: where the fresh snow is right now, and the day's conditions there),
+ * first in the summary; report.js leaves it out once lifts are about to close.
  * Mountains are listed most snow first; any with under `dryUnder` inches all week share one line at the end, and
  * days of `boldAt`+ inches are bold so the storm days stand out. Below them: the best single day to go, the weekend
  * pick, and how the forecast moved since the last report (mountains up or down `trendAt`+ inches for the same days).
@@ -25,7 +27,7 @@ function snowReport(opts) { return snowReportParts(opts).join('\n'); }
 
 /** The same report as parts, in order – [header with any warnings, one row per mountain…, season lines, this weekend, summary] – so a report too
  *  long for one Discord message splits between rows and never inside the summary (discord.js). */
-function snowReportParts({ date, days, names, fc, obs = {}, extra = () => '', sat, sun, errors = [], boldAt = 3, dryUnder = 1, prev = null, trendAt = 2, wx = {}, warnings = [], season = [], weekend = '' }) {
+function snowReportParts({ date, days, names, fc, obs = {}, extra = () => '', sat, sun, errors = [], boldAt = 3, dryUnder = 1, prev = null, trendAt = 2, wx = {}, warnings = [], season = [], weekend = '', today = '' }) {
   const rows = names.filter(n => fc[n]).map(n => {
     const per = days.map(d => fc[n][d] || 0);
     return { n, per, total: per.reduce((a, b) => a + b, 0), wk: (fc[n][sat] || 0) + (fc[n][sun] || 0), overnight: obs[n] ? obs[n].newSnow : null, threeDay: obs[n] && obs[n].threeDay != null ? obs[n].threeDay : null, extra: extra(n) };
@@ -42,7 +44,7 @@ function snowReportParts({ date, days, names, fc, obs = {}, extra = () => '', sa
   const b = bestDay(rows, days, boldAt), top = b && b.text + cond(b.n, [b.d]);
   const trend = sinceLast(rows, days, fc, prev, date, trendAt);
   const head = [`❄️ *Snow report – ${nice(date)}*`, '_Inches per ski day (NWS forecast, 6 PM to 6 PM), most snow first · overnight / 3 days = rise at the nearest SNOTEL stake · base / summit = what the resort reports_', ...warnings];
-  const foot = [top ? `*Best day to go:* ${top}` : '', weekend ? '' : `*Weekend pick:* ${pick}`, trend, errors.length ? `(couldn't read: ${errors.map(e => e.split(':')[0]).join(', ')})` : ''].filter(Boolean);
+  const foot = [today, top ? `*Best day to go:* ${top}` : '', weekend ? '' : `*Weekend pick:* ${pick}`, trend, errors.length ? `(couldn't read: ${errors.map(e => e.split(':')[0]).join(', ')})` : ''].filter(Boolean);
   return [head.join('\n'), ...lines, season.filter(Boolean).join('\n'), weekend, foot.join('\n')].filter(Boolean);
 }
 

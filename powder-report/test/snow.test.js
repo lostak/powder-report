@@ -69,6 +69,13 @@ test('weather: other units (°F, m/s, knots) and null values', () => {
   assert.deepStrictEqual(S.dayWeather(undefined, TZ), {});
   assert.deepStrictEqual(S.dayWeather({}, TZ), {});
 });
+test('weather: daySnowMm is the snow still to fall from 6 AM to 4 PM (on top of what the stake saw overnight)', () => {
+  // Dec 12 MST, 25.4 mm an hour: 3–6 AM (overnight, before the stake is read), 6 AM–4 PM (10 h), 4–6 PM (after lifts)
+  const w = S.dayWeather({ snowfallAmount: { uom: 'wmoUnit:mm', values: [{ validTime: '2026-12-12T10:00:00+00:00/PT15H', value: 15 * 25.4 }] } }, TZ)['2026-12-12'];
+  assert.strictEqual(r1(w.daySnowMm / 25.4), 10);
+  assert.strictEqual(r1(w.snowMm / 25.4), 15, 'the ski day still counts all of it');
+  assert.strictEqual(S.dayWeather({ snowfallAmount: { uom: 'wmoUnit:mm', values: [{ validTime: '2026-12-12T01:00:00+00:00/PT6H', value: 150 }] } }, TZ)['2026-12-12'].daySnowMm, undefined, 'all overnight');
+});
 test('weather: snow and liquid water use the ski-day buckets, so their ratio is NWS\'s snow density for the day', () => {
   // 6 PM Dec 11 – midnight MST: 150 mm snow from 10 mm water (15:1) → all on Dec 12
   const w = S.dayWeather({
