@@ -7,6 +7,7 @@
 // (e.g. 'Winter Storm Warning'), FAKE_NWS_ALERT_AT = only at this latitude; FAKE_ALERTS_DOWN=1 makes the alerts API 503.
 // Discord: posts to https://discord.test/… are appended (one JSON line each) to FAKE_POST_LOG. FAKE_DISCORD_FAIL =
 // how many posts answer FAKE_DISCORD_STATUS (default 503, with Retry-After: 0) before Discord recovers; 'always' never recovers.
+// FAKE_DISCORD_FAIL_MATCH = a regex: posts whose content matches it always fail that way (one bad message of a split post).
 'use strict';
 const fs = require('fs');
 const mm = +process.env.FAKE_SNOW_MM || 0, rise = +process.env.FAKE_NEW_IN || 0;
@@ -19,7 +20,8 @@ const json = o => ({ ok: true, status: 200, json: async () => o, text: async () 
 global.fetch = async (url, opts = {}) => {
   url = String(url);
   if (url.startsWith('https://discord.test/')) {
-    const n = ++discordCalls, failed = n <= discordFail, status = failed ? +process.env.FAKE_DISCORD_STATUS || 503 : 204;
+    const n = ++discordCalls, match = process.env.FAKE_DISCORD_FAIL_MATCH;
+    const failed = n <= discordFail || (!!match && new RegExp(match).test(JSON.parse(opts.body).content)), status = failed ? +process.env.FAKE_DISCORD_STATUS || 503 : 204;
     if (process.env.FAKE_POST_LOG) fs.appendFileSync(process.env.FAKE_POST_LOG, JSON.stringify({ status, content: JSON.parse(opts.body).content }) + '\n');
     return { ok: !failed, status, headers: new Map([['retry-after', '0']]), json: async () => ({}), text: async () => '' };
   }

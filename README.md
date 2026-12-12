@@ -16,6 +16,12 @@ Retry-After), 5xx and timeouts are retried twice; if a post still fails, the run
 file) and the next run 5 minutes later tries that alert again, so a Discord outage doesn't lose an alert (and a delivered one isn't repeated). The same
 goes for the daily report. The webhook URL is never written to the log.
 
+**Long posts:** Discord caps a message at 2000 characters, and with every pass on (17 mountains) the report runs past
+that. Instead of losing the bottom lines, a long report or powder-day post goes out as two or more messages in a row,
+split between mountains' rows (never inside a line or a link), with the header and warnings first and the best day,
+weekend pick and "since yesterday" kept together at the end. It counts as delivered (and "since yesterday" moves on)
+only once every message is in; if one fails, nothing after it is posted and the next run sends the whole post again.
+
 Edit [`powder-report/mountains.json`](powder-report/mountains.json) to change passes (`ikon`, `epic`, `local`), add `extra` mountains by name, or tune thresholds. State (what has been alerted) is committed to `powder-report/state/state.json`.
 
 Needs the repo secret `DISCORD_WEBHOOK_URL` (a webhook for the Discord powder channel; Slack was retired Nov 9, 2026).
@@ -27,8 +33,8 @@ retries as above; the run fails if Discord still refuses):
 
 A full snow report (every mountain, 7 days, overnight totals) posts every morning at 6 AM, or on demand:
 `gh workflow run powder-report.yml -R lostak/powder-report --ref main -f report=true` (Pocket: "personal snow report").
-The report lists the snowiest mountain first with its 7-day total, bolds any 3"+ day, folds mountains with under 1" all
-week into one "little or no snow" line, and names any source it couldn't read. Under the mountains it gives the
+The report lists the snowiest mountain first with its 7-day total, bolds any 3"+ day, adds overnight snow where the
+stake rose, folds mountains with under 1" all week into one "little or no snow" line, and names any source it couldn't read. Under the mountains it gives the
 **best day to go** (the snowiest single day anywhere, with the other 3"+ mountains that day), the weekend pick, and
 **since yesterday**: which mountains' forecasts grew or shrank 2"+ for the same days since the last report, so you can
 tell a building storm from a fading one (e.g. `Since yesterday: Steamboat ↑10" · Winter Park ↓3"`). The best day and
@@ -45,7 +51,8 @@ high wind (lift holds), avalanche warnings and extreme cold – one line each, m
 timeouts) are retried twice with a short backoff, and a cached NWS grid that starts answering 404 is looked up again,
 so one bad answer doesn't drop a mountain from an alert.
 
-Tests (no network; `test/fake-fetch.js` stands in for NWS (forecast grid and alerts) / SNOTEL / Discord, `test/gcal.test.js` scripts Google):
+Tests (no network; `test/fake-fetch.js` stands in for NWS (forecast grid and alerts) / SNOTEL / Discord, `test/gcal.test.js` scripts Google,
+`test/discord.test.js` covers splitting long posts):
 `cd powder-report && node --test test/*.test.js`.
 
 With `GCAL_SA_KEY` + `GCAL_CALENDAR_ID` set (a Google service account the calendar is shared with), the mountains come from

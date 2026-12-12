@@ -108,3 +108,11 @@ test('report: no weather for the picked mountain leaves the lines as they were',
   const text = F.snowReport({ ...base, names: ['Alpha'], fc, wx: { Other: {} } });
   assert.match(text, /\n\*Best day to go:\* Sat, Dec 12 – Alpha 4"\n\*Weekend pick:\* Alpha 4" Sat\+Sun$/);
 });
+
+test('overnight shows only when the stake rose ("+0"" is noise)', () => {
+  const text = F.snowReport({ ...base, names: ['Alpha', 'Bravo', 'Charlie'], fc: { Alpha: { '2026-12-12': 4 }, Bravo: { '2026-12-12': 2 }, Charlie: {} },
+    obs: { Alpha: { newSnow: 0 }, Bravo: { newSnow: 2 }, Charlie: { newSnow: 0 } }, extra: n => n === 'Charlie' ? 'base 18"' : '' });
+  assert.match(text, /\n\*Alpha\* 4" – [^|\n]+\n/);
+  assert.match(text, /\n\*Bravo\* 2" – .+ \| overnight \+2"\n/);
+  assert.match(text, /\n\*Little or no snow \(under 1" in 7 days\):\* Charlie \(base 18"\)\n/);
+});

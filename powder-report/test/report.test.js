@@ -4,12 +4,13 @@ const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 const SRC = path.join(__dirname, '..');
 
-function run(env, args = ['--dry'], seedState) {
+function run(env, args = ['--dry'], seedState, cfgPatch = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'powder-'));
   for (const f of fs.readdirSync(SRC).filter(f => f.endsWith('.js'))) fs.copyFileSync(path.join(SRC, f), path.join(dir, f));
   if (seedState) { fs.mkdirSync(path.join(dir, 'state')); fs.writeFileSync(path.join(dir, 'state', 'state.json'), JSON.stringify(seedState)); }
   const cfg = JSON.parse(fs.readFileSync(path.join(SRC, 'mountains.json'), 'utf8'));
   cfg.quietHours = { forecastFrom: 0, forecastTo: 0, powderDayFrom: 0, powderDayTo: 0 };   // never quiet, so the test doesn't depend on the clock
+  Object.assign(cfg, cfgPatch);
   fs.writeFileSync(path.join(dir, 'mountains.json'), JSON.stringify(cfg));
   const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'fake-fetch.js'), 'report.js', ...args],
     { cwd: dir, encoding: 'utf8', env: { ...process.env, GCAL_SA_KEY: '', DISCORD_WEBHOOK_URL: '', RETRY_BASE_MS: '0', ...env } });
@@ -78,9 +79,9 @@ test('a re-mapped NWS grid (cached URL now 404s) is looked up again', () => {
 // ---------- live posting (no --dry): a fake Discord webhook, see FAKE_DISCORD_FAIL in fake-fetch.js ----------
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
 const fresh = (extra = {}) => ({ grid: {}, alerts: {}, powderDays: {}, snotel: null, lastReport: today(), ...extra });   // daily report already out
-function live(env, { args = [], seed = fresh() } = {}) {
+function live(env, { args = [], seed = fresh(), cfg } = {}) {
   const logFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'posts-')), 'posts.jsonl');
-  const r = run({ DISCORD_WEBHOOK_URL: 'https://discord.test/api/webhooks/1/SECRET', FAKE_POST_LOG: logFile, ...env }, args, seed);
+  const r = run({ DISCORD_WEBHOOK_URL: 'https://discord.test/api/webhooks/1/SECRET', FAKE_POST_LOG: logFile, ...env }, args, seed, cfg);
   const posts = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
   fs.rmSync(path.dirname(logFile), { recursive: true, force: true });
   return { ...r, posts, delivered: posts.filter(p => p.status < 300).map(p => p.content) };
@@ -185,4 +186,51 @@ test('NWS warnings down: the report still posts and names the gap; runs that pos
   assert.ok(report, out);
   assert.match(report, /\(couldn't read: NWS warnings\)$/);
   assert.doesNotMatch(report, /⚠️/);
+});
+
+// ---------- every pass on (17 mountains): a report longer than one Discord message ----------
+const ALL = { passes: ['ikon', 'epic', 'local'] };
+const NAMES = JSON.parse(fs.readFileSync(path.join(SRC, 'mountains.json'), 'utf8')).mountains.map(m => m.name);
+const reportParts = posts => posts.filter(c => /Snow report – /.test(c) || !/POWDER|Powder report could not/.test(c));
+
+test('17 mountains: the report goes out as several messages, split between lines, nothing cut, in order', () => {
+  const yesterday = new Date(Date.now() - 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+  const days = [...Array(8)].map((_, i) => new Date(Date.now() + (i - 1) * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }));
+  const seed = fresh({ lastReport: yesterday, reportFc: { date: yesterday, fc: { Copper: Object.fromEntries(days.map(d => [d, 0])) } } });
+  const { code, out, state, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_NWS_ALERT: 'Winter Storm Warning' }, { seed, cfg: ALL });
+  assert.strictEqual(code, 0, out);
+  assert.strictEqual(NAMES.length, 17);
+  assert.match(out, /forecasts: 17\/17 mountains/);
+  const msgs = reportParts(delivered);
+  assert.ok(msgs.length >= 2, `split into ${msgs.length} message(s)`);
+  for (const m of msgs) assert.ok(m.length <= 1990, `message of ${m.length} chars`);
+  assert.match(msgs[0], /^❄️ \*\*Snow report – .+\*\*\n_Inches per ski day.+_\n⚠️ \*\*Winter Storm Warning\*\*/, 'header and warnings first');
+  const lines = msgs.join('\n').split('\n');
+  const rows = lines.filter(l => /^\*\*[^*]+\*\* [\d.]+" – /.test(l));
+  assert.deepStrictEqual(rows.map(l => l.match(/^\*\*([^*]+)\*\*/)[1]).sort(), [...NAMES].sort(), 'every mountain has a whole row');
+  for (const r of rows) assert.match(r, /( · \w{3} \*\*[\d.]+\*\*){6}$/, 'no row is cut mid-line');
+  const last = msgs[msgs.length - 1];   // the summary stays together, at the end
+  assert.match(last, /\*\*Best day to go:\*\* .+\n\*\*Weekend pick:\*\* .+ Sat\+Sun.*\n\*\*Since yesterday:\*\* Copper ↑\d+"$/);
+  assert.strictEqual(state.lastReport, today());
+  assert.strictEqual(Object.keys(state.reportFc.fc).length, 17, 'saved once every message is in');
+});
+
+test('17 mountains: if one message of the report fails, nothing after it posts and the report isn\'t marked sent', () => {
+  const seed = fresh({ lastReport: '2000-01-01', reportFc: { date: '2000-01-01', fc: {} } });
+  const env = { FAKE_SNOW_MM: '30', FAKE_DISCORD_FAIL_MATCH: 'Weekend pick' };   // Discord refuses the message holding the summary
+  const down = live(env, { seed, cfg: ALL });
+  assert.strictEqual(down.code, 0, down.out);
+  const sent = reportParts(down.delivered);
+  assert.ok(sent.length >= 1 && /^❄️ \*\*Snow report/.test(sent[0]), 'the first part went out');
+  assert.ok(!sent.some(m => /Weekend pick/.test(m)));
+  assert.match(down.out, /Discord post failed \(503 POST webhook \(after 3 tries\)\) at message (\d)\/\1: ❄️ \*Snow report/);
+  assert.match(down.out, /full report not delivered – retrying next run/);
+  assert.strictEqual(down.state.lastReport, '2000-01-01');
+  assert.deepStrictEqual(down.state.reportFc, seed.reportFc, '"since yesterday" baseline kept until the report is delivered');
+
+  const back = live({ FAKE_SNOW_MM: '30' }, { seed: down.state, cfg: ALL });
+  const msgs = reportParts(back.delivered);
+  assert.ok(msgs.length >= 2 && /Weekend pick/.test(msgs[msgs.length - 1]), back.out);
+  assert.strictEqual(back.state.lastReport, today());
+  assert.strictEqual(Object.keys(back.state.reportFc.fc).length, 17);
 });

@@ -30,6 +30,7 @@ const inQuiet = (from, to) => (from > to) ? (now.hour >= from || now.hour < to) 
 const rnd = x => Math.round(x * 10) / 10;
 
 const Net = require('./net');   // retries 5xx / 429 / timeouts with a short backoff
+const Discord = require('./discord');   // *bold* → **bold**, long posts split into several messages
 const getJSON = (url, headers = {}) => Net.getJSON(url, { headers: { 'User-Agent': UA, Accept: 'application/json, application/geo+json', ...headers } });
 
 // ---------- NWS forecast: inches per "ski day" (snow from 6 PM the evening before through 6 PM) ----------
@@ -77,23 +78,28 @@ async function overnightSnow(ms) {
 }
 
 // Post to Discord (DISCORD_WEBHOOK_URL). *bold* becomes Discord **bold**. (Slack was retired Nov 9, 2026.)
+// `text` is a string or an array of parts (see discord.js): a post over Discord's limit goes out as several messages,
+// in order, split between parts / lines – never mid-line – so nothing at the bottom is cut off.
 // Retries 429 (honoring Discord's Retry-After), 5xx and timeouts. Never throws: a post that still fails is logged and
 // returns false, so the caller leaves that alert unmarked (the next run, 5 minutes later, tries again) and the rest of
-// the run — other alerts, the state file — still goes through.
+// the run — other alerts, the state file — still goes through. true only once every message of the post is accepted.
 const postErrors = [];
 async function discord(text) {
-  if (DRY) { log('  (dry) would post:\n' + text.split('\n').map(l => '    ' + l).join('\n')); return true; }
+  const parts = [].concat(text), msgs = Discord.messages(parts);
+  if (DRY) { log(`  (dry) would post${msgs.length > 1 ? ` as ${msgs.length} Discord messages` : ''}:\n` + parts.join('\n').split('\n').map(l => '    ' + l).join('\n')); return true; }
   const url = process.env.DISCORD_WEBHOOK_URL;
-  try {
-    if (!url) throw new Error('DISCORD_WEBHOOK_URL not set');
-    await Net.request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text.replace(/\*([^*\n]+)\*/g, '**$1**').slice(0, 1990) }) });
-    return true;
-  } catch (e) {
-    const msg = String(e.message).replace(/https:\/\/\S+/g, 'webhook');   // never log the webhook URL (it is the secret)
-    postErrors.push(`Discord: ${msg.slice(0, 80)}`);
-    log(`Discord post failed (${msg.slice(0, 80)}): ${text.split('\n')[0].slice(0, 80)}`);
-    return false;
+  for (let i = 0; i < msgs.length; i++) {
+    try {
+      if (!url) throw new Error('DISCORD_WEBHOOK_URL not set');
+      await Net.request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: msgs[i] }) });
+    } catch (e) {
+      const msg = String(e.message).replace(/https:\/\/\S+/g, 'webhook');   // never log the webhook URL (it is the secret)
+      postErrors.push(`Discord: ${msg.slice(0, 80)}`);
+      log(`Discord post failed (${msg.slice(0, 80)})${msgs.length > 1 ? ` at message ${i + 1}/${msgs.length}` : ''}: ${parts[0].split('\n')[0].slice(0, 80)}`);
+      return false;   // stop here so the messages never arrive out of order; the whole post is retried next run
+    }
   }
+  return true;
 }
 
 (async () => {
@@ -170,7 +176,8 @@ async function discord(text) {
     const rows = Object.entries(obs).filter(([, x]) => x.newSnow >= 3).sort((a, b) => b[1].newSnow - a[1].newSnow).map(([n, x]) => `${n} +${Math.round(x.newSnow)}"${Base.current(base[n]) ? ` (base ${base[n].base}")` : ''}`).join(' · ');
     const link = (mountains.find(m => m.name === top) || {}).snowReport || '';
     const warn = await warnings();
-    if (await discord(`🚨 *POWDER DAY – ${top} ${Math.round(o.newSnow)}" OVERNIGHT*\n*Snow stake nearest each mountain (SNOTEL, last 24 h):* ${rows}\n${warn.map(w => w + '\n').join('')}${link}\n_Confirm on the resort's snow report, then go._`)) {
+    // in parts, so a long post (every pass on, several warnings) splits between them, never inside one
+    if (await discord([`🚨 *POWDER DAY – ${top} ${Math.round(o.newSnow)}" OVERNIGHT*\n*Snow stake nearest each mountain (SNOTEL, last 24 h):* ${rows}`, ...warn, `${link ? link + '\n' : ''}_Confirm on the resort's snow report, then go._`])) {
       state.powderDays[now.date] = { top, in: o.newSnow };
       summary.push(`powder day: ${top} +${rnd(o.newSnow)}"`);
       await calEvent(`Personal: powder day – ${top} ${Math.round(o.newSnow)}" overnight`, `${rows}\n${link}\nPOWDER-DAY: ${now.date}\nSource: SNOTEL snow depth change, last 24 h`);
@@ -182,7 +189,7 @@ async function discord(text) {
   const dailyDue = !DRY && hourNow >= 6 && hourNow < 21 && state.lastReport !== now.date;
   if (REPORT || dailyDue) {
     const days = horizon.slice(0, 7), names = mountains.map(m => m.name), warn = await warnings();
-    if (await discord(Format.snowReport({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn }))) {
+    if (await discord(Format.snowReportParts({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn }))) {
       if (!DRY) {   // only once it's actually delivered; otherwise the next run tries again
         state.lastReport = now.date;
         if (Object.keys(fc).length) state.reportFc = Format.snapshot(now.date, days, names, fc);   // for "Since yesterday:" in the next report
