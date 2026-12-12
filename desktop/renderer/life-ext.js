@@ -441,6 +441,25 @@ function wantSheet() {
     };
   });
 }
+// ---- Golf at a glance: count tiles that jump to each section, and the next tee time (or soonest opening) with a countdown ----
+const dayPill = (d) => duePill({ start: { date: d } });   // "today" / "tomorrow" / "in 5 days" for a YYYY-MM-DD
+// x: { booked: events, opened: [{ e, date }], found: FOUND rows, wants, courses }
+function golfGlance(x) {
+  const n = x.opened.length + x.found.length, pl = (k, one, many) => k === 1 ? one : many;
+  if (!x.courses.length && !x.wants.length && !x.booked.length && !n) return "";
+  const tiles = tileRow([{ c: x.booked.length, lab: "booked", sec: "Booked tee times" },
+    { c: n, lab: pl(n, "opening", "openings"), sec: "Tee times found", cls: n ? "good" : "" },
+    { c: x.wants.length, lab: pl(x.wants.length, "day watched", "days watched"), sec: "Days you want to play" },
+    { c: x.courses.length, lab: pl(x.courses.length, "course", "courses"), sec: "Courses you'd play" }], "Golf at a glance");
+  const day = (d) => new Date(d + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const b = x.booked[0], when = (d) => { const k = dueText({ start: { date: d } }); return k === "today" || k === "tomorrow" ? k : day(d) + " · " + k; };
+  const soon = [...x.opened.filter(o => o.date).map(o => ({ date: o.date, what: title(o.e).replace(/^Personal: tee time open – /, "").replace(/\s+\w{3},? \w{3} \d+/, "") })),
+    ...x.found.map(f => ({ date: f.date, what: `${f.course} ${f.time}` }))].sort((a, c) => a.date.localeCompare(c.date))[0];
+  const next = b ? `Next tee time: <b>${esc(title(b).replace(/^Personal: ⛳ tee time – /, ""))}</b> · ${esc(when(evDate(b)))}`
+    : soon ? `Soonest opening: <b>${esc(soon.what)}</b> · ${esc(when(soon.date))}`
+    : x.wants.length ? `Watching <b>${esc(day(x.wants[0].date))}</b> · ${esc(dueText({ start: { date: x.wants[0].date } }))}. Nothing open yet.` : "";
+  return tiles + (next ? `<div class="when nextup">${next}</div>` : "");
+}
 function renderGolf() {
   const g = golfState(), t = today();
   const wants = g.wants.filter(w => w.date >= t).sort((a, b) => a.date.localeCompare(b.date));
@@ -452,20 +471,21 @@ function renderGolf() {
   const booked = EV.filter(e => /^Personal: ⛳ tee time/.test(title(e)) && !isDone(e) && evStart(e) >= +new Date(t + "T00:00")).sort((a, b) => evStart(a) - evStart(b));
   const foundRows = g.found.filter(f => f.date >= t && !opened.some(e => title(e).includes(f.course) && title(e).includes(f.time.replace(/\s+/g, " "))));
   $("#tab-golf").innerHTML =
-    (booked.length ? section("Booked tee times", booked.map(e => `<div class="card"><div class="t">${esc(title(e).replace(/^Personal: ⛳ tee time – /, "⛳ "))}</div>
-        <div class="when">${esc(new Date(evStart(e)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</div>
+    golfGlance({ booked, opened: opened.map(e => ({ e, date: teeDay(e) })), found: foundRows, wants, courses: g.courses })
+    + (booked.length ? section("Booked tee times", booked.map(e => `<div class="card"><div class="t">${esc(title(e).replace(/^Personal: ⛳ tee time – /, "⛳ "))}</div>
+        <div class="when">${duePill(e)}${esc(new Date(evStart(e)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</div>
         ${(String(e.description || "").match(/^WITH:\s*(.+)$/m) || [])[1] ? `<div class="when">With ${esc(String(e.description).match(/^WITH:\s*(.+)$/m)[1])}</div>` : ""}
         <div class="acts"><button class="l" data-golf="msggroup" data-v="${esc(e.id)}">Message the group</button>${/Course page: https?:/.test(e.description || "") ? `<a class="l" href="${esc(golfLink(e.description, ""))}" target="_blank" rel="noopener">Course page ↗</a>` : ""}<button class="l" data-golf="cancelbooked" data-v="${esc(e.id)}">Cancelled</button></div></div>`).join("")) : "")
-    + section("Tee times found", opened.map(e => `<div class="card"><div class="t">${esc(title(e).replace(/^Personal: tee time open – /, "⛳ "))}</div>
+    + section("Tee times found", opened.map(e => `<div class="card"><div class="t">${esc(title(e).replace(/^Personal: tee time open – /, "⛳ "))}</div>${teeDay(e) ? `<div class="when">${dayPill(teeDay(e))}</div>` : ""}
         <div class="desc">${fmtDesc(String(e.description || "").split("\n").slice(0, 5).join("\n"))}</div>
         <div class="acts"><a class="g" style="text-decoration:none;padding:8px 14px;border-radius:10px;background:#1f8a5b;color:#fff;font-weight:600" href="${esc(golfLink(e.description, title(e)))}" target="_blank" rel="noopener">Book it ↗</a>
         <button class="l" data-golf="booked" data-v="${esc(e.id)}">I booked it</button><button class="l" data-golf="skip" data-v="${esc(e.id)}">Skip</button></div></div>`).join("")
-      + foundRows.map(f => `<div class="card"><div class="teamrow"><div><b>${esc(f.time)}</b> · ${esc(f.course)}<div class="when">${esc(dayName(f.date))}${f.rest ? " · " + esc(f.rest.replace(/https?:\/\/\S+/g, "").trim()) : ""}</div></div>
+      + foundRows.map(f => `<div class="card"><div class="teamrow"><div><b>${esc(f.time)}</b> · ${esc(f.course)}<div class="when">${dayPill(f.date)}${esc(dayName(f.date))}${f.rest ? " · " + esc(f.rest.replace(/https?:\/\/\S+/g, "").trim()) : ""}</div></div>
         <a class="l" href="${esc(golfLink(f.rest, f.course))}" target="_blank" rel="noopener">Book ↗</a></div>
         <div class="acts"><button class="l" data-golf="bookedfound" data-v="${esc(JSON.stringify(f))}">I booked it</button></div></div>`).join("")
       || `<div class="empty">${!g.courses.length ? "Nothing yet. Add the courses you'd play and the days you want, and open tee times show up here." : !wants.length ? "Nothing yet. Add a day you want to play and your courses are watched for openings that day." : `Nothing yet. You'll get a notification when a tee time opens on a day you want. Tap it, then "Book it" to open the course's own tee sheet.`}</div>`,
       `<button class="l" data-golf="addbooked">+ I booked a tee time myself</button>`)
-    + section("Days you want to play", wants.map(w => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="t">${esc(dayName(w.date))}</div>
+    + section("Days you want to play", wants.map(w => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="t">${esc(dayName(w.date))} ${dayPill(w.date)}</div>
         <div class="when">${esc(w.from)}–${esc(w.to)} · ${w.n} player${w.n > 1 ? "s" : ""}${w.at ? " · only " + esc(w.at.replace(/;\s*/g, ", ")) : ""} · ${g.found.filter(f => f.date === w.date).length} found</div></div><button class="l" data-golf="rmwant" data-v="${esc(w.raw)}" aria-label="Stop watching ${esc(dayName(w.date))}">Remove</button></div>
         ${teeTimeline(w, g.found)}</div>`).join(""), `<button class="l" data-golf="addwant">+ Add a day</button>`,
       g.courses.length ? emptyMsg("No days picked yet. Pick a day and a time window and every course you'd play is checked every hour for an opening.", `<button class="g" data-golf="addwant">Pick a day to play</button>`)

@@ -31,7 +31,17 @@
   .bh-pbox .bh-mine{color:var(--good)} .bh-pbox button{padding:3px 9px;font-size:12px;border-radius:99px}
   .bh-ed{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:6px} .bh-ed label{display:flex;flex-direction:column;font-size:11px;color:var(--mute);gap:3px}
   .bh-ed input{width:78px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:14px}
-  .bh-ed button{padding:6px 12px;font-size:12.5px;border-radius:99px}`; document.head.append(st); })();
+  .bh-ed button{padding:6px 12px;font-size:12.5px;border-radius:99px}
+  .bh-grp{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mute);margin:12px 0 0}
+  .bh-trow{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+  .bh-grp+.bh-trow{border-top:0}
+  .bh-trow .bh-res{width:30px;height:30px;font-size:13px}
+  .bh-res.live{background:transparent;box-shadow:inset 0 0 0 2px var(--warn);color:var(--warn)}
+  .bh-trow .bh-bet{font-size:13.5px;overflow-wrap:anywhere}
+  .bh-trow .bh-pl{font-size:15px;white-space:nowrap}
+  .bh-trow .bh-pl.live{color:var(--warn);font:700 12px/1.2 Inter,sans-serif}
+  .bh-trow .bh-pl.later{color:var(--mute);font:600 12.5px/1.2 Inter,sans-serif}
+  .bh-tstat b.up{color:var(--good)!important} .bh-tstat b.dn{color:var(--bad)!important}`; document.head.append(st); })();
 
 const BH = { rows: {}, slips: [], loaded: false, filter: "all", sport: "all", view: "mine", all: false };
 // a bet counts as yours only when the log says you placed it, or it came from one of your slips
@@ -391,13 +401,61 @@ document.addEventListener("click", async (e) => {
     catch (x) { t.disabled = false; t.textContent = "Save"; toast("Couldn't save: " + (x?.message || x)); }
   }
 }, true);
+// ---- Today's picks: a scoreboard at the top of the Bets tab ----
+// how today is going (record, units, what's still to play and what's live now) without scrolling through the picks log
+// minutes after midnight of a pick's start ("5:00 PM MT", "last leg 8:15 PM MT"); null when the log has no time
+function bhMins(s) { const m = String(s || "").match(/(\d{1,2}):(\d{2})\s*([AP])M/i); return m ? (+m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : null; }
+const BH_LIVE_MIN = 240;   // a pick that started within 4 hours and isn't graded yet is "live"; after that it's waiting on the grader
+// rows: picks (no slips) · day: YYYY-MM-DD · now: minutes after midnight, Denver time
+function bhDaySummary(rows, day, now) {
+  const picks = rows.filter(r => !r.slip), on = picks.filter(r => r.date === day), at = (r) => bhMins(r.start);
+  const byTime = (a, b) => (at(a) ?? 1e4) - (at(b) ?? 1e4) || a.parlay - b.parlay;
+  const open = on.filter(r => r.status === "pending").sort(byTime);
+  const started = (r) => at(r) !== null && at(r) <= now;
+  const live = open.filter(started), later = open.filter(r => !started(r)), settled = on.filter(r => r.status !== "pending").sort(byTime);
+  // the last 7 days, today included, and yesterday on its own
+  const d0 = new Date(day + "T12:00:00Z"), back = (n) => new Date(+d0 - n * 864e5).toISOString().slice(0, 10);
+  const week = bhStats(picks.filter(r => r.date > back(7) && r.date <= day)), yest = bhStats(picks.filter(r => r.date === back(1)));
+  // your money still riding: placed picks not graded yet, at your stake when you changed it
+  const mineOpen = rows.filter(r => r.status === "pending" && bhMine(r) && r.date <= day);
+  const riding = mineOpen.reduce((t, r) => t + (parseFloat(r.yStake) || r.stake$ || 0), 0);
+  return { day: bhStats(on), n: on.length, live, later, settled, week, yest, mineOpen: mineOpen.length, riding };
+}
+function bhTodayRow(r, now) {
+  const t = bhMins(r.start), mins = t === null ? null : now - t, waiting = r.status === "pending" && mins !== null && mins > BH_LIVE_MIN;
+  const st = r.status !== "pending" ? r.status : mins !== null && mins >= 0 ? "live" : "pending";
+  const right = r.status !== "pending" ? `<div class="bh-pl ${r.units > 0 ? "up" : r.units < 0 ? "dn" : ""}">${r.units !== null ? fmtU(r.units) : r.status}${bhMine(r) && r.dollars !== null ? `<small>${fmtD(r.dollars)}</small>` : ""}</div>`
+    : st === "live" ? `<div class="bh-pl live">${waiting ? "awaiting result" : "live"}<small>${esc(r.start.replace(/^last leg\s*/i, "").replace(/\s*MT$/, ""))}</small></div>`
+    : `<div class="bh-pl later">${esc((r.start || "").replace(/^last leg\s*/i, "").replace(/\s*MT$/, "") || "today")}</div>`;
+  const sub = [bhMine(r) && r.yOdds ? r.yOdds : r.price, r.stakeU ? r.stakeU + "u" : "", bhMine(r) ? "placed" : ""].filter(Boolean).join(" · ");
+  return `<div class="bh-trow"><div class="bh-res ${st}" aria-label="${st === "live" ? "in play" : st === "pending" ? "not started" : { W: "won", L: "lost", P: "push" }[st]}">${st === "live" ? "●" : st === "pending" ? "…" : st}</div>
+    <div><div class="bh-bet">${r.parlay ? "🔗 Parlay: " : ""}${esc(r.bet)}</div><div class="bh-sub">${esc(sub)}</div></div>${right}</div>`;
+}
+function bhTodayCard() {
+  const log = LOGS["Personal: picks log"]; if (!log) return "";
+  const p = parts(new Date()), now = +p.hour * 60 + +p.minute, day = today();
+  const saved = Object.values(BH.rows), rows = saved.length ? saved : bhParseLog(log.description);
+  const T = bhDaySummary(rows, day, now), s = T.day, w = T.week, cls = (u) => u > 0 ? "up" : u < 0 ? "dn" : "";
+  const left = T.live.length + T.later.length;
+  const grp = (name, rs) => rs.length ? `<div class="bh-grp">${name}</div>${rs.map(r => bhTodayRow(r, now)).join("")}` : "";
+  const notes = [T.yest.graded ? `Yesterday: ${T.yest.rec}, ${fmtU(T.yest.units)}` : "",
+    w.graded ? `Last 7 days: ${w.rec}, ${fmtU(w.units)}${w.roi !== null ? `, ROI ${Math.round(w.roi)}%` : ""}` : "",
+    T.mineOpen ? `${T.mineOpen} bet${T.mineOpen === 1 ? "" : "s"} you placed still open${T.riding ? ` · $${T.riding.toFixed(2)} riding` : ""}` : ""].filter(Boolean);
+  return `<h2><span>Today's picks</span>${T.n ? `<button class="l" data-jump="Picks log">Tick placed ›</button>` : ""}</h2><div class="card">
+    <div class="stat bh-tstat"><div><b>${s.graded ? s.rec : "–"}</b><small>today</small></div><div><b class="${cls(s.units)}">${s.graded ? fmtU(s.units) : "–"}</b><small>units today</small></div>
+      <div><b>${left}</b><small>${T.live.length ? `${T.live.length} live` : "to play"}</small></div><div><b class="${cls(w.units)}">${w.graded ? fmtU(w.units) : "–"}</b><small>last 7 days</small></div></div>
+    ${T.n ? grp("Live now", T.live) + grp("Later today", T.later) + grp("Settled", T.settled)
+      : `<div class="when" style="margin-top:10px">${now < 6 * 60 + 13 ? "Today's picks post at 6:13 AM." : "No picks logged for today yet."}</div>`}
+    ${notes.length ? `<ul class="bh-list">${notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`;
+}
 OPEN.bethistory = openBetHistory;
 OPEN.betslip = () => bhUpload(() => {});
 { const rb = TABS.bets; TABS.bets = () => { rb(); const el = $("#tab-bets"); if (!el) return;
   const hs = [...el.querySelectorAll("h2")], h = hs.find(x => /lesson/i.test(x.textContent)) || hs.find(x => /Picks log/i.test(x.textContent));
   const html = `<h2><span>Bet history</span></h2><div id="bhCard">${bhSummaryCard()}</div>`;
   if (h) h.insertAdjacentHTML("beforebegin", html); else el.insertAdjacentHTML("beforeend", html);
-  bhLoad().then(() => { const c = $("#bhCard"); if (c) c.innerHTML = bhSummaryCard(); }).catch(() => {}); }; }
+  el.insertAdjacentHTML("afterbegin", `<div id="bhToday">${bhTodayCard()}</div>`);
+  bhLoad().then(() => { const c = $("#bhCard"); if (c) c.innerHTML = bhSummaryCard(); const d = $("#bhToday"); if (d) d.innerHTML = bhTodayCard(); }).catch(() => {}); }; }
 // the calendar can finish loading before this file does: redraw the tab once so the card shows up either way
 try { if (typeof LOGS !== "undefined" && LOGS && Object.keys(LOGS).length) TABS.bets(); } catch {}
 
