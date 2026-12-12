@@ -153,6 +153,11 @@
   .glance button:disabled b{color:var(--mute);opacity:.6}
   .glance button.warn b{color:var(--warn)} .glance button.bad b{color:var(--bad)}
   .glance-ok{font-weight:600;padding:2px 4px}
+  .glance button.money{flex:1.7}
+  .card.flash{animation:flash 1.6s ease-out}
+  @keyframes flash{0%,35%{box-shadow:0 0 0 2px var(--acc)}100%{box-shadow:0 0 0 2px transparent}}
+  .nextup{margin:-2px 4px 4px;font-size:12.5px}
+  .nextup b{color:var(--ink);font-weight:600}
   .chips{display:flex;gap:6px;flex-wrap:wrap}
   .chips button{background:var(--panel2);color:var(--ink);border-radius:99px;padding:7px 12px;font-size:13px}
   .chips button[aria-pressed="true"]{background:var(--btn);color:#fff}
@@ -443,7 +448,7 @@ function card(e, { acts = [], clip = true, todo = false, pills = "" } = {}) {
     body = d && d !== '<div class="rich"></div>' ? `<div class="desc ${big ? (clip === "tall" ? "clip tall" : "clip") : ""}" id="${id}">${d}</div>${big ? `<button class="more" data-more="${id}">Show all</button>` : ""}` : "";
   }
   REG[e.id] = e;
-  return `<div class="card">${pills}<div class="t">${esc(nice(e))}</div><div class="when">${esc(fmtWhen(e))}</div>${body}
+  return `<div class="card" data-ev="${esc(e.id)}">${pills}<div class="t">${esc(nice(e))}</div><div class="when">${esc(fmtWhen(e))}</div>${body}
     ${acts.length ? `<div class="acts">${acts.map(a => `<button class="${a.cls || "g"}" data-act="${a.act}" data-id="${e.id}" ${a.arg ? `data-arg="${esc(a.arg)}"` : ""}>${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`;
 }
 const REG = {};
@@ -453,11 +458,13 @@ const emptyMsg = (text, btns = "") => `<div class="empty">${esc(text)}${btns ? `
 const cmdBtn = (cmd, label, aria = "", arg = "") => `<button class="g" data-cmd="${cmd}"${arg ? ` data-arg="${esc(arg)}"` : ""}${aria ? ` aria-label="${esc(aria)}"` : ""}>${esc(label)}</button>`;
 // "At a glance": one tap-to-jump tile per Today section, so the counts show before the (tall) morning brief
 const GLANCE = [["alerts", "alerts", "New alerts"], ["today", "today", "Today"], ["todos", "to-dos", "To-do"], ["overdue", "overdue", "Overdue (last 2 weeks)"], ["soon", "coming up", "Next 3 days"]];
+// a row of count tiles; each jumps to the section heading named `sec` on the same tab (zero tiles are inert)
+const tileRow = (items, label = "At a glance") => `<div class="card glance" role="group" aria-label="${esc(label)}">${items.map(({ c, big = c, lab, sec, cls = "", aria = `${c} ${lab}` }) =>
+  `<button class="${cls}" data-jump="${esc(sec)}"${c ? "" : " disabled"} aria-label="${esc(aria)}${c ? ", jump to " + esc(sec) : ""}"><b>${esc(big)}</b><small>${esc(lab)}</small></button>`).join("")}</div>`;
 function glance(n) {
   if (!GLANCE.some(([k]) => n[k])) return `<div class="card glance-ok">✓ Clear day: nothing on today's calendar, no open to-dos, nothing overdue.</div>`;
-  return `<div class="card glance" role="group" aria-label="At a glance">${GLANCE.filter(([k]) => k !== "alerts" || n.alerts).map(([k, lab, sec]) => {
-    const c = n[k] || 0, cls = c && k === "overdue" ? "warn" : c && k === "alerts" ? "bad" : "";
-    return `<button class="${cls}" data-jump="${esc(sec)}"${c ? "" : " disabled"} aria-label="${c} ${esc(lab)}${c ? ", jump to " + esc(sec) : ""}"><b>${c}</b><small>${esc(lab)}</small></button>`; }).join("")}</div>`;
+  return tileRow(GLANCE.filter(([k]) => k !== "alerts" || n.alerts).map(([k, lab, sec]) => {
+    const c = n[k] || 0; return { c, lab, sec, cls: c && k === "overdue" ? "warn" : c && k === "alerts" ? "bad" : "" }; }));
 }
 const askBtn = (q, label = "Ask Claude") => `<button class="l" data-q="${esc(q)}" title="${esc(q)}">${esc(label)}</button>`;
 const NOTICE_RE = /^Personal: (picks review|(betting|weekly) recap|powder morning)/i;
@@ -465,6 +472,32 @@ let OLD_NOTICES = [];
 const SOON_LABEL = { pay: "bill", ret: "return", travel: "trip", appt: "appt", renewal: "renewal", yearly: "date", expires: "expires", upkeep: "upkeep" };
 const soonDay = (e) => { const d = evDate(e); return d === localDate(addDays(1)) ? "Tmrw" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }); };
 const doneActs = [{ act: "done", label: "Done", cls: "" }, { act: "drop", label: "Drop" }];
+
+// ---- Admin tab: how far off each deadline is, and a summary row at the top ----
+// whole days from today to the event's day (negative = already past)
+const daysTo = (e) => Math.round((new Date(evDate(e) + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5);
+// a trail marker on each Admin card: ◆ today / late, ■ within 3 days, plain after that
+const duePill = (e) => { const n = daysTo(e);
+  const [txt, cls] = n < 0 ? [`${-n} day${n === -1 ? "" : "s"} late`, "bad"] : n === 0 ? ["today", "bad"] : n === 1 ? ["tomorrow", "warn"] : [`in ${n} days`, n <= 3 ? "warn" : ""];
+  return `<span class="pill ${cls}">${txt}</span>`; };
+const dueText = (e) => { const n = daysTo(e); return n < 0 ? `${-n} day${n === -1 ? "" : "s"} late` : n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; };
+const billAmt = (e) => { const m = title(e).match(/\$\s?(\d[\d,]*(?:\.\d{1,2})?)/); return m ? +m[1].replace(/,/g, "") : 0; };
+const money = (x) => "$" + Math.round(x).toLocaleString("en-US");
+// g: { pays, renew, rets, booked, upkeep, dates } (lists of events, as the Admin sections show them)
+function adminGlance(g) {
+  const total = g.pays.reduce((s, e) => s + billAmt(e), 0), n = g.pays.length, pl = (k, one, many) => k === 1 ? one : many;
+  const items = [{ c: n, big: n && total ? money(total) : n, lab: n && total ? `${n} ${pl(n, "bill", "bills")}` : pl(n, "bill", "bills"), sec: "Bills due (14 days)", cls: n && total ? "money" : "",
+      aria: `${n} ${pl(n, "bill", "bills")} due in 14 days${n && total ? ", " + money(total) + " in all" : ""}` },
+    { c: g.renew.length, lab: pl(g.renew.length, "renewal", "renewals"), sec: "Renewals & trials" },
+    { c: g.rets.length, lab: pl(g.rets.length, "return", "returns"), sec: "Returns" },
+    { c: g.booked.length, lab: "booked", sec: "Travel & appointments" },
+    { c: g.upkeep.length, lab: "upkeep", sec: "Home & car" },
+    { c: g.dates.length, lab: pl(g.dates.length, "date", "dates"), sec: "Birthdays & expirations" }].filter((x, i) => i === 0 || x.c);
+  if (items.length === 1 && !n) return `<div class="card glance-ok">✓ Nothing due: no bills in the next 14 days, no open returns, nothing booked or coming up.</div>`;
+  // the one deadline to deal with first: bills, trials, returns and bookings, soonest first (late upkeep counts too)
+  const next = [...g.pays, ...g.renew, ...g.rets, ...g.booked, ...g.upkeep].filter(e => daysTo(e) <= 14).sort((a, b) => evStart(a) - evStart(b))[0];
+  return tileRow(items, "Admin at a glance") + (next ? `<div class="when nextup">Next up: <b>${esc(nice(next))}</b> · ${esc(dueText(next))}</div>` : "");
+}
 
 function renderToday() {
   const t = today();
@@ -494,7 +527,7 @@ function renderToday() {
     + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
     + section("Today", reminders.map(e => card(e, { acts: doneActs })).join(""), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
-    + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = /^Personal: ⛳ tee time/.test(title(e)), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
+    + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = /^Personal: ⛳ tee time/.test(title(e)), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}" data-ev="${esc(e.id)}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
       emptyMsg("No open to-dos. Checklists due today or tomorrow show here; tick items off as you go.", cmdBtn("task", "Add a to-do")))
     + section("Overdue (last 2 weeks)", overdue.map(e => card(e, { acts: doneActs })).join("") + noticeCard, "",
@@ -595,25 +628,28 @@ function renderLife() {
   const travel = upcoming("travel");
   const appts = upcoming("appt");
   const upkeep = of("upkeep").filter(e => !isDone(e) && evDate(e) <= in31).sort((a, b) => evStart(a) - evStart(b));
-  const yearly = upcoming("yearly").concat(upcoming("expires"));
+  const yearly = upcoming("yearly").concat(upcoming("expires")).sort((a, b) => evStart(a) - evStart(b));
   const car = LOGS["Personal: car log"];
   const inbox = latest("inbox");
+  const booked = travel.concat(appts).sort((a, b) => evStart(a) - evStart(b));
+  const due = (e, acts) => card(e, { acts, pills: duePill(e) });
   $("#tab-life").innerHTML =
-    section("Bills due (14 days)", pays.map(e => card(e, { acts: [{ act: "done", label: "Paid", cls: "" }] })).join("") + (bills ? card(bills) : ""), askBtn("What bills and renewals do I have coming up, and which ones aren't on autopay?", "Ask Claude"),
+    adminGlance({ pays, renew, rets, booked, upkeep, dates: yearly })
+    + section("Bills due (14 days)", pays.map(e => due(e, [{ act: "done", label: "Paid", cls: "" }])).join("") + (bills ? card(bills) : ""), askBtn("What bills and renewals do I have coming up, and which ones aren't on autopay?", "Ask Claude"),
       emptyMsg("No bills due in the next 14 days."))
-    + (renew.length ? section("Renewals & trials", renew.map(e => card(e, { acts: [{ act: "done", label: "Decided" }] })).join("")) : "")
-    + section("Returns", rets.map(e => card(e, { acts: [{ act: "done", label: "Returned / keeping", cls: "g" }] })).join(""), "",
+    + (renew.length ? section("Renewals & trials", renew.map(e => due(e, [{ act: "done", label: "Decided" }])).join("")) : "")
+    + section("Returns", rets.map(e => due(e, [{ act: "done", label: "Returned / keeping", cls: "g" }])).join(""), "",
       emptyMsg("No open return windows. When something you ordered has a return deadline, it shows up here until you return it or decide to keep it."))
     + (deliv ? section("Deliveries today", card(deliv, { clip: false })) : "")
-    + section("Travel & appointments", travel.concat(appts).sort((a, b) => evStart(a) - evStart(b)).map(e => card(e, { acts: doneActs })).join(""), "",
+    + section("Travel & appointments", booked.map(e => due(e, doneActs)).join(""), "",
       emptyMsg("Nothing booked in the next month. Flights, hotels and appointments show up here with their check-in and leave-by reminders.", cmdBtn("task", "Add an appointment", "Add an appointment or reminder")))
     + section("Price & flight watches", WATCH.price.filter(e => !isDone(e)).map(e => card(e, { acts: [{ act: "bought", label: "Bought it", cls: "" }, { act: "stopprice", label: "Stop watching" }] })).join("")
       + of("prices").filter(e => !isDone(e)).map(e => card(e, { acts: [{ act: "done", label: "Seen", cls: "g" }] })).join(""),
       `<span><button class="l" data-cmd="price" aria-label="Watch an item's price">+ Item</button><button class="l" data-cmd="flight" aria-label="Watch a flight">+ Flight</button></span>`,
       emptyMsg("You're not watching any prices. Add an item or a flight from Denver and you'll get an alert here when the price drops.", cmdBtn("price", "Watch an item") + cmdBtn("flight", "Watch a flight")))
-    + section("Birthdays & expirations", yearly.map(e => card(e)).join(""), `<span><button class="l" data-cmd="yearly" aria-label="Add a birthday or yearly date">+ Date</button><button class="l" data-cmd="expires" aria-label="Track an expiration">+ Expires</button></span>`,
+    + section("Birthdays & expirations", yearly.map(e => due(e)).join(""), `<span><button class="l" data-cmd="yearly" aria-label="Add a birthday or yearly date">+ Date</button><button class="l" data-cmd="expires" aria-label="Track an expiration">+ Expires</button></span>`,
       emptyMsg("No birthdays, anniversaries or expirations in the next month.", cmdBtn("yearly", "Add a birthday") + cmdBtn("expires", "Track an expiration")))
-    + section("Home & car", upkeep.map(e => card(e, { acts: doneActs })).join("") + (car ? card(car) : ""),
+    + section("Home & car", upkeep.map(e => due(e, doneActs)).join("") + (car ? card(car) : ""),
       `<span><button class="l" data-cmd="oil" aria-label="Log an oil change">+ Oil change</button><button class="l" data-cmd="home">Home details</button></span>`,
       emptyMsg("No home or car upkeep due in the next month. Seasonal jobs and oil changes show up here when they're coming due."))
     + (inbox ? section("Inbox cleanup", card(inbox)) : "")
@@ -1266,8 +1302,12 @@ document.addEventListener("click", (ev) => {
   if (b.dataset.more) { const d = document.getElementById(b.dataset.more); d.classList.remove("clip"); b.remove(); return; }
   if (b.dataset.todo) return toggleTodo(REG[b.dataset.todo], +b.dataset.i);
   if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.(b.dataset.arg);
-  if (b.dataset.jump) { const h = [...document.querySelectorAll("#tab-today h2")].find(h => h.firstElementChild?.textContent === b.dataset.jump); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
-  if (b.dataset.goto) { document.querySelector(`nav button[data-tab="${b.dataset.goto}"]`)?.click(); scrollTo(0, 0); return; }
+  if (b.dataset.jump) { const h = [...(b.closest("section") || $("#tab-today")).querySelectorAll("h2")].find(h => h.firstElementChild?.textContent === b.dataset.jump); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
+  if (b.dataset.goto) { document.querySelector(`nav button[data-tab="${b.dataset.goto}"]`)?.click(); scrollTo(0, 0);
+    // a "Next 3 days" row lands on its own card (with its Paid / Done buttons), not just the top of the tab
+    const c = b.dataset.ev && [...document.querySelectorAll(`#tab-${b.dataset.goto} [data-ev]`)].find(x => x.dataset.ev === b.dataset.ev);
+    if (c) { c.scrollIntoView({ block: "center" }); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); }
+    return; }
   if (b.dataset.q && fullEl) closeFull();
   if (b.dataset.act) return ACTS[b.dataset.act]?.(REG[b.dataset.id]);
   if (b.dataset.q) return ask(b.dataset.q);
