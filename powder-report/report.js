@@ -17,6 +17,7 @@ const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) 
 const gcal = require('./gcal');
 const Snow = require('./snow');
 const Format = require('./format');   // the full snow report text
+const Alerts = require('./alerts');   // NWS winter storm / wind / avalanche warnings for the report and powder-day post
 const Base = require('./base');   // resort-reported base depth (skiresort.info), cached 3 h   // Bradley's calendar: PASSES/MOUNTAINS from "Personal: life settings"; alert events for the app and morning brief
 let mountains = cfg.mountains.filter(m => (cfg.passes || []).includes(m.pass) || (cfg.extra || []).includes(m.name));
 const calEvent = async (summary, description) => { if (DRY || !gcal.ready) return; try { await gcal.insert({ summary, description, when: gcal.nextQuarter() }); } catch (e) { log('Calendar event failed: ' + e.message.slice(0, 120)); } };
@@ -45,7 +46,7 @@ async function forecastFor(m) {
     await resolve();
     g = await getJSON(state.grid[key]);
   }
-  return Snow.skiDays((g.properties.snowfallAmount && g.properties.snowfallAmount.values) || [], TZ);
+  return { days: Snow.skiDays((g.properties.snowfallAmount && g.properties.snowfallAmount.values) || [], TZ), wx: Snow.dayWeather(g.properties, TZ) };
 }
 
 // ---------- SNOTEL: overnight new snow = rise in snow depth over the last 24 h at the nearest station ----------
@@ -112,8 +113,22 @@ async function discord(text) {
     } catch (e) { log('Calendar settings read failed: ' + e.message.slice(0, 120)); }
   }
   // 1) forecasts
-  const fc = {};
-  for (const m of mountains) { try { fc[m.name] = await forecastFor(m); } catch (e) { errors.push(`${m.name} forecast: ${e.message.slice(0, 80)}`); } }
+  const fc = {}, wx = {};   // wx: lift-hours temperature / gusts and snow-to-liquid per day (snow.dayWeather)
+  for (const m of mountains) { try { ({ days: fc[m.name], wx: wx[m.name] } = await forecastFor(m)); } catch (e) { errors.push(`${m.name} forecast: ${e.message.slice(0, 80)}`); } }
+  // NWS warnings (winter storm, high wind, avalanche…): read at most once a run, and only when something posts
+  let warned = null;
+  const warnings = async () => {
+    if (!warned) {
+      warned = { lines: [] };
+      try {
+        const { list, failed } = await Alerts.active(mountains, getJSON);
+        warned.lines = Alerts.lines(list, { TZ, allNames: mountains.map(m => m.name) });
+        if (failed.length) errors.push(`NWS warnings: ${failed.map(f => f.name).join(', ')} ${failed[0].error.slice(0, 60)}`);
+        dbg(`NWS warnings: ${list.map(a => `${a.event} (${a.names.join(', ')})`).join('; ') || 'none'}`);
+      } catch (e) { errors.push(`NWS warnings: ${e.message.slice(0, 80)}`); }
+    }
+    return warned.lines;
+  };
   const horizon = [...Array(8)].map((_, i) => addDays(now.date, i));
   const line = m => horizon.map(d => `${nice(d).slice(0, 3)} ${rnd(fc[m.name]?.[d] || 0)}`).join(' · ');
   for (const m of mountains) if (fc[m.name]) dbg(`${m.name}: ${line(m)}`);
@@ -122,12 +137,12 @@ async function discord(text) {
   const storms = []; // { key, label, best:{name,in}, perMountain:{} }
   const wk = {}; for (const m of mountains) if (fc[m.name]) wk[m.name] = (fc[m.name][sat] || 0) + (fc[m.name][sun] || 0);
   const wkBest = Object.entries(wk).sort((a, b) => b[1] - a[1])[0];
-  if (wkBest && wkBest[1] >= T.bigWeekendInches) storms.push({ key: sat, label: `${nice(sat)} weekend`, best: { name: wkBest[0], in: wkBest[1] }, per: wk });
+  if (wkBest && wkBest[1] >= T.bigWeekendInches) storms.push({ key: sat, days: [sat, sun], label: `${nice(sat)} weekend`, best: { name: wkBest[0], in: wkBest[1] }, per: wk });
   for (const d of horizon.slice(0, 8)) {
     if (dow(d) === 0 || dow(d) === 6) continue;
     const per = {}; for (const m of mountains) if (fc[m.name]) per[m.name] = fc[m.name][d] || 0;
     const best = Object.entries(per).sort((a, b) => b[1] - a[1])[0];
-    if (best && best[1] >= T.majorWeekdayInches) storms.push({ key: d, label: nice(d), best: { name: best[0], in: best[1] }, per });
+    if (best && best[1] >= T.majorWeekdayInches) storms.push({ key: d, days: [d], label: nice(d), best: { name: best[0], in: best[1] }, per });
   }
   for (const k of Object.keys(state.alerts)) if (k < addDays(now.date, -1)) delete state.alerts[k];
   for (const s of storms) {
@@ -135,7 +150,8 @@ async function discord(text) {
     if (prev && s.best.in < prev.in + T.reAlertInches) continue;
     if (inQuiet(Q.forecastFrom, Q.forecastTo)) { summary.push(`holding forecast alert for ${s.label} until morning`); continue; }
     const rows = Object.entries(s.per).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${rnd(v)}"`).join(' · ');
-    if (!await discord(`🚨 *POWDER ${prev ? 'UPDATE' : 'ALERT'} – ${s.label} – ${s.best.name} ${Math.round(s.best.in)}"*\n*Forecast (NWS):* ${rows}\n_Overnight snow counts toward the next day. Check the resort report the morning of._`)) { summary.push(`forecast alert for ${s.label} not delivered – retrying next run`); continue; }
+    const cond = Format.conditions(Format.mergeWx(s.days.map(d => wx[s.best.name] && wx[s.best.name][d])));
+    if (!await discord(`🚨 *POWDER ${prev ? 'UPDATE' : 'ALERT'} – ${s.label} – ${s.best.name} ${Math.round(s.best.in)}"*\n*Forecast (NWS):* ${rows}${cond ? `\n*Conditions at ${s.best.name}:* ${cond}` : ''}\n_Overnight snow counts toward the next day. Check the resort report the morning of._`)) { summary.push(`forecast alert for ${s.label} not delivered – retrying next run`); continue; }
     state.alerts[s.key] = { in: s.best.in, at: new Date().toISOString() };
     summary.push(`alerted ${s.label}: ${s.best.name} ${rnd(s.best.in)}"`);
     await calEvent(`Personal: powder alert${prev ? ' UPDATE' : ''} – ${s.label} – ${s.best.name} ${Math.round(s.best.in)}"`, `FORECAST: ${s.best.name} ${rnd(s.best.in)}"\n${rows}\nBEST DAY TO GO: ${s.label}\nPOWDER-ALERT: ${s.key}\nSource: NWS gridpoint snowfall`);
@@ -153,7 +169,8 @@ async function discord(text) {
     const [top, o] = pow[0];
     const rows = Object.entries(obs).filter(([, x]) => x.newSnow >= 3).sort((a, b) => b[1].newSnow - a[1].newSnow).map(([n, x]) => `${n} +${Math.round(x.newSnow)}"${Base.current(base[n]) ? ` (base ${base[n].base}")` : ''}`).join(' · ');
     const link = (mountains.find(m => m.name === top) || {}).snowReport || '';
-    if (await discord(`🚨 *POWDER DAY – ${top} ${Math.round(o.newSnow)}" OVERNIGHT*\n*Snow stake nearest each mountain (SNOTEL, last 24 h):* ${rows}\n${link}\n_Confirm on the resort's snow report, then go._`)) {
+    const warn = await warnings();
+    if (await discord(`🚨 *POWDER DAY – ${top} ${Math.round(o.newSnow)}" OVERNIGHT*\n*Snow stake nearest each mountain (SNOTEL, last 24 h):* ${rows}\n${warn.map(w => w + '\n').join('')}${link}\n_Confirm on the resort's snow report, then go._`)) {
       state.powderDays[now.date] = { top, in: o.newSnow };
       summary.push(`powder day: ${top} +${rnd(o.newSnow)}"`);
       await calEvent(`Personal: powder day – ${top} ${Math.round(o.newSnow)}" overnight`, `${rows}\n${link}\nPOWDER-DAY: ${now.date}\nSource: SNOTEL snow depth change, last 24 h`);
@@ -164,8 +181,8 @@ async function discord(text) {
   const hourNow = +new Date().toLocaleString('en-US', { timeZone: 'America/Denver', hour: 'numeric', hour12: false }) % 24;
   const dailyDue = !DRY && hourNow >= 6 && hourNow < 21 && state.lastReport !== now.date;
   if (REPORT || dailyDue) {
-    const days = horizon.slice(0, 7), names = mountains.map(m => m.name);
-    if (await discord(Format.snowReport({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc }))) {
+    const days = horizon.slice(0, 7), names = mountains.map(m => m.name), warn = await warnings();
+    if (await discord(Format.snowReport({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn }))) {
       if (!DRY) {   // only once it's actually delivered; otherwise the next run tries again
         state.lastReport = now.date;
         if (Object.keys(fc).length) state.reportFc = Format.snapshot(now.date, days, names, fc);   // for "Since yesterday:" in the next report

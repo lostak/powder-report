@@ -10,11 +10,13 @@ const addDays = (dateStr, n) => { const d = new Date(dateStr + 'T12:00:00Z'); d.
  * fc: { name: { day: inches } } (mountains whose forecast failed are simply missing); obs: { name: { newSnow } };
  * extra: name → '' or 'base 18"'; sat/sun: the coming weekend; errors: ['Copper forecast: 503 …', …].
  * prev: the forecast the last report showed ({ date, fc: { name: { day: inches } } }, see snapshot()), or null.
+ * wx: { name: { day: { lo, hi, gust, snowMm, liquidMm } } } (snow.dayWeather) – adds temperature, wind and snow
+ * quality to the best day and the weekend pick. warnings: ready-made NWS warning lines (alerts.lines), shown up top.
  * Mountains are listed most snow first; any with under `dryUnder` inches all week share one line at the end, and
  * days of `boldAt`+ inches are bold so the storm days stand out. Below them: the best single day to go, the weekend
  * pick, and how the forecast moved since the last report (mountains up or down `trendAt`+ inches for the same days).
  */
-function snowReport({ date, days, names, fc, obs = {}, extra = () => '', sat, sun, errors = [], boldAt = 3, dryUnder = 1, prev = null, trendAt = 2 }) {
+function snowReport({ date, days, names, fc, obs = {}, extra = () => '', sat, sun, errors = [], boldAt = 3, dryUnder = 1, prev = null, trendAt = 2, wx = {}, warnings = [] }) {
   const rows = names.filter(n => fc[n]).map(n => {
     const per = days.map(d => fc[n][d] || 0);
     return { n, per, total: per.reduce((a, b) => a + b, 0), wk: (fc[n][sat] || 0) + (fc[n][sun] || 0), overnight: obs[n] ? obs[n].newSnow : null, extra: extra(n) };
@@ -25,22 +27,45 @@ function snowReport({ date, days, names, fc, obs = {}, extra = () => '', sat, su
   if (dry.length) lines.push(`*Little or no snow (under ${dryUnder}" in 7 days):* ${dry.map(r => tail(r).length ? `${r.n} (${tail(r).join(', ')})` : r.n).join(' · ')}`);
   if (!rows.length) lines.push('_No forecasts could be read this time._');
   const best = [...rows].sort((a, b) => b.wk - a.wk)[0];
-  const pick = best && best.wk >= dryUnder ? `${best.n} ${rnd(best.wk)}" Sat+Sun` : rows.length ? `no real snow forecast for ${nice(sat)}–${dayName(sun)}` : '–';
-  const top = bestDay(rows, days, boldAt);
+  const cond = (n, ds) => { const c = conditions(mergeWx(ds.map(d => wx[n] && wx[n][d]))); return c ? ` · ${c}` : ''; };
+  const pick = best && best.wk >= dryUnder ? `${best.n} ${rnd(best.wk)}" Sat+Sun${cond(best.n, [sat, sun])}` : rows.length ? `no real snow forecast for ${nice(sat)}–${dayName(sun)}` : '–';
+  const b = bestDay(rows, days, boldAt), top = b && b.text + cond(b.n, [b.d]);
   const trend = sinceLast(rows, days, fc, prev, date, trendAt);
   return `❄️ *Snow report – ${nice(date)}*\n_Inches per ski day (NWS forecast, 6 PM to 6 PM), most snow first · overnight = nearest SNOTEL stake · base / summit = what the resort reports_\n`
+    + warnings.map(w => w + '\n').join('')
     + `${lines.join('\n')}${top ? `\n*Best day to go:* ${top}` : ''}\n*Weekend pick:* ${pick}${trend ? `\n${trend}` : ''}`
     + (errors.length ? `\n(couldn't read: ${errors.map(e => e.split(':')[0]).join(', ')})` : '');
 }
 
-/** The single snowiest ski day anywhere this week ('Thu, Dec 17 – Steamboat 9" (also Copper 6")'), or '' if no day
- *  reaches `boldAt` inches. Ties go to the earlier day, then to the mountain listed first. */
+/** The single snowiest ski day anywhere this week: { d, n, text: 'Thu, Dec 17 – Steamboat 9" (also Copper 6")' },
+ *  or null if no day reaches `boldAt` inches. Ties go to the earlier day, then to the mountain listed first. */
 function bestDay(rows, days, boldAt) {
   let best = null;
   days.forEach((d, i) => rows.forEach(r => { if (r.per[i] >= boldAt && (!best || r.per[i] > best.v + 0.05)) best = { d, i, v: r.per[i], n: r.n }; }));
-  if (!best) return '';
+  if (!best) return null;
   const also = rows.filter(r => r.n !== best.n && r.per[best.i] >= boldAt).sort((a, b) => b.per[best.i] - a.per[best.i]).slice(0, 2);
-  return `${nice(best.d)} – ${best.n} ${Math.round(best.v)}"${also.length ? ` (also ${also.map(r => `${r.n} ${Math.round(r.per[best.i])}"`).join(', ')})` : ''}`;
+  return { d: best.d, n: best.n, text: `${nice(best.d)} – ${best.n} ${Math.round(best.v)}"${also.length ? ` (also ${also.map(r => `${r.n} ${Math.round(r.per[best.i])}"`).join(', ')})` : ''}` };
+}
+
+/** Several days' weather (snow.dayWeather entries, some missing) as one: coldest low, warmest high, strongest gust,
+ *  total snow and water. null if there is none. */
+function mergeWx(list) {
+  const ws = list.filter(Boolean);
+  if (!ws.length) return null;
+  const pick = (k, f) => { const v = ws.map(w => w[k]).filter(x => x != null); return v.length ? f(...v) : undefined; };
+  return { lo: pick('lo', Math.min), hi: pick('hi', Math.max), gust: pick('gust', Math.max), snowMm: pick('snowMm', (...v) => v.reduce((a, b) => a + b, 0)), liquidMm: pick('liquidMm', (...v) => v.reduce((a, b) => a + b, 0)) };
+}
+
+/** What a skier wants to know beyond the inches, from the NWS grid, in lift hours: '12–18°F, gusts 25 mph, light
+ *  dry snow'. Gusts of `holdAt`+ mph add "lift holds likely" (lifts start stopping around 40–50 mph). Snow quality
+ *  only when there is real snow (2"+): NWS's snow-to-liquid ratio 15+ = light dry snow, under 10 = heavy wet snow. */
+function conditions(w, { holdAt = 45 } = {}) {
+  if (!w) return '';
+  const out = [];
+  if (w.lo != null && w.hi != null) { const lo = Math.round(w.lo), hi = Math.round(w.hi); out.push(lo === hi ? `${hi}°F` : `${lo}–${hi}°F`); }
+  if (w.gust != null) { const g = Math.round(w.gust); out.push(g >= holdAt ? `gusts ${g} mph (lift holds likely)` : g >= 10 ? `gusts ${g} mph` : 'calm'); }
+  if (w.snowMm >= 2 * 25.4 && w.liquidMm > 0) { const slr = w.snowMm / w.liquidMm; if (slr >= 15) out.push('light dry snow'); else if (slr < 10) out.push('heavy wet snow'); }
+  return out.join(', ');
 }
 
 /** How each mountain's forecast changed since the last report, over the days both reports cover. '' when there is no
@@ -67,4 +92,4 @@ function snapshot(date, days, names, fc) {
   return { date, fc: out };
 }
 
-module.exports = { snowReport, snapshot, nice, rnd };
+module.exports = { snowReport, snapshot, conditions, mergeWx, nice, rnd };

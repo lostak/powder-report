@@ -31,11 +31,21 @@ The report lists the snowiest mountain first with its 7-day total, bolds any 3"+
 week into one "little or no snow" line, and names any source it couldn't read. Under the mountains it gives the
 **best day to go** (the snowiest single day anywhere, with the other 3"+ mountains that day), the weekend pick, and
 **since yesterday**: which mountains' forecasts grew or shrank 2"+ for the same days since the last report, so you can
-tell a building storm from a fading one (e.g. `Since yesterday: Steamboat ↑10" · Winter Park ↓3"`). Weather APIs that hiccup (5xx, 429,
+tell a building storm from a fading one (e.g. `Since yesterday: Steamboat ↑10" · Winter Park ↓3"`). The best day and
+the weekend pick also say what the day will feel like, from the same NWS grid during lift hours (9 AM–4 PM): temperature,
+wind gusts (45 mph+ adds "lift holds likely") and snow quality from NWS's snow-to-liquid ratio ("light dry snow" at 15:1+,
+"heavy wet snow" under 10:1), e.g. `Best day to go: Tue, Dec 15 – Steamboat 9" · 8–14°F, gusts 12 mph, light dry snow`;
+a 🚨 POWDER ALERT carries the same `Conditions at …` line.
+
+**NWS warnings:** the report (and a 🚨 POWDER DAY post) opens with any active National Weather Service alert that matters
+for a ski day at your mountains – winter storm / blizzard / winter weather (the drive: check [cotrip.org](https://cotrip.org)),
+high wind (lift holds), avalanche warnings and extreme cold – one line each, most serious first, e.g.
+`⚠️ Winter Storm Warning until Sun 5 AM – Steamboat, Winter Park: snowy roads, check cotrip.org`. They come from
+`api.weather.gov/alerts/active` (public, no key), read only when something is about to post. Weather APIs that hiccup (5xx, 429,
 timeouts) are retried twice with a short backoff, and a cached NWS grid that starts answering 404 is looked up again,
 so one bad answer doesn't drop a mountain from an alert.
 
-Tests (no network; `test/fake-fetch.js` stands in for NWS / SNOTEL / Discord, `test/gcal.test.js` scripts Google):
+Tests (no network; `test/fake-fetch.js` stands in for NWS (forecast grid and alerts) / SNOTEL / Discord, `test/gcal.test.js` scripts Google):
 `cd powder-report && node --test test/*.test.js`.
 
 With `GCAL_SA_KEY` + `GCAL_CALENDAR_ID` set (a Google service account the calendar is shared with), the mountains come from
