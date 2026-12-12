@@ -85,6 +85,9 @@ Tests (no network; `test/fake-fetch.js` stands in for NWS (forecast grid and ale
 `test/discord.test.js` covers splitting long posts, `test/season.test.js` the snowpack and forecast check,
 `test/weekend.test.js` the "This weekend" section):
 `cd powder-report && node --test test/*.test.js`.
+The end-to-end tests run on a pinned clock (`test/fake-clock.js`), Wednesday Dec 9 2026 at noon Mountain time by default,
+so they pass whatever day or hour CI runs. To try another moment, set `FAKE_NOW`, e.g.
+`FAKE_NOW=2026-12-12T03:00:00-07:00 node --test test/*.test.js` (3 AM on a Saturday).
 
 With `GCAL_SA_KEY` + `GCAL_CALENDAR_ID` set (a Google service account the calendar is shared with), the mountains come from
 the `PASSES:` / `MOUNTAINS:` lines of the app's silent **"Personal: life settings"** event, and alerts also become

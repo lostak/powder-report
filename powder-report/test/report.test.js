@@ -4,6 +4,27 @@ const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 const SRC = path.join(__dirname, '..');
 
+// The clock every run sees (test/fake-clock.js): FAKE_NOW, or by default Wednesday Dec 9 2026 at noon Mountain time,
+// so "today", the coming weekend and whether the daily report is due never depend on when the suite runs.
+// FAKE_NOW=2026-12-12T03:00:00-07:00 node --test test/*.test.js runs the whole suite as if it were 3 AM that Saturday.
+const NOW = Date.parse(process.env.FAKE_NOW || '2026-12-09T12:00:00-07:00');
+if (Number.isNaN(NOW)) throw new Error(`FAKE_NOW is not a time: ${process.env.FAKE_NOW}`);
+const denver = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+const today = () => denver(NOW);
+const addDays = (date, n) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const todayDow = () => new Date(today() + 'T12:00:00Z').getUTCDay();
+/** FAKE_NOW for `hour` o'clock Mountain time on the suite's day (MST or MDT, whichever that day is on). */
+const at = hour => {
+  const t = Date.parse(`${today()}T${String(hour).padStart(2, '0')}:00:00-07:00`);
+  const h = +new Date(t).toLocaleString('en-US', { timeZone: 'America/Denver', hour: 'numeric', hour12: false }) % 24;
+  return new Date(h === hour ? t : t - 3600e3).toISOString();
+};
+// A big weekend storm at any hour of any day: 70 mm/6 h ≈ 11"/day. The fake grid starts at the current 6-hour period, so
+// late on a Saturday only 19 hours of Sunday's ski day are left: still 8.7", over the 8" weekend threshold, while no
+// weekday reaches the 12" weekday one. 9" overnight at the stake.
+const STORM = { FAKE_SNOW_MM: '70', FAKE_NEW_IN: '9' };
+const MORNING = () => at(7);   // the morning report, due from 6 AM (and tomorrow's ski day still whole in the fake grid)
+
 function run(env, args = ['--dry'], seedState, cfgPatch = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'powder-'));
   for (const f of fs.readdirSync(SRC).filter(f => f.endsWith('.js'))) fs.copyFileSync(path.join(SRC, f), path.join(dir, f));
@@ -14,7 +35,7 @@ function run(env, args = ['--dry'], seedState, cfgPatch = {}) {
   Object.assign(cfg, cfgPatch);
   fs.writeFileSync(path.join(dir, 'mountains.json'), JSON.stringify(cfg));
   const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'fake-fetch.js'), 'report.js', ...args],
-    { cwd: dir, encoding: 'utf8', env: { ...process.env, GCAL_SA_KEY: '', DISCORD_WEBHOOK_URL: '', RETRY_BASE_MS: '0', ...env } });
+    { cwd: dir, encoding: 'utf8', env: { ...process.env, GCAL_SA_KEY: '', DISCORD_WEBHOOK_URL: '', RETRY_BASE_MS: '0', FAKE_NOW: new Date(NOW).toISOString(), ...env } });
   const state = JSON.parse(fs.readFileSync(path.join(dir, 'state', 'state.json'), 'utf8'));
   fs.rmSync(dir, { recursive: true, force: true });
   return { out: r.stdout + r.stderr, code: r.status, state };
@@ -29,7 +50,7 @@ test('quiet week: no alerts, no errors', () => {
 });
 
 test('big storm: forecast alert and powder day, each recorded in state', () => {
-  const { out, code, state } = run({ FAKE_SNOW_MM: '30', FAKE_NEW_IN: '9' });   // 30 mm/6 h ≈ 4.7"/day, ~9" Sat+Sun; 9" overnight
+  const { out, code, state } = run(STORM);
   assert.strictEqual(code, 0, out);
   assert.match(out, /POWDER ALERT – .+ weekend/);
   assert.match(out, /POWDER DAY – .+ 9" OVERNIGHT/);
@@ -60,7 +81,7 @@ test('NWS hiccups (503s) are retried, so no mountain drops out', () => {
 });
 
 test('one mountain\'s forecast down: the rest still alert and report, the gap is named', () => {
-  const { out, code } = run({ FAKE_SNOW_MM: '30', FAKE_DOWN: '39.487' }, ['--dry', '--report']);   // Copper
+  const { out, code } = run({ FAKE_SNOW_MM: STORM.FAKE_SNOW_MM, FAKE_DOWN: '39.487' }, ['--dry', '--report']);   // Copper
   assert.strictEqual(code, 0, out);
   assert.match(out, /forecasts: 5\/6 mountains/);
   assert.match(out, /POWDER ALERT – .+ weekend/);
@@ -78,7 +99,6 @@ test('a re-mapped NWS grid (cached URL now 404s) is looked up again', () => {
 });
 
 // ---------- live posting (no --dry): a fake Discord webhook, see FAKE_DISCORD_FAIL in fake-fetch.js ----------
-const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
 const fresh = (extra = {}) => ({ grid: {}, alerts: {}, powderDays: {}, snotel: null, lastReport: today(), ...extra });   // daily report already out
 function live(env, { args = [], seed = fresh(), cfg } = {}) {
   const logFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'posts-')), 'posts.jsonl');
@@ -87,7 +107,6 @@ function live(env, { args = [], seed = fresh(), cfg } = {}) {
   fs.rmSync(path.dirname(logFile), { recursive: true, force: true });
   return { ...r, posts, delivered: posts.filter(p => p.status < 300).map(p => p.content) };
 }
-const STORM = { FAKE_SNOW_MM: '30', FAKE_NEW_IN: '9' };
 
 test('Discord rate-limits (429): the posts are retried and each alert lands once', () => {
   const { out, code, state, posts, delivered } = live({ ...STORM, FAKE_DISCORD_FAIL: '2', FAKE_DISCORD_STATUS: '429' });
@@ -139,11 +158,10 @@ test('a bad webhook (400) is not retried: one try per message', () => {
 });
 
 test('the report says how the forecast moved since yesterday, and saves today\'s for tomorrow', () => {
-  const yesterday = new Date(Date.now() - 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
-  const days = [...Array(8)].map((_, i) => new Date(Date.now() + (i - 1) * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }));
+  const yesterday = addDays(today(), -1), days = [...Array(8)].map((_, i) => addDays(today(), i - 1));
   const quiet = Object.fromEntries(days.map(d => [d, 0]));
   const seed = fresh({ lastReport: yesterday, reportFc: { date: yesterday, fc: { 'Winter Park': quiet, Copper: quiet } } });
-  const { code, out, state, delivered } = live({ FAKE_SNOW_MM: '30' }, { seed });   // ~4.7"/day now, nothing yesterday
+  const { code, out, state, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_NOW: MORNING() }, { seed });   // ~4.7"/day now, nothing yesterday
   assert.strictEqual(code, 0, out);
   const report = delivered.find(c => /Snow report – /.test(c));
   assert.ok(report, out);
@@ -154,6 +172,21 @@ test('the report says how the forecast moved since yesterday, and saves today\'s
   const copper = Object.values(state.reportFc.fc.Copper);   // today is partly over, so only the days after it are whole
   assert.strictEqual(copper.length, 7);
   assert.ok(copper.slice(1).every(v => v > 4 && v < 5.5), JSON.stringify(state.reportFc.fc.Copper));
+});
+
+test('the daily report waits for 6 AM Mountain time, posts once that day, and stops at 9 PM', () => {
+  const seed = fresh({ lastReport: addDays(today(), -1) });
+  const early = live({ FAKE_SNOW_MM: '5', FAKE_NOW: at(3) }, { seed });
+  assert.strictEqual(early.code, 0, early.out);
+  assert.ok(!early.delivered.some(c => /Snow report – /.test(c)), 'nothing at 3 AM');
+  assert.strictEqual(early.state.lastReport, seed.lastReport);
+  const six = live({ FAKE_SNOW_MM: '5', FAKE_NOW: at(6) }, { seed: early.state });
+  assert.strictEqual(six.delivered.filter(c => /Snow report – /.test(c)).length, 1, six.out);
+  assert.strictEqual(six.state.lastReport, today());
+  const again = live({ FAKE_SNOW_MM: '5', FAKE_NOW: at(12) }, { seed: six.state });
+  assert.deepStrictEqual(again.delivered, [], 'once a day');
+  const late = live({ FAKE_SNOW_MM: '5', FAKE_NOW: at(21) }, { seed });
+  assert.ok(!late.delivered.some(c => /Snow report – /.test(c)), 'a day missed until 9 PM is skipped, not posted at night');
 });
 
 // ---------- weather on the day and NWS warnings ----------
@@ -195,10 +228,9 @@ const NAMES = JSON.parse(fs.readFileSync(path.join(SRC, 'mountains.json'), 'utf8
 const reportParts = posts => posts.filter(c => /Snow report – /.test(c) || !/POWDER|Powder report could not/.test(c));
 
 test('17 mountains: the report goes out as several messages, split between lines, nothing cut, in order', () => {
-  const yesterday = new Date(Date.now() - 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
-  const days = [...Array(8)].map((_, i) => new Date(Date.now() + (i - 1) * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }));
+  const yesterday = addDays(today(), -1), days = [...Array(8)].map((_, i) => addDays(today(), i - 1));
   const seed = fresh({ lastReport: yesterday, reportFc: { date: yesterday, fc: { Copper: Object.fromEntries(days.map(d => [d, 0])) } } });
-  const { code, out, state, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_NWS_ALERT: 'Winter Storm Warning' }, { seed, cfg: ALL });
+  const { code, out, state, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_NWS_ALERT: 'Winter Storm Warning', FAKE_NOW: MORNING() }, { seed, cfg: ALL });
   assert.strictEqual(code, 0, out);
   assert.strictEqual(NAMES.length, 17);
   assert.match(out, /forecasts: 17\/17 mountains/);
@@ -218,7 +250,7 @@ test('17 mountains: the report goes out as several messages, split between lines
 
 test('17 mountains: if one message of the report fails, nothing after it posts and the report isn\'t marked sent', () => {
   const seed = fresh({ lastReport: '2000-01-01', reportFc: { date: '2000-01-01', fc: {} } });
-  const env = { FAKE_SNOW_MM: '30', FAKE_DISCORD_FAIL_MATCH: 'Weekend pick' };   // Discord refuses the message holding the summary
+  const env = { FAKE_SNOW_MM: '30', FAKE_DISCORD_FAIL_MATCH: 'Weekend pick', FAKE_NOW: MORNING() };   // Discord refuses the message holding the summary
   const down = live(env, { seed, cfg: ALL });
   assert.strictEqual(down.code, 0, down.out);
   const sent = reportParts(down.delivered);
@@ -229,7 +261,7 @@ test('17 mountains: if one message of the report fails, nothing after it posts a
   assert.strictEqual(down.state.lastReport, '2000-01-01');
   assert.deepStrictEqual(down.state.reportFc, seed.reportFc, '"since yesterday" baseline kept until the report is delivered');
 
-  const back = live({ FAKE_SNOW_MM: '30' }, { seed: down.state, cfg: ALL });
+  const back = live({ FAKE_SNOW_MM: '30', FAKE_NOW: MORNING() }, { seed: down.state, cfg: ALL });
   const msgs = reportParts(back.delivered);
   assert.ok(msgs.length >= 2 && /Weekend pick/.test(msgs[msgs.length - 1]), back.out);
   assert.strictEqual(back.state.lastReport, today());
@@ -237,25 +269,23 @@ test('17 mountains: if one message of the report fails, nothing after it posts a
 });
 
 // ---------- season context (SNOTEL daily): snowpack vs normal, and the weekly forecast check ----------
-const denver = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
-const todayDow = () => new Date(today() + 'T12:00:00Z').getUTCDay();
 
 test('the report says how the snowpack compares with normal, and saves tomorrow\'s forecast for next week\'s check', () => {
-  const { code, out, state, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_SWE: '4', FAKE_SWE_MEDIAN: '5' }, { args: ['--report'], cfg: { forecastCheckDay: (todayDow() + 3) % 7 } });
+  const { code, out, state, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_SWE: '4', FAKE_SWE_MEDIAN: '5', FAKE_NOW: MORNING() }, { args: ['--report'], cfg: { forecastCheckDay: (todayDow() + 3) % 7 } });
   assert.strictEqual(code, 0, out);
   const report = delivered.find(c => /Snow report – /.test(c));
   assert.ok(report, out);
   // Winter Park, A-Basin and Eldora are all within 15 miles of the one fake stake (Berthoud Summit): one entry
   assert.match(report, /\n\*\*Snowpack vs normal:\*\* Winter Park, A-Basin, Eldora 80%\n\*\*Best day to go:\*\*/, 'between the mountains and the summary');
   assert.doesNotMatch(report, /Forecast check/, 'only on the check day');
-  const tomorrow = denver(Date.now() + 864e5);
+  const tomorrow = addDays(today(), 1);
   assert.deepStrictEqual(Object.keys(state.dayAhead), [tomorrow]);
   assert.strictEqual(Object.keys(state.dayAhead[tomorrow]).length, 6);
   assert.ok(state.dayAhead[tomorrow].Copper > 4 && state.dayAhead[tomorrow].Copper < 5.5, JSON.stringify(state.dayAhead));
 });
 
 test('on the check day the report compares last week\'s forecast with the snow that fell', () => {
-  const week = [...Array(7)].map((_, i) => denver(Date.now() - (7 - i) * 864e5));
+  const week = [...Array(7)].map((_, i) => addDays(today(), i - 7));
   const dayAhead = Object.fromEntries(week.map(d => [d, { 'Winter Park': 1, 'A-Basin': 0.5, Eldora: 0, Copper: 9 }]));   // Copper has no stake in range
   const { code, out, delivered } = live({ FAKE_SNOW_MM: '0', FAKE_DAILY_RISE: '2' }, { args: ['--report'], seed: fresh({ dayAhead }), cfg: { forecastCheckDay: todayDow() } });
   assert.strictEqual(code, 0, out);
