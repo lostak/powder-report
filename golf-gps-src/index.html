@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Golf GPS</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#0b1a10;color:#fff}
+#map{position:absolute;inset:0;bottom:200px}
+#top{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;z-index:1000;display:flex;gap:8px;align-items:stretch}
+.box{background:rgba(0,0,0,.72);border-radius:12px;padding:8px 10px}
+#hole{display:flex;align-items:center;gap:6px}
+#hole button{width:44px;height:44px;font-size:22px;border:0;border-radius:10px;background:#1f7a3f;color:#fff}
+#hole b{font-size:22px;min-width:64px;text-align:center}
+#dist{flex:1;display:flex;justify-content:space-around;text-align:center}
+#dist div small{display:block;font-size:12px;opacity:.8}#dist div span{font-size:26px;font-weight:800}
+#dist .c span{font-size:34px;color:#ffd84d}
+#bar{position:absolute;left:0;right:0;bottom:200px;z-index:1000;display:flex;gap:6px;padding:6px 8px;justify-content:space-between}
+#bar button{flex:1;height:40px;border:0;border-radius:10px;background:rgba(0,0,0,.72);color:#fff;font-size:14px;font-weight:600}
+#bar button.on{background:#c0392b}
+#card{position:absolute;left:0;right:0;bottom:0;height:200px;background:#0b1a10;padding:8px 8px calc(8px + env(safe-area-inset-bottom));overflow:auto}
+#cp{position:absolute;inset:0;z-index:2000;background:#0b1a10;display:none;flex-direction:column;padding:12px}
+#cp.open{display:flex}#cp input{min-height:48px;font-size:17px;border-radius:10px;border:0;padding:0 12px;margin:8px 0;width:100%}
+#cp .it{padding:12px;border-bottom:1px solid #23402d;font-size:16px}#cp .it small{display:block;opacity:.7;font-size:13px}
+#cp .hd{display:flex;justify-content:space-between;align-items:center}#cp .hd button,#cp .act button{height:44px;border:0;border-radius:10px;background:#1f7a3f;color:#fff;font-size:15px;padding:0 14px}
+#cp .list{overflow:auto;flex:1}
+#hp{position:absolute;inset:0;z-index:2100;background:#0b1a10;display:none;flex-direction:column;padding:12px;overflow:auto}#hp.open{display:flex}
+#hp .big{font-size:56px;font-weight:800;color:#ffd84d;line-height:1}#hp .row{display:flex;gap:8px}#hp .row label{flex:1;font-size:13px;opacity:.85}
+#hp input{min-height:44px;font-size:17px;border-radius:10px;border:0;padding:0 10px;width:100%}#hp button{height:44px;border:0;border-radius:10px;background:#1f7a3f;color:#fff;font-size:15px;padding:0 14px}
+#hp .r{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #23402d;font-size:14px}#hp .r.best b{color:#ffd84d}#hp .r button{height:32px;background:#5a1f1f;font-size:13px}#cp .act{display:flex;gap:8px;margin-top:8px}
+#score{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#score .ctl{display:flex;align-items:center;gap:8px}
+#score button{width:52px;height:52px;font-size:28px;border:0;border-radius:12px;background:#1f7a3f;color:#fff}
+#score .n{font-size:40px;font-weight:800;min-width:44px;text-align:center}
+#putts button{width:40px;height:40px;font-size:20px}
+.lab{font-size:12px;opacity:.75}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;text-align:center}
+td,th{border:1px solid #23402d;padding:2px}td.cur{background:#1f7a3f}
+#msg{position:absolute;top:70px;left:8px;right:8px;z-index:1000;font-size:13px;text-align:center}
+#tap{position:absolute;z-index:1000;left:8px;bottom:252px;font-size:15px}
+</style></head><body>
+<div id="map"></div>
+<div id="top"><div class="box" id="hole"><button id="prev">‹</button><b id="hn">Hole 1</b><button id="next">›</button></div>
+<div class="box" id="dist"><div><small>Front</small><span id="df">–</span></div><div class="c"><small>Center</small><span id="dc">–</span></div><div><small>Back</small><span id="db">–</span></div></div></div>
+<div id="msg" class="box">Getting GPS…</div>
+<div id="tap" class="box" style="display:none"></div>
+<div id="bar"><button id="course">Course ▾</button><button id="setpin">Move pin</button><button id="follow" class="on">Follow me</button><button id="fit">Show hole</button></div>
+<div id="cp"><div class="hd"><b style="font-size:20px">Choose a course</b><button id="cpx">Close</button></div>
+<input id="cq" type="search" placeholder="Search any course by name or town" enterkeyhint="search">
+<div class="act"><button id="cpnear">Courses near me</button><button id="cpnew">New round here</button><button id="cphcp">Handicap</button></div>
+<div class="list" id="cl"><div class="it">Finding courses near you…</div></div></div>
+<div id="hp"><div class="hd" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">Handicap</b><button id="hpx">Close</button></div>
+<div style="display:flex;gap:18px;align-items:end;margin:12px 0"><div><div class="big" id="hidx">–</div><div style="font-size:13px;opacity:.8">Handicap Index (WHS)</div></div><div><div style="font-size:30px;font-weight:800" id="hch">–</div><div style="font-size:13px;opacity:.8">Course handicap here</div></div></div>
+<div id="hnote" style="font-size:13px;opacity:.8"></div>
+<h3 style="margin:14px 0 6px">Save this round</h3>
+<div class="row"><label>Course rating<input id="hcr" inputmode="decimal" placeholder="e.g. 70.1"></label><label>Slope<input id="hsl" inputmode="numeric" placeholder="e.g. 125"></label><label>Par<input id="hpar" inputmode="numeric" placeholder="72"></label></div>
+<div style="font-size:12px;opacity:.75;margin:4px 0 8px">Ratings are on the scorecard or the course's tee sign. They're remembered for this course.</div>
+<div class="row"><label>Gross score<input id="hgross" inputmode="numeric"></label><label>&nbsp;<button id="hsave" style="width:100%">Save round</button></label></div>
+<h3 style="margin:14px 0 6px">Last 20 rounds</h3><div id="hlist"></div>
+<p style="font-size:12px;opacity:.7">Score differential = (113 ÷ slope) × (adjusted gross − course rating). Index = average of the best differentials per the World Handicap System table (best 8 of 20 once you have 20), capped at 54.0. Hole scores over net double bogey are trimmed when an index exists; without hole-by-hole stroke indexes the strokes are spread evenly, so treat it as a close estimate, not an official index.</p>
+</div>
+<div id="card">
+<div id="score"><div><div class="lab">Strokes · par <span id="par">?</span></div><div class="ctl"><button id="sm">−</button><span class="n" id="sn">0</span><button id="sp">+</button></div></div>
+<div id="putts"><div class="lab">Putts</div><div class="ctl"><button id="pm">−</button><span class="n" id="pn" style="font-size:28px">0</span><button id="pp">+</button></div></div>
+<div style="text-align:right"><div class="lab">Total</div><div class="n" id="tot" style="font-size:30px">0</div><div class="lab" id="vs"></div></div></div>
+<table id="tbl"></table>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+// City Park Golf Course, Denver.
+const COURSE={c:[39.7505,-104.9555],bbox:[39.741,-104.968,39.760,-104.943]};
+const Y=1.09361;const yd=(a,b)=>Math.round(map.distance(a,b)*Y);
+const L_=window.L;
+const map=L_.map('map',{zoomControl:false,attributionControl:false}).setView(COURSE.c,16);
+L_.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19}).addTo(map);
+const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const ss=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const CITY={id:null,name:'City Park Golf Course',bbox:COURSE.bbox};
+let course=ls('g-course',null),chosen=!!course;course=course||CITY;
+const K=n=>course.id?'g-'+course.id+'-'+n:'g-'+n;
+let hole,holes={},greens=[],me=null,follow=true,setting=false,pins,score,putts;
+const loadState=()=>{hole=ls(K('hole'),1);pins=ls(K('pins'),{});score=ls(K('score'),{});putts=ls(K('putts'),{})};loadState();
+const $=id=>document.getElementById(id);
+const meDot=L_.circleMarker([0,0],{radius:8,color:'#fff',weight:3,fillColor:'#1e88ff',fillOpacity:1});
+const acc=L_.circle([0,0],{radius:1,color:'#1e88ff',weight:1,fillOpacity:.1});
+const pin=L_.marker(COURSE.c,{draggable:true});
+const shapes=L_.layerGroup().addTo(map);
+const line=L_.polyline([],{color:'#ffd84d',weight:3,dashArray:'6 6'}).addTo(map);
+const holeLine=L_.polyline([],{color:'#fff',weight:2,opacity:.6}).addTo(map);
+const tapMk=L_.circleMarker([0,0],{radius:6,color:'#ffd84d'});
+pin.on('dragend',()=>{pins[hole]=[pin.getLatLng().lat,pin.getLatLng().lng];ss(K('pins'),pins);upd()});
+const greenFor=h=>{
+ if(pins[h])return {c:L_.latLng(pins[h]),poly:null};
+ const H=holes[h];if(!H)return null;
+ const end=H.pts[H.pts.length-1];
+ let best=null,bd=60;for(const g of greens){const d=map.distance(end,g.ctr);if(d<bd){bd=d;best=g}}
+ return {c:best?best.ctr:end,poly:best?best.pts:null};
+};
+function upd(){
+ $('hn').textContent='Hole '+hole;ss(K('hole'),hole);
+ const g=greenFor(hole),H=holes[hole];
+ $('par').textContent=H&&H.par?H.par:'?';
+ if(g){pin.setLatLng(g.c).addTo(map)}
+ holeLine.setLatLngs(H?H.pts:[]);
+ if(g&&me){
+  $('dc').textContent=yd(me,g.c);
+  if(g.poly){const ds=g.poly.map(p=>yd(me,p));$('df').textContent=Math.min(...ds);$('db').textContent=Math.max(...ds)}
+  else{$('df').textContent='–';$('db').textContent='–'}
+  line.setLatLngs([me,g.c]);
+ }else{['df','dc','db'].forEach(i=>$(i).textContent='–');line.setLatLngs([])}
+ drawCard();
+}
+function fitHole(){const H=holes[hole],g=greenFor(hole);const pts=[];if(H)pts.push(...H.pts);if(g)pts.push(g.c);if(me&&!H)pts.push(me);if(pts.length>1)map.fitBounds(L_.latLngBounds(pts),{padding:[40,40]});else if(g)map.setView(g.c,18)}
+function drawCard(){
+ const n=score[hole]||0,p=putts[hole]||0;$('sn').textContent=n;$('pn').textContent=p;
+ let tot=0,par=0;for(let h=1;h<=18;h++){if(score[h]){tot+=score[h];par+=(holes[h]&&holes[h].par)||0}}
+ $('tot').textContent=tot;$('vs').textContent=par?((tot-par>0?'+':'')+(tot-par)+' vs par'):'';
+ const row=(lab,f)=>'<tr><th>'+lab+'</th>'+Array.from({length:18},(_,i)=>'<td class="'+(i+1===hole?'cur':'')+'">'+f(i+1)+'</td>').join('')+'</tr>';
+ $('tbl').innerHTML=row('#',h=>h)+row('Par',h=>(holes[h]&&holes[h].par)||'')+row('Sc',h=>score[h]||'')+row('Pt',h=>putts[h]||'');
+}
+$('prev').onclick=()=>{hole=hole>1?hole-1:18;upd();fitHole()};
+$('next').onclick=()=>{hole=hole<18?hole+1:1;upd();fitHole()};
+$('sp').onclick=()=>{score[hole]=(score[hole]||0)+1;ss(K('score'),score);drawCard()};
+$('sm').onclick=()=>{score[hole]=Math.max(0,(score[hole]||0)-1);ss(K('score'),score);drawCard()};
+$('pp').onclick=()=>{putts[hole]=(putts[hole]||0)+1;ss(K('putts'),putts);drawCard()};
+$('pm').onclick=()=>{putts[hole]=Math.max(0,(putts[hole]||0)-1);ss(K('putts'),putts);drawCard()};
+$('tbl').onclick=e=>{const td=e.target.closest('td');if(!td)return;const i=[...td.parentNode.children].indexOf(td);if(i>0){hole=i;upd();fitHole()}};
+$('follow').onclick=()=>{follow=!follow;$('follow').classList.toggle('on',follow);if(follow&&me)map.setView(me)};
+$('fit').onclick=()=>{follow=false;$('follow').classList.remove('on');fitHole()};
+$('setpin').onclick=()=>{setting=!setting;$('setpin').classList.toggle('on',setting);$('setpin').textContent=setting?'Tap the green…':'Move pin'};
+map.on('dragstart',()=>{follow=false;$('follow').classList.remove('on')});
+map.on('click',e=>{
+ if(setting){pins[hole]=[e.latlng.lat,e.latlng.lng];ss(K('pins'),pins);setting=false;$('setpin').classList.remove('on');$("setpin").textContent="Move pin";upd();return}
+ tapMk.setLatLng(e.latlng).addTo(map);const g=greenFor(hole);
+ $('tap').style.display='block';
+ $('tap').textContent=(me?'You → here '+yd(me,e.latlng)+' yd':'Here')+(g?' · here → green '+yd(e.latlng,g.c)+' yd':'');
+});
+if(navigator.geolocation){navigator.geolocation.watchPosition(p=>{
+ me=L_.latLng(p.coords.latitude,p.coords.longitude);
+ meDot.setLatLng(me).addTo(map);acc.setLatLng(me).setRadius(p.coords.accuracy).addTo(map);
+ $('msg').style.display='none';if(follow)map.setView(me,Math.max(map.getZoom(),17));upd();
+},e=>{$('msg').style.display='block';$('msg').textContent='GPS: '+e.message+'. Allow location for Golf GPS in Settings.'},{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}
+// Courses, holes and greens from OpenStreetMap: works for any mapped course worldwide.
+const OP='https://overpass-api.de/api/interpreter';
+const op=q=>fetch(OP,{method:'POST',body:'data='+encodeURIComponent(q)}).then(r=>{if(!r.ok)throw 0;return r.json()});
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=d=>{holes={};greens=[];shapes.clearLayers();for(const el of d.elements||[]){if(!el.geometry)continue;const pts=el.geometry.map(p=>L_.latLng(p.lat,p.lon));
+ if(el.tags.golf==='hole'){const r=parseInt(el.tags.ref);if(r>=1&&r<=18&&!holes[r])holes[r]={pts,par:parseInt(el.tags.par)||null}}
+ else{const lat=pts.reduce((s,p)=>s+p.lat,0)/pts.length,lng=pts.reduce((s,p)=>s+p.lng,0)/pts.length;greens.push({pts,ctr:L_.latLng(lat,lng)});L_.polygon(pts,{color:'#7CFC00',weight:1,fillOpacity:.15}).addTo(shapes)}}
+ const n=Object.keys(holes).length;
+ if(!n){$('msg').style.display='block';$('msg').textContent=course.name+': no hole map yet. Tap "Move pin", then tap the green on each hole.'}
+ else if(me)$('msg').style.display='none';
+ upd();};
+function loadCourse(c,fly){
+ course=c;$('course').textContent=(c.name.length>16?c.name.slice(0,15)+'…':c.name)+' ▾';loadState();
+ const b=c.bbox,pad=.002,bb=[b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad].join(',');
+ const cacheKey=K('osm'),cached=ls(cacheKey,null);
+ if(cached)load(cached);else{holes={};greens=[];shapes.clearLayers();upd()}
+ if(fly)map.fitBounds([[b[0],b[1]],[b[2],b[3]]]);
+ op('[out:json][timeout:25];(way["golf"="hole"]('+bb+');way["golf"="green"]('+bb+'););out geom;').then(d=>{if(course!==c)return;ss(cacheKey,d);load(d)})
+  .catch(()=>{if(!cached){$('msg').style.display='block';$('msg').textContent='Couldn\'t load the hole map. Use "Move pin" to set each green.'}});
+}
+const pick=c=>{ss('g-course',c);chosen=true;$('cp').classList.remove('open');follow=false;$('follow').classList.remove('on');loadCourse(c,true);hole=ls(K('hole'),1);upd();fitHole()};
+let found=[];
+const list=(arr,empty)=>{found=arr;$('cl').innerHTML=arr.length?arr.map((c,i)=>'<div class="it" data-i="'+i+'">'+esc(c.name)+'<small>'+esc(c.sub||'')+(me&&c.c?(c.sub?' · ':'')+(map.distance(me,c.c)/1609.34).toFixed(1)+' mi':'')+'</small></div>').join(''):'<div class="it">'+esc(empty)+'</div>'};
+$('cl').onclick=e=>{const it=e.target.closest('[data-i]');if(it)pick(found[+it.dataset.i])};
+function nearby(auto){
+ const at=me||map.getCenter();list([],'Finding courses near you…');
+ op('[out:json][timeout:25];(way["leisure"="golf_course"](around:25000,'+at.lat+','+at.lng+');relation["leisure"="golf_course"](around:25000,'+at.lat+','+at.lng+'););out tags center bb;')
+ .then(d=>{const arr=(d.elements||[]).filter(e=>e.bounds&&e.tags).map(e=>({id:e.type[0]+e.id,name:e.tags.name||'Unnamed course',sub:e.tags['addr:city']||'',bbox:[e.bounds.minlat,e.bounds.minlon,e.bounds.maxlat,e.bounds.maxlon],c:L_.latLng(e.center?e.center.lat:(e.bounds.minlat+e.bounds.maxlat)/2,e.center?e.center.lon:(e.bounds.minlon+e.bounds.maxlon)/2)}));
+  arr.sort((x,y)=>map.distance(at,x.c)-map.distance(at,y.c));list(arr,'No courses mapped within 15 miles. Try searching by name.');
+  if(auto&&!chosen&&me&&arr[0]){const b=arr[0].bbox;if(me.lat>=b[0]&&me.lat<=b[2]&&me.lng>=b[1]&&me.lng<=b[3])pick(arr[0])}})
+ .catch(()=>list([],'Couldn\'t reach the course map. Check your signal and try again.'));
+}
+$('cq').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=$('cq').value.trim();if(!q)return;list([],'Searching…');
+ fetch('https://nominatim.openstreetmap.org/search?format=json&limit=15&q='+encodeURIComponent(q+' golf')).then(r=>r.json()).then(r=>{
+  const arr=r.map(x=>({id:x.osm_type[0]+x.osm_id,name:x.name||x.display_name.split(',')[0],sub:x.display_name.split(',').slice(1,4).join(','),bbox:[+x.boundingbox[0],+x.boundingbox[2],+x.boundingbox[1],+x.boundingbox[3]],c:L_.latLng(+x.lat,+x.lon)}));
+  list(arr,'No matches. Try the town name too.')}).catch(()=>list([],'Search failed. Check your signal.'))});
+// ---- Handicap (World Handicap System) ----
+let rounds=ls('g-rounds',[]);
+const ratings=()=>ls('g-ratings',{});
+const rkey=()=>course.id||'citypark';
+function hIndex(){
+ const d=rounds.slice(-20).map(r=>r.diff).sort((a,b)=>a-b),n=d.length;if(n<3)return null;
+ const T={3:[1,-2],4:[1,-1],5:[1,0],6:[2,-1],7:[2,0],8:[2,0],9:[3,0],10:[3,0],11:[3,0],12:[4,0],13:[4,0],14:[4,0],15:[5,0],16:[5,0],17:[6,0],18:[6,0],19:[7,0],20:[8,0]};
+ const [k,adj]=T[Math.min(n,20)];const avg=d.slice(0,k).reduce((a,b)=>a+b,0)/k;
+ return Math.min(54,Math.round((avg+adj)*10)/10);
+}
+const courseHcp=(idx,cr,sl,par)=>Math.round(idx*sl/113+(cr-par));
+function adjustedGross(){
+ const idx=hIndex();let g=0;const pars=[];for(let h=1;h<=18;h++){g+=score[h]||0;pars.push((holes[h]&&holes[h].par)||null)}
+ if(idx===null)return g;
+ const R=ratings()[rkey()]||{};if(!R.cr||!R.sl)return g;
+ const ch=Math.max(0,courseHcp(idx,R.cr,R.sl,R.par||72));let adj=0;
+ for(let h=1;h<=18;h++){const sc=score[h]||0,par=pars[h-1];if(!sc||!par){adj+=sc;continue}
+  const strokes=Math.floor(ch/18)+((h-1)<(ch%18)?1:0);adj+=Math.min(sc,par+2+strokes)}
+ return adj;
+}
+function drawHcp(){
+ const idx=hIndex();$('hidx').textContent=idx===null?'–':idx.toFixed(1);
+ const R=ratings()[rkey()]||{};$('hcr').value=R.cr||'';$('hsl').value=R.sl||'';
+ let par=0,known=0;for(let h=1;h<=18;h++)if(holes[h]&&holes[h].par){par+=holes[h].par;known++}if(known<18)par=0;$('hpar').value=R.par||par||72;
+ const played=Object.values(score).filter(x=>x>0).length;
+ $('hgross').value=played?adjustedGross():'';
+ $('hch').textContent=idx!==null&&R.cr&&R.sl?courseHcp(idx,R.cr,R.sl,R.par||par||72):'–';
+ $('hnote').textContent=idx===null?'Save '+(3-Math.min(3,rounds.length))+' more 18-hole round'+(3-rounds.length===1?'':'s')+' to get an index.':'From '+Math.min(20,rounds.length)+' round'+(rounds.length===1?'':'s')+'.';
+ const last=rounds.slice(-20),k=last.length,sorted=last.map(r=>r.diff).sort((a,b)=>a-b),cut={3:1,4:1,5:1,6:2,7:2,8:2,9:3,10:3,11:3,12:4,13:4,14:4,15:5,16:5,17:6,18:6,19:7,20:8}[Math.min(k,20)]||0,th=sorted[cut-1];
+ let used=0;
+ $('hlist').innerHTML=last.length?last.map((r,i)=>({r,i})).reverse().map(({r,i})=>{const best=cut&&r.diff<=th&&used<cut&&++used;return '<div class="r'+(best?' best':'')+'"><span>'+esc(r.date)+' · '+esc(r.name)+'<br><small>'+r.gross+' on '+r.cr+'/'+r.sl+'</small></span><span><b>'+r.diff.toFixed(1)+'</b> <button data-del="'+(rounds.length-k+i)+'">Delete</button></span></div>'}).join(''):'<div style="opacity:.7">No rounds yet.</div>';
+}
+$('hsave').onclick=()=>{
+ const cr=parseFloat($('hcr').value),sl=parseInt($('hsl').value),par=parseInt($('hpar').value)||72,g=parseInt($('hgross').value);
+ if(!(cr>50&&cr<85)||!(sl>=55&&sl<=155)||!(g>40)){$('hnote').textContent='Enter course rating (like 70.1), slope (55–155) and an 18-hole score.';return}
+ const all=ratings();all[rkey()]={cr,sl,par};ss('g-ratings',all);
+ const d=new Date();rounds.push({date:(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear(),name:course.name,gross:g,cr,sl,diff:Math.round((113/sl)*(g-cr)*10)/10});
+ rounds=rounds.slice(-40);ss('g-rounds',rounds);drawHcp();
+};
+$('hlist').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;rounds.splice(+b.dataset.del,1);ss('g-rounds',rounds);drawHcp()};
+$('cphcp').onclick=()=>{$('cp').classList.remove('open');$('hp').classList.add('open');drawHcp()};
+$('hpx').onclick=()=>$('hp').classList.remove('open');
+$('course').onclick=()=>{$('cp').classList.add('open');nearby()};
+$('cpx').onclick=()=>$('cp').classList.remove('open');
+$('cpnear').onclick=()=>nearby();
+$('cpnew').onclick=()=>{score={};putts={};hole=1;ss(K('score'),score);ss(K('putts'),putts);$('cp').classList.remove('open');upd();fitHole()};
+loadCourse(course,false);
+let autoTried=false;
+setInterval(()=>{if(!chosen&&me&&!autoTried){autoTried=true;nearby(true)}},3000);
+upd();
+}
+</script></body></html>
