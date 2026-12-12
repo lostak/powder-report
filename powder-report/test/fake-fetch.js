@@ -11,7 +11,9 @@
 // FAKE_DISCORD_FAIL_MATCH = a regex: posts whose content matches it always fail that way (one bad message of a split post).
 // SNOTEL daily (snowpack / forecast check): snow water FAKE_SWE (default 4") against a median of FAKE_SWE_MEDIAN (default
 // 5"), snow depth rising FAKE_DAILY_RISE inches a day (default 0) over the last 10 days; FAKE_DAILY_DOWN=1 makes it 503.
+// FAKE_NOW pins the clock (fake-clock.js): every canned answer above is laid out from that "now", as report.js sees it.
 'use strict';
+require('./fake-clock');
 const fs = require('fs');
 const mm = +process.env.FAKE_SNOW_MM || 0, rise = +process.env.FAKE_NEW_IN || 0;
 let flaky = +process.env.FAKE_FLAKY || 0;
