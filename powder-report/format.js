@@ -9,6 +9,7 @@ const addDays = (dateStr, n) => { const d = new Date(dateStr + 'T12:00:00Z'); d.
  * date: today (YYYY-MM-DD); days: the 7 ski days shown; names: mountains in config order;
  * fc: { name: { day: inches } } (mountains whose forecast failed are simply missing); obs: { name: { newSnow } };
  * extra: name → '' or 'base 18"'; sat/sun: the coming weekend; errors: ['Copper forecast: 503 …', …].
+ * Overnight snow is shown only where the stake rose (a row of "+0"" is noise).
  * prev: the forecast the last report showed ({ date, fc: { name: { day: inches } } }, see snapshot()), or null.
  * wx: { name: { day: { lo, hi, gust, snowMm, liquidMm } } } (snow.dayWeather) – adds temperature, wind and snow
  * quality to the best day and the weekend pick. warnings: ready-made NWS warning lines (alerts.lines), shown up top.
@@ -16,12 +17,16 @@ const addDays = (dateStr, n) => { const d = new Date(dateStr + 'T12:00:00Z'); d.
  * days of `boldAt`+ inches are bold so the storm days stand out. Below them: the best single day to go, the weekend
  * pick, and how the forecast moved since the last report (mountains up or down `trendAt`+ inches for the same days).
  */
-function snowReport({ date, days, names, fc, obs = {}, extra = () => '', sat, sun, errors = [], boldAt = 3, dryUnder = 1, prev = null, trendAt = 2, wx = {}, warnings = [] }) {
+function snowReport(opts) { return snowReportParts(opts).join('\n'); }
+
+/** The same report as parts, in order – [header with any warnings, one row per mountain…, summary] – so a report too
+ *  long for one Discord message splits between rows and never inside the summary (discord.js). */
+function snowReportParts({ date, days, names, fc, obs = {}, extra = () => '', sat, sun, errors = [], boldAt = 3, dryUnder = 1, prev = null, trendAt = 2, wx = {}, warnings = [] }) {
   const rows = names.filter(n => fc[n]).map(n => {
     const per = days.map(d => fc[n][d] || 0);
     return { n, per, total: per.reduce((a, b) => a + b, 0), wk: (fc[n][sat] || 0) + (fc[n][sun] || 0), overnight: obs[n] ? obs[n].newSnow : null, extra: extra(n) };
   }).sort((a, b) => b.total - a.total);   // stable: ties keep config order
-  const tail = r => [r.overnight != null ? `overnight +${rnd(r.overnight)}"` : '', r.extra].filter(Boolean);
+  const tail = r => [rnd(r.overnight) > 0 ? `overnight +${rnd(r.overnight)}"` : '', r.extra].filter(Boolean);   // "+0"" is just noise
   const snowy = rows.filter(r => r.total >= dryUnder), dry = rows.filter(r => r.total < dryUnder);
   const lines = snowy.map(r => `*${r.n}* ${rnd(r.total)}" – ${days.map((d, i) => `${dayName(d)} ${r.per[i] >= boldAt ? `*${rnd(r.per[i])}*` : rnd(r.per[i])}`).join(' · ')}${tail(r).map(t => ` | ${t}`).join('')}`);
   if (dry.length) lines.push(`*Little or no snow (under ${dryUnder}" in 7 days):* ${dry.map(r => tail(r).length ? `${r.n} (${tail(r).join(', ')})` : r.n).join(' · ')}`);
@@ -31,10 +36,9 @@ function snowReport({ date, days, names, fc, obs = {}, extra = () => '', sat, su
   const pick = best && best.wk >= dryUnder ? `${best.n} ${rnd(best.wk)}" Sat+Sun${cond(best.n, [sat, sun])}` : rows.length ? `no real snow forecast for ${nice(sat)}–${dayName(sun)}` : '–';
   const b = bestDay(rows, days, boldAt), top = b && b.text + cond(b.n, [b.d]);
   const trend = sinceLast(rows, days, fc, prev, date, trendAt);
-  return `❄️ *Snow report – ${nice(date)}*\n_Inches per ski day (NWS forecast, 6 PM to 6 PM), most snow first · overnight = nearest SNOTEL stake · base / summit = what the resort reports_\n`
-    + warnings.map(w => w + '\n').join('')
-    + `${lines.join('\n')}${top ? `\n*Best day to go:* ${top}` : ''}\n*Weekend pick:* ${pick}${trend ? `\n${trend}` : ''}`
-    + (errors.length ? `\n(couldn't read: ${errors.map(e => e.split(':')[0]).join(', ')})` : '');
+  const head = [`❄️ *Snow report – ${nice(date)}*`, '_Inches per ski day (NWS forecast, 6 PM to 6 PM), most snow first · overnight = nearest SNOTEL stake · base / summit = what the resort reports_', ...warnings];
+  const foot = [top ? `*Best day to go:* ${top}` : '', `*Weekend pick:* ${pick}`, trend, errors.length ? `(couldn't read: ${errors.map(e => e.split(':')[0]).join(', ')})` : ''].filter(Boolean);
+  return [head.join('\n'), ...lines, foot.join('\n')];
 }
 
 /** The single snowiest ski day anywhere this week: { d, n, text: 'Thu, Dec 17 – Steamboat 9" (also Copper 6")' },
@@ -92,4 +96,4 @@ function snapshot(date, days, names, fc) {
   return { date, fc: out };
 }
 
-module.exports = { snowReport, snapshot, conditions, mergeWx, nice, rnd };
+module.exports = { snowReport, snowReportParts, snapshot, conditions, mergeWx, nice, rnd };
