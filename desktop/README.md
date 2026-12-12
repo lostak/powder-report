@@ -38,6 +38,6 @@ Right-click the pinned icon for shortcuts that jump straight in: **Start ski wor
 Installed copies update themselves: every 30 minutes they check https://github.com/lostak/powder-report/releases/download/my-life-desktop, download only what changed, and install on restart. A notification offers to restart now, and the tray menu has "Restart to update". To ship a change, run `scripts/publish-update.sh`: it pushes this folder to the powder-report `my-life-desktop` branch, whose Actions build the installer and update feed.
 
 ## Updating the screens
-The screens come from the shared web app (`../web/index.html`). After that changes, run `npm run sync-web` and then `npm run dist`.
+The screens come from the shared web app (every file in `../web/`). `npm start`, `npm run dist` and `scripts/publish-update.sh` copy them into `renderer/` first, so a build always has the current screens. To refresh the committed copies by hand, run `npm run sync-web`; `npm run sync-web -- --check` lists any file that differs. The repo's `appcheck/unit.test.js` fails while `renderer/` and `web/` differ.
 
 `npm test` runs an offline test of the Google Calendar layer.

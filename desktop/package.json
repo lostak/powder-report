@@ -5,8 +5,10 @@
   "description": "Desktop front end for Bradley's Life-project tasks (Google Calendar).",
   "main": "main.js",
   "scripts": {
+    "prestart": "npm run sync-web",
     "start": "electron .",
     "sync-web": "echo renderer is synced from the private repo",
+    "predist": "npm run sync-web",
     "dist": "electron-builder --win nsis",
     "test": "node scripts/test-calendar.js"
   },
