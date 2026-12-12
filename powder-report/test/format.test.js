@@ -77,3 +77,34 @@ test('since: errors line stays last', () => {
   const text = F.snowReport({ ...base, names: ['Alpha', 'Bravo'], fc: { Alpha: { '2026-12-12': 8 } }, prev, errors: ['Bravo forecast: 503'] });
   assert.match(text, /\n\*Since yesterday:\* Alpha ↑8"\n\(couldn't read: Bravo forecast\)$/);
 });
+
+// ---------- conditions: temperature, wind and snow quality from the NWS grid ----------
+test('conditions: temperature range, gusts, lift holds from 45 mph, snow quality from the snow-to-liquid ratio', () => {
+  assert.strictEqual(F.conditions({ lo: 11.6, hi: 18.2, gust: 24.6, snowMm: 200, liquidMm: 10 }), '12–18°F, gusts 25 mph, light dry snow');
+  assert.strictEqual(F.conditions({ lo: 30, hi: 30.4, gust: 52, snowMm: 200, liquidMm: 25 }), '30°F, gusts 52 mph (lift holds likely), heavy wet snow');
+  assert.strictEqual(F.conditions({ lo: 20, hi: 25, gust: 44.6 }), '20–25°F, gusts 45 mph (lift holds likely)', 'the shown number and the hold note agree');
+  assert.strictEqual(F.conditions({ lo: 20, hi: 25, gust: 6, snowMm: 200, liquidMm: 16 }), '20–25°F, calm', '12.5:1 is ordinary snow: nothing said');
+  assert.strictEqual(F.conditions({ snowMm: 30, liquidMm: 1 }), '', 'under 2" of snow: no snow-quality call');
+  assert.strictEqual(F.conditions({ snowMm: 200, liquidMm: 0 }), '');
+  assert.strictEqual(F.conditions(null), '');
+});
+test('mergeWx: coldest low, warmest high, strongest gust, total snow and water; missing days skipped', () => {
+  assert.deepStrictEqual(F.mergeWx([{ lo: 10, hi: 20, gust: 30, snowMm: 50, liquidMm: 4 }, undefined, { lo: 5, hi: 15, snowMm: 25, liquidMm: 1 }]),
+    { lo: 5, hi: 20, gust: 30, snowMm: 75, liquidMm: 5 });
+  assert.strictEqual(F.mergeWx([undefined, null]), null);
+});
+test('report: best day and weekend pick carry their conditions; NWS warnings sit right under the heading', () => {
+  const fc = { Alpha: { '2026-12-12': 2, '2026-12-13': 1 }, Bravo: { '2026-12-12': 4, '2026-12-13': 2, '2026-12-15': 9 } };
+  const wx = { Bravo: { '2026-12-12': { lo: 15, hi: 22, gust: 30 }, '2026-12-13': { lo: 10, hi: 18, gust: 55 }, '2026-12-15': { lo: 8, hi: 14, gust: 12, snowMm: 230, liquidMm: 12 } } };
+  const warnings = ['⚠️ *Winter Storm Warning* until Tue 5 AM – Bravo: snowy roads, check cotrip.org'];
+  const lines = F.snowReport({ ...base, names: ['Alpha', 'Bravo'], fc, wx, warnings }).split('\n');
+  assert.strictEqual(lines[2], warnings[0]);
+  assert.match(lines[3], /^\*Bravo\* 15" – /);
+  assert.ok(lines.includes('*Best day to go:* Tue, Dec 15 – Bravo 9" · 8–14°F, gusts 12 mph, light dry snow'), lines.join('\n'));
+  assert.ok(lines.includes('*Weekend pick:* Bravo 6" Sat+Sun · 10–22°F, gusts 55 mph (lift holds likely)'), lines.join('\n'));
+});
+test('report: no weather for the picked mountain leaves the lines as they were', () => {
+  const fc = { Alpha: { '2026-12-12': 4 } };
+  const text = F.snowReport({ ...base, names: ['Alpha'], fc, wx: { Other: {} } });
+  assert.match(text, /\n\*Best day to go:\* Sat, Dec 12 – Alpha 4"\n\*Weekend pick:\* Alpha 4" Sat\+Sun$/);
+});

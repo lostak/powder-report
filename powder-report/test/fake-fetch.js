@@ -2,6 +2,9 @@
 // FAKE_SNOW_MM = mm of snow per 6-hour period for the next 8 days; FAKE_NEW_IN = inches of overnight rise at SNOTEL.
 // FAKE_FLAKY = how many gridpoint requests answer 503 before NWS "recovers"; FAKE_DOWN = a latitude whose gridpoint
 // always answers 503 (one mountain's forecast is down). A gridpoint URL containing /OLD/ answers 404 (re-mapped grid).
+// The grid also carries lift-hours weather: FAKE_TEMP_C (default -8 °C), FAKE_GUST_KMH (default 20) and liquid water at
+// a snow-to-liquid ratio of FAKE_SLR (default 12). NWS alerts: FAKE_NWS_ALERT = an event name active at every mountain
+// (e.g. 'Winter Storm Warning'), FAKE_NWS_ALERT_AT = only at this latitude; FAKE_ALERTS_DOWN=1 makes the alerts API 503.
 // Discord: posts to https://discord.test/… are appended (one JSON line each) to FAKE_POST_LOG. FAKE_DISCORD_FAIL =
 // how many posts answer FAKE_DISCORD_STATUS (default 503, with Retry-After: 0) before Discord recovers; 'always' never recovers.
 'use strict';
@@ -20,6 +23,13 @@ global.fetch = async (url, opts = {}) => {
     if (process.env.FAKE_POST_LOG) fs.appendFileSync(process.env.FAKE_POST_LOG, JSON.stringify({ status, content: JSON.parse(opts.body).content }) + '\n');
     return { ok: !failed, status, headers: new Map([['retry-after', '0']]), json: async () => ({}), text: async () => '' };
   }
+  if (url.includes('api.weather.gov/alerts/active')) {
+    if (process.env.FAKE_ALERTS_DOWN) return fail(503);
+    const ev = process.env.FAKE_NWS_ALERT, at = process.env.FAKE_NWS_ALERT_AT;
+    const here = ev && (!at || url.includes('point=' + at + ','));
+    return json({ type: 'FeatureCollection', features: here ? [{ properties: { status: 'Actual', messageType: 'Alert', event: ev, ends: new Date(Date.now() + 864e5).toISOString() } },
+      { properties: { status: 'Actual', messageType: 'Alert', event: 'Air Quality Alert', ends: null } }] : [] });
+  }
   if (url.includes('api.weather.gov/points/')) return json({ properties: { forecastGridData: 'https://api.weather.gov/gridpoints/BOU/' + url.split('/points/')[1] } });
   if (url.includes('api.weather.gov/gridpoints/')) {
     if (url.includes('/OLD/')) return fail(404);
@@ -27,7 +37,10 @@ global.fetch = async (url, opts = {}) => {
     if (flaky > 0) { flaky--; return fail(503); }
     const t0 = Math.floor(Date.now() / 216e5) * 216e5;
     const values = [...Array(32)].map((_, i) => ({ validTime: new Date(t0 + i * 216e5).toISOString().slice(0, 19) + '+00:00/PT6H', value: mm }));
-    return json({ properties: { snowfallAmount: { values } } });
+    const layer = (uom, v) => ({ uom, values: values.map(x => ({ validTime: x.validTime, value: v })) });
+    const slr = +process.env.FAKE_SLR || 12;
+    return json({ properties: { snowfallAmount: { uom: 'wmoUnit:mm', values }, quantitativePrecipitation: layer('wmoUnit:mm', mm / slr),
+      temperature: layer('wmoUnit:degC', process.env.FAKE_TEMP_C != null ? +process.env.FAKE_TEMP_C : -8), windGust: layer('wmoUnit:km_h-1', +process.env.FAKE_GUST_KMH || 20) } });
   }
   if (url.includes('/stations?')) return json([{ stationTriplet: '335:CO:SNTL', name: 'Berthoud Summit', latitude: 39.80, longitude: -105.78, elevation: 11300 }]);
   if (url.includes('/data?')) {

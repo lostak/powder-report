@@ -33,3 +33,38 @@ test('overnight: too little data or null readings', () => {
   assert.strictEqual(S.newSnow([{ date: '2026-12-11 05:00', value: 30 }, { date: '2026-12-11 06:00', value: null }]), null);
   assert.strictEqual(S.newSnow(hourly('2026-12-11T00:00', [30, 32])).newSnow, 2, 'under a day of data: rise from the lowest');
 });
+
+// ---------- dayWeather: lift-hours temperature / gusts and snow-to-liquid from the same NWS grid ----------
+test('weather: temperature and gusts count only in lift hours (9 AM–4 PM local), converted to °F / mph', () => {
+  const w = S.dayWeather({
+    // Dec 12 MST: 7–9 AM -20 °C (before lifts), 9 AM–noon -10 °C, noon–4 PM -5 °C, 4–8 PM 5 °C (after lifts)
+    temperature: { uom: 'wmoUnit:degC', values: [
+      { validTime: '2026-12-12T14:00:00+00:00/PT2H', value: -20 }, { validTime: '2026-12-12T16:00:00+00:00/PT3H', value: -10 },
+      { validTime: '2026-12-12T19:00:00+00:00/PT4H', value: -5 }, { validTime: '2026-12-12T23:00:00+00:00/PT4H', value: 5 }] },
+    windGust: { uom: 'wmoUnit:km_h-1', values: [{ validTime: '2026-12-12T16:00:00+00:00/PT6H', value: 50 }, { validTime: '2026-12-13T01:00:00+00:00/PT6H', value: 120 }] },
+  }, TZ);
+  assert.deepStrictEqual(Object.keys(w), ['2026-12-12']);
+  assert.strictEqual(r1(w['2026-12-12'].lo), 14);
+  assert.strictEqual(r1(w['2026-12-12'].hi), 23);
+  assert.strictEqual(r1(w['2026-12-12'].gust), 31.1, '50 km/h; the 120 km/h gust is overnight');
+});
+test('weather: other units (°F, m/s, knots) and null values', () => {
+  const w = S.dayWeather({
+    temperature: { uom: 'wmoUnit:degF', values: [{ validTime: '2026-12-12T17:00:00+00:00/PT1H', value: 10 }, { validTime: '2026-12-12T18:00:00+00:00/PT1H', value: null }] },
+    windGust: { uom: 'wmoUnit:m_s-1', values: [{ validTime: '2026-12-12T17:00:00+00:00/PT1H', value: 20 }] },
+  }, TZ)['2026-12-12'];
+  assert.deepStrictEqual([w.lo, w.hi, r1(w.gust)], [10, 10, 44.7]);
+  assert.strictEqual(r1(S.dayWeather({ windGust: { uom: 'wmoUnit:kn', values: [{ validTime: '2026-12-12T17:00:00+00:00/PT1H', value: 40 }] } }, TZ)['2026-12-12'].gust), 46);
+  assert.deepStrictEqual(S.dayWeather(undefined, TZ), {});
+  assert.deepStrictEqual(S.dayWeather({}, TZ), {});
+});
+test('weather: snow and liquid water use the ski-day buckets, so their ratio is NWS\'s snow density for the day', () => {
+  // 6 PM Dec 11 – midnight MST: 150 mm snow from 10 mm water (15:1) → all on Dec 12
+  const w = S.dayWeather({
+    snowfallAmount: { uom: 'wmoUnit:mm', values: [{ validTime: '2026-12-12T01:00:00+00:00/PT6H', value: 150 }] },
+    quantitativePrecipitation: { uom: 'wmoUnit:mm', values: [{ validTime: '2026-12-12T01:00:00+00:00/PT6H', value: 10 }] },
+  }, TZ);
+  assert.deepStrictEqual(Object.keys(w), ['2026-12-12']);
+  assert.deepStrictEqual([r1(w['2026-12-12'].snowMm), r1(w['2026-12-12'].liquidMm)], [150, 10]);
+  assert.strictEqual(S.dayWeather({ snowfallAmount: { uom: 'wmoUnit:cm', values: [{ validTime: '2026-12-12T01:00:00+00:00/PT6H', value: 15 }] } }, TZ)['2026-12-12'].snowMm, 150);
+});

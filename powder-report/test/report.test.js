@@ -153,3 +153,36 @@ test('the report says how the forecast moved since yesterday, and saves today\'s
   assert.strictEqual(copper.length, 7);
   assert.ok(copper.slice(1).every(v => v > 4 && v < 5.5), JSON.stringify(state.reportFc.fc.Copper));
 });
+
+// ---------- weather on the day and NWS warnings ----------
+test('the report leads with NWS warnings and gives the best day\'s temperature, wind and snow quality', () => {
+  const { code, out, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_TEMP_C: '-10', FAKE_GUST_KMH: '40', FAKE_SLR: '18', FAKE_NWS_ALERT: 'Winter Storm Warning' }, { args: ['--report'] });
+  assert.strictEqual(code, 0, out);
+  const report = delivered.find(c => /Snow report – /.test(c));
+  assert.ok(report, out);
+  const lines = report.split('\n');
+  assert.match(lines[2], /^⚠️ \*\*Winter Storm Warning\*\* until \w{3} \d{1,2}(:\d\d)? [AP]M – all your mountains: snowy roads, check cotrip\.org$/);
+  assert.strictEqual(lines.filter(l => /Warning/.test(l)).length, 1, 'one line for a warning over every mountain');
+  assert.doesNotMatch(report, /Air Quality/, 'alerts that don\'t matter for skiing are left out');
+  assert.match(report, /\n\*\*Best day to go:\*\* .+ · 14°F, gusts 25 mph, light dry snow\n/);
+  assert.match(report, /\n\*\*Weekend pick:\*\* .+ Sat\+Sun · 14°F, gusts 25 mph, light dry snow/);
+});
+
+test('a storm alert says when the wind will shut lifts; a powder day carries the NWS warnings', () => {
+  const { code, out, delivered } = live({ ...STORM, FAKE_GUST_KMH: '80', FAKE_NWS_ALERT: 'High Wind Warning', FAKE_NWS_ALERT_AT: '39.634' });   // A-Basin only
+  assert.strictEqual(code, 0, out);
+  assert.match(delivered.find(c => /POWDER ALERT/.test(c)), /\n\*\*Conditions at .+:\*\* \d+°F, gusts 50 mph \(lift holds likely\)\n/);
+  assert.match(delivered.find(c => /POWDER DAY/.test(c)), /\n⚠️ \*\*High Wind Warning\*\* until .+ – A-Basin: lift wind holds likely\n/);
+});
+
+test('NWS warnings down: the report still posts and names the gap; runs that post nothing never ask', () => {
+  const quiet = live({ FAKE_SNOW_MM: '0', FAKE_ALERTS_DOWN: '1' });
+  assert.strictEqual(quiet.code, 0, quiet.out);
+  assert.match(quiet.out, /errors: none/, 'no report, no alert: the warnings API isn\'t called');
+  const { code, out, delivered } = live({ FAKE_SNOW_MM: '5', FAKE_ALERTS_DOWN: '1' }, { args: ['--report'] });
+  assert.strictEqual(code, 0, out);
+  const report = delivered.find(c => /Snow report – /.test(c));
+  assert.ok(report, out);
+  assert.match(report, /\(couldn't read: NWS warnings\)$/);
+  assert.doesNotMatch(report, /⚠️/);
+});
