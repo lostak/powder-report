@@ -187,7 +187,7 @@ async function discord(text) {
   // 2) overnight new snow (powder day)
   let obs = {};
   try { obs = await overnightSnow(mountains); } catch (e) { errors.push(`SNOTEL: ${e.message.slice(0, 80)}`); }
-  for (const [n, o] of Object.entries(obs)) dbg(`${n}: +${rnd(o.newSnow)}" (depth ${o.depth}" at ${o.station}, ${o.miles} mi, ${o.at})`);
+  for (const [n, o] of Object.entries(obs)) dbg(`${n}: +${rnd(o.newSnow)}"${o.threeDay != null ? `, 3 days +${rnd(o.threeDay)}"` : ', no 72 h of readings'} (depth ${o.depth}" at ${o.station}, ${o.miles} mi, ${o.at})`);
   let base = {};
   try { base = await Base.bases(mountains, state, dbg); } catch (e) { errors.push(`base depth: ${e.message.slice(0, 80)}`); }
   for (const [n, b] of Object.entries(base)) dbg(`${n}: ${Base.label(b) || (b.closed ? 'closed / no report' : 'no base reported')}${b.asOf ? ' (as of ' + b.asOf + ')' : ''}`);
