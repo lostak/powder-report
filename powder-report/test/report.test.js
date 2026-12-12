@@ -234,3 +234,41 @@ test('17 mountains: if one message of the report fails, nothing after it posts a
   assert.strictEqual(back.state.lastReport, today());
   assert.strictEqual(Object.keys(back.state.reportFc.fc).length, 17);
 });
+
+// ---------- season context (SNOTEL daily): snowpack vs normal, and the weekly forecast check ----------
+const denver = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+const todayDow = () => new Date(today() + 'T12:00:00Z').getUTCDay();
+
+test('the report says how the snowpack compares with normal, and saves tomorrow\'s forecast for next week\'s check', () => {
+  const { code, out, state, delivered } = live({ FAKE_SNOW_MM: '30', FAKE_SWE: '4', FAKE_SWE_MEDIAN: '5' }, { args: ['--report'], cfg: { forecastCheckDay: (todayDow() + 3) % 7 } });
+  assert.strictEqual(code, 0, out);
+  const report = delivered.find(c => /Snow report – /.test(c));
+  assert.ok(report, out);
+  // Winter Park, A-Basin and Eldora are all within 15 miles of the one fake stake (Berthoud Summit): one entry
+  assert.match(report, /\n\*\*Snowpack vs normal:\*\* Winter Park, A-Basin, Eldora 80%\n\*\*Best day to go:\*\*/, 'between the mountains and the summary');
+  assert.doesNotMatch(report, /Forecast check/, 'only on the check day');
+  const tomorrow = denver(Date.now() + 864e5);
+  assert.deepStrictEqual(Object.keys(state.dayAhead), [tomorrow]);
+  assert.strictEqual(Object.keys(state.dayAhead[tomorrow]).length, 6);
+  assert.ok(state.dayAhead[tomorrow].Copper > 4 && state.dayAhead[tomorrow].Copper < 5.5, JSON.stringify(state.dayAhead));
+});
+
+test('on the check day the report compares last week\'s forecast with the snow that fell', () => {
+  const week = [...Array(7)].map((_, i) => denver(Date.now() - (7 - i) * 864e5));
+  const dayAhead = Object.fromEntries(week.map(d => [d, { 'Winter Park': 1, 'A-Basin': 0.5, Eldora: 0, Copper: 9 }]));   // Copper has no stake in range
+  const { code, out, delivered } = live({ FAKE_SNOW_MM: '0', FAKE_DAILY_RISE: '2' }, { args: ['--report'], seed: fresh({ dayAhead }), cfg: { forecastCheckDay: todayDow() } });
+  assert.strictEqual(code, 0, out);
+  const report = delivered.find(c => /Snow report – /.test(c));
+  assert.ok(report, out);
+  assert.match(report, /\n\*\*Forecast check, [A-Z][a-z]{2} \d{1,2}–([A-Z][a-z]{2} )?\d{1,2}:\*\* more snow fell than NWS forecast – Winter Park 7" forecast → 14" fell · A-Basin 4" → 14" · Eldora 0" → 14"\n/);
+  assert.doesNotMatch(report, /Copper \d+" →/);
+});
+
+test('SNOTEL daily down: the report still posts, without the snowpack line, and names the gap', () => {
+  const { code, out, delivered } = live({ FAKE_SNOW_MM: '5', FAKE_DAILY_DOWN: '1' }, { args: ['--report'] });
+  assert.strictEqual(code, 0, out);
+  const report = delivered.find(c => /Snow report – /.test(c));
+  assert.ok(report, out);
+  assert.doesNotMatch(report, /Snowpack/);
+  assert.match(report, /\(couldn't read: SNOTEL snowpack\)$/);
+});

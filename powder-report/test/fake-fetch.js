@@ -8,6 +8,8 @@
 // Discord: posts to https://discord.test/… are appended (one JSON line each) to FAKE_POST_LOG. FAKE_DISCORD_FAIL =
 // how many posts answer FAKE_DISCORD_STATUS (default 503, with Retry-After: 0) before Discord recovers; 'always' never recovers.
 // FAKE_DISCORD_FAIL_MATCH = a regex: posts whose content matches it always fail that way (one bad message of a split post).
+// SNOTEL daily (snowpack / forecast check): snow water FAKE_SWE (default 4") against a median of FAKE_SWE_MEDIAN (default
+// 5"), snow depth rising FAKE_DAILY_RISE inches a day (default 0) over the last 10 days; FAKE_DAILY_DOWN=1 makes it 503.
 'use strict';
 const fs = require('fs');
 const mm = +process.env.FAKE_SNOW_MM || 0, rise = +process.env.FAKE_NEW_IN || 0;
@@ -45,6 +47,13 @@ global.fetch = async (url, opts = {}) => {
       temperature: layer('wmoUnit:degC', process.env.FAKE_TEMP_C != null ? +process.env.FAKE_TEMP_C : -8), windGust: layer('wmoUnit:km_h-1', +process.env.FAKE_GUST_KMH || 20) } });
   }
   if (url.includes('/stations?')) return json([{ stationTriplet: '335:CO:SNTL', name: 'Berthoud Summit', latitude: 39.80, longitude: -105.78, elevation: 11300 }]);
+  if (url.includes('/data?') && url.includes('duration=DAILY')) {
+    if (process.env.FAKE_DAILY_DOWN) return fail(503);
+    const swe = process.env.FAKE_SWE != null ? +process.env.FAKE_SWE : 4, med = +process.env.FAKE_SWE_MEDIAN || 5, rise = +process.env.FAKE_DAILY_RISE || 0;
+    const day = i => new Date(Date.now() - (9 - i) * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+    const series = (code, f) => ({ stationElement: { elementCode: code, durationName: 'DAILY' }, values: [...Array(10)].map((_, i) => ({ date: day(i), ...f(i) })) });
+    return json([{ stationTriplet: '335:CO:SNTL', data: [series('WTEQ', () => ({ value: swe, median: med })), series('SNWD', i => ({ value: 20 + i * rise, median: null }))] }]);
+  }
   if (url.includes('/data?')) {
     const end = Date.now(), f = t => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
     const values = [...Array(30)].map((_, i) => ({ date: f(end - (29 - i) * 3600e3), value: 40 + (i >= 6 ? rise : 0) }));

@@ -17,6 +17,7 @@ const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) 
 const gcal = require('./gcal');
 const Snow = require('./snow');
 const Format = require('./format');   // the full snow report text
+const Season = require('./season');   // snowpack vs normal and the weekly forecast check (SNOTEL daily)
 const Alerts = require('./alerts');   // NWS winter storm / wind / avalanche warnings for the report and powder-day post
 const Base = require('./base');   // resort-reported base depth (skiresort.info), cached 3 h   // Bradley's calendar: PASSES/MOUNTAINS from "Personal: life settings"; alert events for the app and morning brief
 let mountains = cfg.mountains.filter(m => (cfg.passes || []).includes(m.pass) || (cfg.extra || []).includes(m.name));
@@ -58,10 +59,15 @@ async function snotelStations() {
   state.snotel = { at: Date.now(), list: list.map(s => ({ id: s.stationTriplet, name: s.name, lat: s.latitude, lng: s.longitude, elev: s.elevation })) };
   return state.snotel.list;
 }
-async function overnightSnow(ms) {
+// the nearest SNOTEL station within 15 miles of each mountain: { name: { s: station, d: miles } }
+async function nearestStations(ms) {
   const stations = await snotelStations();
   const pick = {};
   for (const m of ms) { const best = stations.map(s => ({ s, d: miles(m, s) })).sort((a, b) => a.d - b.d)[0]; if (best && best.d <= 15) pick[m.name] = best; }
+  return pick;
+}
+async function overnightSnow(ms) {
+  const pick = await nearestStations(ms);
   const ids = [...new Set(Object.values(pick).map(x => x.s.id))];
   if (!ids.length) return {};
   const end = new Date(), begin = new Date(end.getTime() - 30 * 3600e3);
@@ -75,6 +81,16 @@ async function overnightSnow(ms) {
   const out = {};
   for (const [name, { s, d }] of Object.entries(pick)) if (depth[s.id]) out[name] = { ...depth[s.id], station: s.name, miles: Math.round(d) };
   return out;
+}
+
+// ---------- SNOTEL daily (season.js): snowpack vs normal, and on the check day how last week's forecast did ----------
+async function seasonLines(ms, checkDay) {
+  const near = await nearestStations(ms), pick = Object.fromEntries(Object.entries(near).map(([n, x]) => [n, x.s.id]));
+  const ids = [...new Set(Object.values(pick))];
+  if (!ids.length) return [];
+  const rows = await getJSON(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(ids.join(','))}&elements=WTEQ,SNWD&duration=DAILY&beginDate=${addDays(now.date, -9)}&endDate=${now.date}&centralTendencyType=MEDIAN`);
+  const data = Season.byStation(rows);
+  return [Season.snowpackLine(pick, data), dow(now.date) === checkDay ? Season.forecastCheck(now.date, state.dayAhead, pick, data) : ''].filter(Boolean);
 }
 
 // Post to Discord (DISCORD_WEBHOOK_URL). *bold* becomes Discord **bold**. (Slack was retired Nov 9, 2026.)
@@ -189,10 +205,13 @@ async function discord(text) {
   const dailyDue = !DRY && hourNow >= 6 && hourNow < 21 && state.lastReport !== now.date;
   if (REPORT || dailyDue) {
     const days = horizon.slice(0, 7), names = mountains.map(m => m.name), warn = await warnings();
-    if (await discord(Format.snowReportParts({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn }))) {
+    let season = [];
+    try { season = await seasonLines(mountains, cfg.forecastCheckDay ?? 1); } catch (e) { errors.push(`SNOTEL snowpack: ${e.message.slice(0, 80)}`); }
+    if (await discord(Format.snowReportParts({ date: now.date, days, names, fc, obs, extra: n => Base.label(base[n]), sat, sun, errors, prev: state.reportFc, wx, warnings: warn, season }))) {
       if (!DRY) {   // only once it's actually delivered; otherwise the next run tries again
         state.lastReport = now.date;
         if (Object.keys(fc).length) state.reportFc = Format.snapshot(now.date, days, names, fc);   // for "Since yesterday:" in the next report
+        state.dayAhead = Season.remember(state.dayAhead, now.date, fc);   // tomorrow's forecast (the first one made), for next week's forecast check
       }
       summary.push('full report posted');
     } else summary.push('full report not delivered – retrying next run');
