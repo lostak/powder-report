@@ -75,6 +75,12 @@
   .soon .d{flex:0 0 3.4em;color:var(--acc);font-weight:600;font-size:13px}
   .soon .n{flex:1;font-size:14.5px}
   .soon .k{color:var(--mute);font-size:12px}
+  .soon.week .d{flex:0 0 4.9em;white-space:nowrap}
+  .soon .past{opacity:.55}
+  .wk-sum{margin:2px 0 4px}
+  h2.wk-h small{margin-left:auto;color:var(--mute);font:600 13px/1 system-ui,sans-serif}
+  h2.wk-h.free{opacity:.7}
+  .empty.wk-free{padding:2px 4px 6px}
   .full{position:fixed;inset:0;background:var(--bg);z-index:12;overflow:auto}
   .full .in{max-width:600px;margin:0 auto;padding:14px 14px 40px}
   .full .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -741,6 +747,41 @@ function tickNow(now = Date.now()) {
   document.querySelectorAll("#tab-today .nowline span").forEach(s => { s.textContent = "Now · " + WHEN_TIME.format(now); });
 }
 
+// ---- Week: the next 7 days, day by day (a full page from Today's "Next 3 days") ----
+const ALERT_KINDS = ["alert", "powder", "tickets", "prices", "shows"];
+const isTee = (e) => /^Personal: ⛳ tee time/.test(title(e));
+const soonName = (e) => nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, "");
+// a Week row's name: a tee time is "⛳ Course" (the row already shows its time)
+const weekName = (e) => isTee(e) ? title(e).replace(/^Personal: ⛳ tee time\s*[–-]\s*/, "⛳ ").replace(/\s+\d{1,2}:\d{2}\s*[AP]M$/i, "") : soonName(e);
+// [{ d: "YYYY-MM-DD", list }] from day t on: what's not done on each day (no briefs, logs or alerts), all-day first, then by time
+function weekDays(events, t = today(), n = 7) {
+  const items = events.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)));
+  return Array.from({ length: n }, (_, i) => { const d = plusDay(t, i); return { d, list: items.filter(e => evDate(e) === d).sort(dayOrder) }; });
+}
+const plural = (k, one, many = one + "s") => `${k} ${k === 1 ? one : many}`;
+// "9 things · 2 bills, $129 · 1 tee time · 2 free days"
+function weekSummary(days) {
+  const all = days.flatMap(x => x.list), bills = all.filter(e => kindOf(e) === "pay"), total = bills.reduce((s, e) => s + billAmt(e), 0);
+  const tees = all.filter(isTee).length, free = days.filter(x => !x.list.length).length;
+  if (!all.length) return `Nothing on the calendar for the next ${days.length} days.`;
+  return [plural(all.length, "thing"), bills.length ? plural(bills.length, "bill") + (total ? ", " + money(total) : "") : "",
+    tees ? plural(tees, "tee time") : "", free ? plural(free, "free day") : ""].filter(Boolean).join(" · ");
+}
+const weekDayName = (d, t = today()) => { const w = new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  return d === t ? "Today · " + w : d === plusDay(t, 1) ? "Tomorrow · " + w : w; };
+function openWeek() {
+  const t = today(), now = Date.now(), days = weekDays(EV, t);
+  // a row whose card is on a tab (Today, Golf, Admin…) lands on it; anything else just shows here
+  const tabOf = (id) => Object.keys(TABS).find(k => [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].some(c => c.dataset.ev === id));
+  const row = (e) => { const k = tabOf(e.id) || (isTee(e) ? "golf" : null), lab = isTee(e) ? "tee time" : SOON_LABEL[kindOf(e)] || "", past = !!e.start?.dateTime && +evStart(e) < now - 10 * 60e3;
+    const inner = `<span class="d">${e.start?.date ? "All day" : esc(WHEN_TIME.format(evStart(e)))}</span><span class="n">${esc(weekName(e))}</span>${lab || k ? `<span class="k">${esc(lab)}${k ? " ›" : ""}</span>` : ""}`;
+    return k ? `<button class="${past ? "past" : ""}" data-wk="${k}" data-ev="${esc(e.id)}" aria-label="${esc(weekName(e))}${lab ? ", " + esc(lab) : ""}, show it">${inner}</button>` : `<div class="${past ? "past" : ""}">${inner}</div>`; };
+  openFull(`<div class="kicker">Next 7 days</div><div class="big">Your week</div><div class="when wk-sum">${esc(weekSummary(days))}</div>`
+    + days.map(x => `<h2 class="wk-h${x.list.length ? "" : " free"}"><span>${esc(weekDayName(x.d, t))}</span>${x.list.length ? `<small>${x.list.length}</small>` : ""}</h2>`
+      + (x.list.length ? `<div class="card soon week">${x.list.map(row).join("")}</div>` : `<div class="empty wk-free">Nothing on. A free day.</div>`)).join("")
+    + `<div class="acts" style="margin-top:14px">${askBtn("Look at my calendar for the next 7 days: how does my week look, what should I get ahead of, and which day is best for a round of golf?", "Ask Claude about my week")}<button class="g" data-cmd="task">+ Add a reminder</button></div>`);
+}
+
 // two or more overdue: how many and how late the oldest is, and one tap to move them all to tomorrow (one Undo)
 const overdueBulk = (list) => list.length < 2 ? "" : `<div class="bulk"><span>${list.length} items · oldest ${esc(dueText(list[0]))}</span>
   <button class="g" data-cmd="snoozeall" aria-label="Move all ${list.length} overdue items to tomorrow">All to tomorrow</button></div>`;
@@ -763,6 +804,9 @@ function renderToday() {
   // a quick look ahead: bills, return deadlines, trips and dated reminders in the next 3 days
   const in3 = localDate(addDays(3));
   const soon = EV.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && evDate(e) > t && evDate(e) <= in3).sort((a, b) => evStart(a) - evStart(b)).slice(0, 8);
+  // the whole week is a tap away ("Week ›"); with nothing in 3 days the section still shows when days 4–6 have something
+  const weekLater = weekDays(EV, t).slice(4).reduce((k, x) => k + x.list.length, 0);
+  const weekBtn = `<button class="l" data-open="week" aria-label="See the next 7 days, day by day">Week ›</button>`;
   const reset = latest("reset");
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
   $("#tab-today").innerHTML =
@@ -772,7 +816,8 @@ function renderToday() {
     + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
     + section("Today", todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
-    + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = /^Personal: ⛳ tee time/.test(title(e)), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}" data-ev="${esc(e.id)}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
+    + (soon.length || weekLater ? section("Next 3 days", soon.length ? `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = isTee(e), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}" data-ev="${esc(e.id)}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(soonName(e))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>` : "",
+      weekBtn, `<div class="empty">Nothing in the next 3 days. ${plural(weekLater, "thing")} later this week.</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
       emptyMsg("No open to-dos. Checklists due today or tomorrow show here; tick items off as you go.", cmdBtn("task", "Add a to-do")))
     + section("Overdue (last 2 weeks)", overdueBulk(overdue) + overdue.map(e => card(e, { acts: snoozeActs, pills: duePill(e) })).join("") + noticeCard, "",
@@ -1496,7 +1541,7 @@ function openBetTools() {
   const f = openFull(`<div class="kicker">Bet math</div><div class="big">Calculators</div>${Object.keys(CALCS).map(k => calcCard(k)).join("")}`);
   wireCalcs(f);
 }
-const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools };
+const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek };
 
 // ============ commands (same wording as your Pocket voice commands) ============
 // quick "when" for a reminder; the processor reads plain words, so the chip just adds them to what you typed
@@ -1554,6 +1599,7 @@ document.addEventListener("click", (ev) => {
   if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.(b.dataset.arg);
   if (b.dataset.jump) { const h = [...(b.closest("section") || $("#tab-today")).querySelectorAll("h2")].find(h => h.firstElementChild?.textContent === b.dataset.jump); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
   if (b.dataset.land) return landOn("today", b.dataset.land);
+  if (b.dataset.wk) { closeFull(); return landOn(b.dataset.wk, b.dataset.ev); }   // a row on the Week page
   if (b.dataset.goto) { document.querySelector(`nav button[data-tab="${b.dataset.goto}"]`)?.click(); scrollTo(0, 0);
     // a "Next 3 days" row lands on its own card (with its Paid / Done buttons), not just the top of the tab
     if (b.dataset.ev) landOn(b.dataset.goto, b.dataset.ev);

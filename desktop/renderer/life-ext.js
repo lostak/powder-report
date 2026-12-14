@@ -495,7 +495,7 @@ function renderGolf() {
   const foundRows = g.found.filter(f => f.date >= t && !opened.some(e => title(e).includes(f.course) && title(e).includes(f.time.replace(/\s+/g, " "))));
   $("#tab-golf").innerHTML =
     golfGlance({ booked, opened: opened.map(e => ({ e, date: teeDay(e) })), found: foundRows, wants, courses: g.courses })
-    + (booked.length ? section("Booked tee times", booked.map(e => `<div class="card"><div class="t">${esc(title(e).replace(/^Personal: ⛳ tee time – /, "⛳ "))}</div>
+    + (booked.length ? section("Booked tee times", booked.map(e => `<div class="card" data-ev="${esc(e.id)}"><div class="t">${esc(title(e).replace(/^Personal: ⛳ tee time – /, "⛳ "))}</div>
         <div class="when">${duePill(e)}${esc(new Date(evStart(e)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</div>
         ${(String(e.description || "").match(/^WITH:\s*(.+)$/m) || [])[1] ? `<div class="when">With ${esc(String(e.description).match(/^WITH:\s*(.+)$/m)[1])}</div>` : ""}
         <div class="acts"><button class="l" data-golf="msggroup" data-v="${esc(e.id)}">Message the group</button>${/Course page: https?:/.test(e.description || "") ? `<a class="l" href="${esc(golfLink(e.description, ""))}" target="_blank" rel="noopener">Course page ↗</a>` : ""}<button class="l" data-golf="cancelbooked" data-v="${esc(e.id)}">Cancelled</button></div></div>`).join("")) : "")
