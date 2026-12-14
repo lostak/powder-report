@@ -174,6 +174,18 @@
   .nextup b{color:var(--ink);font-weight:600}
   button.nextup{display:block;width:calc(100% - 8px);text-align:left;background:none;box-shadow:none;border-radius:6px;padding:2px 0;color:var(--mute);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   button.nextup .until{color:var(--acc);font-weight:700}
+  details.billmonth summary{font-weight:500;font-size:13.5px;color:var(--mute);line-height:1.45}
+  .billmonth summary b,.billmonth summary .k{color:var(--ink);font-weight:700}
+  .billmonth summary .ok{color:var(--good);font-weight:600}
+  .billmonth ul{list-style:none;margin:8px 0 0;padding:0}
+  .billmonth li{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
+  .billmonth li .d{width:48px;flex:none;color:var(--acc);font-weight:600}
+  .billmonth li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .billmonth li .a{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .billmonth li.paid .n{color:var(--mute)} .billmonth li.paid .a{color:var(--good)}
+  .billmonth li .pill{margin:0;white-space:nowrap}
+  .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0 4px;align-items:center;font-size:14px}
+  .keys kbd{font:600 12.5px/1 Inter,sans-serif;background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:5px 8px;text-align:center;color:var(--ink);min-width:26px}
   .nowline{display:flex;align-items:center;gap:8px;margin:2px 2px 10px;color:var(--acc);font-size:12px;font-weight:700;letter-spacing:.02em}
   .nowline::before,.nowline::after{content:"";height:1.5px;background:var(--acc);opacity:.55;flex:1}
   .nowline::before{flex:0 0 10px}
@@ -385,6 +397,7 @@ let EV = [];          // Personal events, -14d..+31d
 let LOGS = {};        // title -> event
 let WATCH = { price: [], show: [] };
 let NOTES = [];       // "Claude …" calendar notes, pending
+let PAYM = [];        // "Personal: pay" bills due this calendar month (EV only reaches back 14 days)
 let LOADERR = null;
 
 async function payload(p) { p = await p; let v = p?.payload ?? p; if (typeof v === "string") { try { v = JSON.parse(v); } catch {} } return v; }
@@ -403,13 +416,15 @@ const LOG_TITLES = ["Personal: pool log", "Personal: ski workout log", "Personal
 async function loadAll(refresh = false) {
   const yr = localISO(addDays(-365)), tmr = localISO(addDays(1));
   const logQ = (q) => listAll(q, yr, tmr, 1, refresh).catch(() => []);
-  const [main, l1, l2, l3, l4, l5, l6, l7, l8, pw, sw, notes, arch] = await Promise.all([
+  const m0 = today().slice(0, 8) + "01", m1 = plusDay(m0, 32).slice(0, 8) + "01";   // this month, for "Bills this month"
+  const [main, l1, l2, l3, l4, l5, l6, l7, l8, pw, sw, notes, arch, paym] = await Promise.all([
     listAll("Personal", localISO(addDays(-14)), localISO(addDays(31)), 3, refresh),
     logQ("POOL-LOG"), logQ("SKI-LOG"), logQ("BET-LOG"), logQ("PICKS-LOG"), logQ("TICKET-WATCH-LOG"), logQ("BILLERS-LOG"),
     logQ("car log"), logQ("WhoStarts log"),
     logQ("PRICE-WATCH"), logQ("SHOW-WATCH"),
     listAll("Claude", localISO(addDays(-2)), localISO(addDays(7)), 1, refresh).catch(() => []),
     logQ("PICKS-ARCHIVE"),   // older picks/slips moved out of the picks log (Google cuts descriptions off at ~8,192 chars)
+    listAll("Personal: pay", m0 + "T00:00:00", m1 + "T00:00:00", 1, refresh).catch(() => null),
   ]);
   ARCHIVES = arch.filter(e => /^Personal: picks archive/.test(e.summary || ""));
   EV = main.filter(e => /^(✅\s*)?Personal/.test(e.summary || ""));
@@ -420,6 +435,7 @@ async function loadAll(refresh = false) {
   WATCH.price = pw.filter(e => /^(✅\s*)?Price watch:/.test(e.summary || "") && /PRICE-WATCH/.test(e.description || "") && !/\(log\)$/.test(e.summary));
   WATCH.show = sw.filter(e => /^(✅\s*)?Show watch:/.test(e.summary || ""));
   NOTES = notes.filter(e => /^Claude\b/i.test(e.summary || "") && !/Handled by Claude/.test(e.description || ""));
+  if (paym) PAYM = paym.filter(e => /^(✅\s*)?Personal: pay /.test(e.summary || ""));   // a failed look keeps the last one
 }
 
 // ============ classification ============
@@ -720,6 +736,35 @@ function adminGlance(g) {
   const next = [...g.pays, ...g.renew, ...g.rets, ...g.booked, ...g.upkeep].filter(e => daysTo(e) <= 14).sort((a, b) => evStart(a) - evStart(b))[0];
   return tileRow(items, "Admin at a glance") + (next ? `<div class="when nextup">Next up: <b>${esc(nice(next))}</b> · ${esc(dueText(next))}</div>` : "");
 }
+// ---- Bills this month: what you've paid (the amount you entered on Paid, else the bill's own) and what's still due ----
+// an amount as a Paid note writes it: 84.2 → "84.20", 84 → "84"
+const amtText = (x) => Number.isInteger(x) ? String(x) : x.toFixed(2);
+// dollars and cents when there are cents: "$84.20", "$1,500"
+const cents = (x) => "$" + x.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(x) ? 0 : 2, maximumFractionDigits: 2 });
+// what a done bill cost: "DONE 2026-12-03 – paid $84.20 (Life app)" from Paid, else the amount in its title
+const paidAmt = (e) => { const m = String(e.description || "").match(/^DONE \S+ – paid \$(\d[\d,]*(?:\.\d{1,2})?)/m); return m ? +m[1].replace(/,/g, "") : billAmt(e); };
+// a bill's name without "pay" or its amount (the row shows the amount on its own)
+const billName = (e) => nice(e).replace(/^pay\s+/i, "").replace(/\s*\$\s?\d[\d,]*(?:\.\d{1,2})?/, "").trim() || nice(e);
+// bills due in day t's month, soonest first, each once (the first copy wins: pass the page's own first, so a Paid you
+// just tapped counts at once)
+function billMonth(pays, t = today()) {
+  const m = t.slice(0, 7), seen = new Set(), list = [];
+  for (const e of pays) if (!seen.has(e.id) && evDate(e).slice(0, 7) === m) { seen.add(e.id); list.push(e); }
+  list.sort((a, b) => evStart(a) - evStart(b));
+  const paid = list.filter(isDone), open = list.filter(e => !isDone(e));
+  return { name: new Date(m + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "long", timeZone: "UTC" }), list, paid, open,
+    paidSum: paid.reduce((s, e) => s + paidAmt(e), 0), openSum: open.reduce((s, e) => s + billAmt(e), 0) };
+}
+// "December: $1,240 paid · $380 still due (3 bills)", opening to every bill of the month (✓ and what you paid, or when it's due)
+function billMonthCard(b) {
+  if (!b.list.length) return "";
+  const paid = b.paid.length ? (b.paidSum ? `<b>${esc(money(b.paidSum))}</b> paid` : `${plural(b.paid.length, "bill")} paid`) : "nothing paid yet";
+  const open = !b.open.length ? `<span class="ok">all paid ✓</span>` : b.openSum ? `<b>${esc(money(b.openSum))}</b> still due (${plural(b.open.length, "bill")})` : `${plural(b.open.length, "bill")} still due`;
+  const day = (e) => new Date(evDate(e) + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const row = (e) => { const done = isDone(e), x = done ? paidAmt(e) : billAmt(e);
+    return `<li class="${done ? "paid" : ""}"><span class="d">${esc(day(e))}</span><span class="n">${esc(billName(e))}</span><span class="a">${done ? "✓ " : ""}${x ? esc(cents(x)) : ""}</span>${done ? "" : duePill(e)}</li>`; };
+  return `<details class="card billmonth"><summary><span class="k">${esc(b.name)}:</span> ${paid} · ${open}</summary><ul>${b.list.map(row).join("")}</ul></details>`;
+}
 
 // ---- Today: what's next, and where "now" falls in today's list ----
 // all-day items first (they cover the whole day), then by time
@@ -923,9 +968,11 @@ function renderLife() {
   const inbox = latest("inbox");
   const booked = travel.concat(appts).sort((a, b) => evStart(a) - evStart(b));
   const due = (e, acts) => card(e, { acts, pills: duePill(e) });
+  // this month's bills: the page's copies first (a Paid you just tapped), then the month look-up (back past 14 days)
+  const month = billMonth([...of("pay"), ...PAYM], t);
   $("#tab-life").innerHTML =
     adminGlance({ pays, renew, rets, booked, upkeep, dates: yearly })
-    + section("Bills due (14 days)", pays.map(e => due(e, [{ act: "done", label: "Paid", cls: "" }])).join("") + (bills ? card(bills) : ""), askBtn("What bills and renewals do I have coming up, and which ones aren't on autopay?", "Ask Claude"),
+    + section("Bills due (14 days)", billMonthCard(month) + pays.map(e => due(e, [{ act: "paid", label: "Paid", cls: "", aria: `Paid ${billName(e)}: enter the amount` }])).join("") + (bills ? card(bills) : ""), askBtn("What bills and renewals do I have coming up, and which ones aren't on autopay?", "Ask Claude"),
       emptyMsg("No bills due in the next 14 days."))
     + (renew.length ? section("Renewals & trials", renew.map(e => due(e, [{ act: "done", label: "Decided" }])).join("")) : "")
     + section("Returns", rets.map(e => due(e, [{ act: "done", label: "Returned / keeping", cls: "g" }])).join(""), "",
@@ -1581,6 +1628,15 @@ const CMDS = {
 };
 const ACTS = {
   done: (e, label) => markDone(e, "done", label),
+  // a bill: what you paid (its own amount filled in; Enter keeps it), written on the done line so "Bills this month" adds it up
+  paid: async (e) => {
+    if (!e) return; const amt = billAmt(e);
+    const v = await confirmSheet({ heading: `Paid ${short(billName(e))}?`, fields: [{ label: "Amount paid ($)", type: "number", value: amt ? amtText(amt) : "", ph: "0.00" }],
+      ok: "Paid", note: amt ? "" : "Leave it blank if you don't know it yet.", check: ([x]) => x && !(+x >= 0) ? "Enter an amount, like 84.20." : "" });
+    if (!v) return;
+    const x = v[0] === "" ? null : Math.round(+v[0] * 100) / 100;
+    return markDone(e, x === null ? "paid" : `paid $${amtText(x)}`, x === null || x === amt ? "paid" : `paid (${cents(x)})`);
+  },
   drop: (e) => markDone(e, "dropped"),
   snooze: (e) => snooze(e),
   later: (e) => later(e),
@@ -1757,6 +1813,45 @@ $("#found").addEventListener("click", (e) => {
 });
 // "/" jumps to the search box (desktop), unless you're already typing somewhere
 document.addEventListener("keydown", (e) => { if (e.key === "/" && !busyTyping() && !e.metaKey && !e.ctrlKey && !fullEl && !$(".sheetbg")) { e.preventDefault(); $("#askIn").focus(); } });
+// ---- keyboard shortcuts (desktop): 1-6 switch tabs, W your week, R refresh, / search, ? the list, Esc back ----
+// Never while typing, with a sheet open (it has its own Enter / Escape) or with Ctrl / Cmd / Alt held.
+const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["R", "Refresh"], ["/", "Search"], ["Esc", "Back from a full page"], ["?", "This list"]];
+function keyHelp() {
+  const bg = document.createElement("div"); bg.className = "sheetbg";
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Keyboard shortcuts"><div class="t" style="font-size:17px">Keyboard shortcuts</div>
+    <div class="keys">${KEYS.map(([k, what]) => `<kbd>${esc(k)}</kbd><span>${esc(what)}</span>`).join("")}</div>
+    <div class="acts" style="margin-top:14px"><button class="ok">Got it</button></div></div>`;
+  document.body.append(bg);
+  const close = () => bg.remove();
+  bg.onclick = (e) => { if (e.target === bg || e.target.closest(".ok")) close(); };
+  bg.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "?" || e.key === "Enter") { e.preventDefault(); close(); } });
+  bg.querySelector(".ok").focus();
+}
+// what a key does here, or null: "tab:<n>", "week", "refresh", "help", "back"
+function keyAction(key, { full = false } = {}) {
+  if (key === "Escape") return full ? "back" : null;
+  if (/^[1-9]$/.test(key)) return "tab:" + key;
+  if (key === "?") return "help";
+  const k = key.length === 1 ? key.toLowerCase() : "";
+  if (k === "r") return "refresh";
+  if (k === "w") return full ? null : "week";   // not over a workout or pool session (opening the week would end it)
+  return null;
+}
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || busyTyping() || e.target.closest?.(".sheetbg") || $(".sheetbg")) return;
+  const a = keyAction(e.key, { full: !!fullEl }); if (!a) return;
+  if (a.startsWith("tab:")) { const b = document.querySelectorAll("nav button[data-tab]")[+a.slice(4) - 1]; if (!b) return; b.click(); scrollTo(0, 0); }
+  else if (a === "week") OPEN.week();
+  else if (a === "refresh") reload(true);
+  else if (a === "help") keyHelp();
+  else if (a === "back") closeFull();
+  e.preventDefault();
+});
+// the shortcut in each tab's and button's tooltip (desktop), once the Golf tab has been added
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("nav button[data-tab]").forEach((b, i) => { if (i < 9) b.title = `${b.textContent.trim()} (${i + 1})`; });
+  $("#refresh").title = "Refresh (R)";
+});
 
 // ============ boot ============
 function setup(msg) { const s = $("#setup"); s.classList.remove("hide"); s.innerHTML = `<div class="t">Almost there</div><div class="desc">${esc(msg)}</div>`; }
@@ -1823,7 +1918,7 @@ const slimEv = (e) => { const o = {}; for (const k of EV_KEEP) if (e?.[k] !== un
 const slimMap = (m) => Object.fromEntries(Object.entries(m || {}).map(([k, e]) => [k, slimEv(e)]));
 let snapAt = 0;           // when the copy on screen was saved (0 once live data is up)
 function snapSave(at = Date.now()) {
-  const full = { v: 1, at, EV: EV.map(slimEv), LOGS: slimMap(LOGS), WATCH: { price: WATCH.price.map(slimEv), show: WATCH.show.map(slimEv) }, NOTES: NOTES.map(slimEv) };
+  const full = { v: 1, at, EV: EV.map(slimEv), LOGS: slimMap(LOGS), WATCH: { price: WATCH.price.map(slimEv), show: WATCH.show.map(slimEv) }, NOTES: NOTES.map(slimEv), PAYM: PAYM.map(slimEv) };
   // too big for this device's storage: keep today's events without the long logs; failing that, keep nothing stale
   for (const v of [full, { ...full, LOGS: {} }]) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(v)); return true; } catch {} }
   try { localStorage.removeItem(SNAP_KEY); } catch {}
@@ -1837,7 +1932,7 @@ function snapRead(now = Date.now()) {
 function snapShow() {
   if (lastLoad) return false;
   const v = snapRead(); if (!v) return false;
-  EV = v.EV; LOGS = v.LOGS || {}; WATCH = { price: v.WATCH?.price || [], show: v.WATCH?.show || [] }; NOTES = v.NOTES || []; snapAt = v.at;
+  EV = v.EV; LOGS = v.LOGS || {}; WATCH = { price: v.WATCH?.price || [], show: v.WATCH?.show || [] }; NOTES = v.NOTES || []; PAYM = v.PAYM || []; snapAt = v.at;
   renderAll(); freshLine();
   if (loadFail && navigator.onLine === false) $("#setup").classList.add("hide");   // offline: the header says so
   return true;
