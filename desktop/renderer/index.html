@@ -43,6 +43,21 @@
   .stat b{display:block;font:700 22px/1 "Barlow Condensed";color:var(--acc)}
   .stat small{color:var(--mute);font-size:11px;text-transform:uppercase}
   .empty{color:var(--mute);font-size:13.5px;padding:4px 2px}
+  .prac .pweek{display:flex;gap:5px;margin:10px 0 2px}
+  .prac .pweek span{flex:1;text-align:center;font-size:11.5px;font-weight:700;padding:5px 0;border-radius:6px;background:var(--panel2);color:var(--mute);border:1.5px solid transparent}
+  .prac .pweek span.on{background:var(--good);color:#06281a}
+  .prac .pweek span.now{border-color:var(--acc)}
+  .prac .pbars{display:flex;align-items:flex-end;gap:5px;height:44px;margin:12px 0 2px}
+  .prac .pbars i{flex:1;background:var(--acc);opacity:.55;border-radius:3px 3px 0 0;min-height:3px}
+  .prac .pbars i.now{opacity:1} .prac .pbars i.zero{background:var(--line);opacity:1}
+  .prac .pnums{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .prac .pnums div{background:var(--panel2);border-radius:10px;padding:7px 9px}
+  .prac .pnums b{font-size:17px} .prac .pnums small{display:block;color:var(--mute);font-size:11.5px}
+  .prac .pnums .up{color:var(--good);font-size:11px} .prac .pnums .dn{color:var(--bad);font-size:11px}
+  .prac .prot{display:flex;gap:4px;margin-top:10px}
+  .prac .prot span{flex:1;min-width:0;text-align:center;font-size:12px;font-weight:700;padding:5px 2px;border-radius:6px;background:var(--panel2);color:var(--mute)}
+  .prac .prot span small{display:block;font-weight:400;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .prac .prot span.dn{color:var(--good)} .prac .prot span.on{background:var(--acc);color:var(--btn-ink,#0b1d38)}
   .bulk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:0 2px;color:var(--mute);font-size:13.5px}
   .bulk button{flex:none;white-space:nowrap}
   .err{color:var(--bad);font-size:13px}
@@ -876,6 +891,48 @@ function rot(logTitle, counterRe, cycle, names) {
   const last = (d.split("\n").filter(l => /^\d{4}-\d{2}-\d{2}:/.test(l)).pop() || "").trim();
   return { n, sessions, last, next: names[(n - 1) % cycle], log: lg };
 }
+// ---- practice progress (ski workouts, pool sessions): this week, weeks in a row, the last 8 weeks; pool numbers ----
+// Same rules as Android's Practice.kt. Log lines start "YYYY-MM-DD:"; weeks run Monday to Sunday.
+const dayNum = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
+function practice(desc, t) {
+  const T = dayNum(t), mon = T - (new Date(T * 864e5).getUTCDay() + 6) % 7;
+  const days = [...new Set(String(desc || "").split("\n").map(l => (l.match(/^\s*(\d{4}-\d{2}-\d{2}):/) || [])[1]).filter(Boolean))].map(dayNum).filter(d => d <= T).sort((a, b) => a - b);
+  const wk = (d) => Math.floor((d - mon) / 7), has = new Set(days.map(wk));
+  const week = [0, 1, 2, 3, 4, 5, 6].map(i => days.includes(mon + i));
+  const weeks8 = Array(8).fill(0); days.forEach(d => { const w = wk(d); if (w > -8) weeks8[7 + w]++; });
+  let streak = 0; for (let w = has.has(0) ? 0 : -1; has.has(w); w--) streak++;
+  return { days: days.length, week, thisWeek: week.filter(Boolean).length, todayIdx: T - mon, streak, weeks8, best: Math.max(0, ...weeks8), ago: days.length ? T - days.at(-1) : null };
+}
+// numbers from "practiced pool: won 3 of 5 games, 4 makeable misses, 2 leaves within a foot, 1 breaks with a ball made"
+function poolNums(desc) {
+  const n = (l, re) => { const m = l.match(re); return m ? +m[1] : null; };
+  const rows = String(desc || "").split("\n").filter(l => /^\s*\d{4}-\d{2}-\d{2}:/.test(l)).map(l => {
+    const w = l.match(/\bwon\s+(\d+)\s*(?:of|out of|\/)\s*(\d+)/i) || l.match(/\b(\d+)\s*(?:of|\/)\s*(\d+)\s+games?\b/i);
+    return { won: w ? +w[1] : null, played: w ? +w[2] : null, misses: n(l, /\b(\d+)\s+(?:makeable\s+)?(?:shots?\s+)?miss/i), leaves: n(l, /\b(\d+)\s+leaves?\b/i), breaks: n(l, /\b(\d+)\s+breaks?\b/i) };
+  });
+  // each number over the last 5 sessions that have it, against the 5 before those (a session with no numbers doesn't count)
+  const pair = (k, f) => { const has = rows.filter(r => r[k] !== null), a = has.slice(-5), b = has.slice(-10, -5); return { now: a.length ? f(a) : null, was: b.length ? f(b) : null }; };
+  const win = (rs) => Math.round(100 * rs.reduce((t, r) => t + r.won, 0) / Math.max(1, rs.reduce((t, r) => t + r.played, 0)));
+  const avg = (k) => (rs) => Math.round(10 * rs.reduce((t, r) => t + r[k], 0) / rs.length) / 10;
+  return { win: pair("played", win), misses: pair("misses", avg("misses")), leaves: pair("leaves", avg("leaves")), breaks: pair("breaks", avg("breaks")) };
+}
+const agoText = (n) => n === null ? "–" : n === 0 ? "today" : n === 1 ? "yesterday" : n + "d ago";
+// the card: the rotation (done / up next), this week's days, the streak and the last 8 weeks
+function practiceCard(P, o) {
+  const DOW = ["M", "T", "W", "T", "F", "S", "S"], max = Math.max(1, P.best);
+  const rot = o.names.map((x, i) => `<span class="${i + 1 < o.n ? "dn" : i + 1 === o.n ? "on" : ""}" title="${esc(x)}">${i + 1 < o.n ? "✓" : i + 1}<small>${esc(x)}</small></span>`).join("");
+  const nums = (o.nums || []).filter(x => x.now !== null);
+  // ▲ / ▼ = the number went up / down; green when that's better (fewer misses is better), red when worse
+  const arrow = (x) => x.was === null || x.now === x.was ? "" : ` <span class="${(x.now > x.was) === !x.lower ? "up" : "dn"}" aria-label="${(x.now > x.was) === !x.lower ? "better" : "worse"}">${x.now > x.was ? "▲" : "▼"}</span>`;
+  return `<div class="card prac" aria-label="${esc(o.what)} progress">
+    <div class="stat"><div><b>${P.thisWeek}</b><small>this week</small></div><div><b>${P.streak}</b><small>${P.streak === 1 ? "week" : "weeks"} in a row</small></div><div><b style="font-size:19px">${agoText(P.ago)}</b><small>last ${esc(o.unit)}</small></div></div>
+    <div class="pweek" aria-label="This week: ${P.thisWeek} of 7 days">${DOW.map((d, i) => `<span class="${P.week[i] ? "on" : ""}${i === P.todayIdx ? " now" : ""}">${d}</span>`).join("")}</div>
+    ${nums.length ? `<div class="pnums">${nums.map(x => `<div><b>${x.now}${x.pct ? "%" : ""}${arrow(x)}</b><small>${esc(x.label)}${x.was !== null ? ` · was ${x.was}${x.pct ? "%" : ""}` : ""}</small></div>`).join("")}</div><div class="when">Last 5 sessions${nums.some(x => x.was !== null) ? " vs the 5 before" : ""}</div>` : ""}
+    ${P.days ? `<div class="pbars" aria-label="${esc(o.what)} per week, last 8 weeks">${P.weeks8.map((c, i) => `<i style="height:${c ? 12 + 88 * c / max : 4}%" class="${i === 7 ? "now" : ""}${c ? "" : " zero"}" title="${c}"></i>`).join("")}</div>
+    <div class="when">Last 8 weeks${P.best ? ` · best week ${P.best}` : ""} · ${plural(P.days, o.unit)} logged</div>` : ""}
+    <div class="prot" aria-label="Rotation: ${o.n} of ${o.names.length} up next">${rot}</div>
+    ${P.days ? "" : `<div class="when" style="margin-top:6px">${esc(o.empty)}</div>`}</div>`;
+}
 const SKI_NAMES = ["Leg strength", "Single-leg and balance", "Core", "Power", "Ski-stance endurance", "Mobility and recovery"];
 const POOL_NAMES = ["Pre-shot routine", "Cue ball control", "Reading the table", "Safeties", "The break", "Running out"];
 const BET_NAMES = ["Implied probability and removing the vig", "Expected value", "Closing line value", "Line shopping", "Variance and sample size", "Kelly and fractional Kelly", "Bankroll and unit sizing", "Sharp vs. soft books and limits", "Reading line moves", "NFL key numbers and half points", "NHL: goalies, puck lines, totals", "Table tennis markets", "Correlation and same-game parlays", "Player props", "Building a simple model", "Testing a model", "Hedging math", "Promos and boosts", "Tracking and review", "Discipline, tilt, and stop rules"];
@@ -900,6 +957,8 @@ function renderSki() {
       ${w.last ? `<div class="when" style="margin-top:8px">Last: ${esc(w.last.replace(/\(Pocket ID.*$/, ""))}</div>` : ""}
       <div class="figrow">${SKI_PLANS[skiNum() - 1].moves.map(m => `<div>${figHTML(quiet && m.quiet ? m.quiet : m.name)}${esc(quiet && m.quiet ? m.quiet : m.name)}</div>`).join("")}</div>
       <div class="acts"><button data-open="ski">Start workout</button><button class="g" data-cmd="skidone">I did it</button></div></div>`)
+    + section("Workout streak", practiceCard(practice(w.log?.description, t), { what: "Workouts", unit: "workout", n: skiNum(), names: SKI_NAMES,
+      empty: "Tap \"I did it\" after a workout and this week's days, your streak and the last 8 weeks fill in here." }))
     + section("Ski days · 2026-27", ikonCard())
     + section("Weekend outlook", outlook ? card(outlook) : `<div class="empty">Posts Thursdays at 4:37 PM (Nov–Apr).</div>`, askBtn("Where should I ski this weekend? Use my weekend outlook and powder alerts.", "Ask Claude"))
     + live
@@ -947,6 +1006,9 @@ function renderPool() {
       <div class="desc"><b>CUE:</b> ${esc(POOL_PLANS[poolNum() - 1].cue)}</div>
       <div class="acts"><button data-open="pool">Start session</button><button class="g" data-cmd="poolnights">Set pool nights</button></div></div>`,
       askBtn("Based on my pool log, what should I focus on next session and why?", "Ask Claude"))
+    + section("Your progress", practiceCard(practice(P.log?.description, t), { what: "Pool sessions", unit: "session", n: poolNum(), names: POOL_NAMES,
+      nums: (({ win, misses, leaves, breaks }) => [{ ...win, label: "games won", pct: true }, { ...misses, label: "misses / session", lower: true }, { ...leaves, label: "leaves / session" }, { ...breaks, label: "breaks made / session" }])(poolNums(P.log?.description)),
+      empty: "Log a session with your games and misses and your win rate and trend show up here." }))
     + section("Recent sessions", recent.length ? `<div class="card"><div class="desc">${fmtDesc(recent.map(l => "- " + l.replace(/\(Pocket ID.*$/, "")).join("\n"))}</div></div>` : "",
       `<button class="l" data-cmd="pooldone" aria-label="Log a pool session">+ Log</button>`,
       emptyMsg("No sessions logged yet. After you play, log your games, misses and notes and your last five sessions show up here.", cmdBtn("pooldone", "Log a session")));
