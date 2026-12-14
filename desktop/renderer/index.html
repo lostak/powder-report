@@ -166,6 +166,11 @@
   @keyframes flash{0%,35%{box-shadow:0 0 0 2px var(--acc)}100%{box-shadow:0 0 0 2px transparent}}
   .nextup{margin:-2px 4px 4px;font-size:12.5px}
   .nextup b{color:var(--ink);font-weight:600}
+  button.nextup{display:block;width:calc(100% - 8px);text-align:left;background:none;box-shadow:none;border-radius:6px;padding:2px 0;color:var(--mute);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  button.nextup .until{color:var(--acc);font-weight:700}
+  .nowline{display:flex;align-items:center;gap:8px;margin:2px 2px 10px;color:var(--acc);font-size:12px;font-weight:700;letter-spacing:.02em}
+  .nowline::before,.nowline::after{content:"";height:1.5px;background:var(--acc);opacity:.55;flex:1}
+  .nowline::before{flex:0 0 10px}
   .chips{display:flex;gap:6px;flex-wrap:wrap}
   .chips button{background:var(--panel2);color:var(--ink);border-radius:99px;padding:7px 12px;font-size:13px}
   .chips button[aria-pressed="true"]{background:var(--btn);color:#fff}
@@ -436,7 +441,9 @@ const latest = (k, pred = () => true) => of(k).filter(pred).sort((a, b) => evSta
 const onDay = (e, d) => evDate(e) === d;
 
 // ============ writes ============
-async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", note = "" }) {
+// fields: { label, type, ph, value, options, min, required, go }; a chips field with go: true sends the sheet on a tap.
+// check(vals): an error message keeps the sheet open (a toast says why), "" lets it close
+async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", note = "", check = null }) {
   return new Promise(res => {
     const bg = document.createElement("div"); bg.className = "sheetbg";
     bg.innerHTML = `<div class="sheet"><div class="t" style="font-size:17px">${esc(heading)}</div>
@@ -444,7 +451,7 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
       ${fields.map((f, i) => `<label>${esc(f.label)}</label>${f.type === "textarea" ? `<textarea data-i="${i}" placeholder="${esc(f.ph || "")}">${esc(f.value || "")}</textarea>`
         : f.type === "select" ? `<select data-i="${i}">${f.options.map(o => `<option>${esc(o)}</option>`).join("")}</select>`
         : f.type === "chips" ? `<div class="chips" data-i="${i}" role="group" aria-label="${esc(f.label)}">${f.options.map(o => `<button type="button" data-chip="${esc(o.value)}" aria-pressed="${o.value === f.value}">${esc(o.label)}</button>`).join("")}</div>`
-        : `<input data-i="${i}" type="${f.type || "text"}" placeholder="${esc(f.ph || "")}" value="${esc(f.value || "")}">`}`).join("")}
+        : `<input data-i="${i}" type="${f.type || "text"}" placeholder="${esc(f.ph || "")}" value="${esc(f.value || "")}"${f.min ? ` min="${esc(f.min)}"` : ""}>`}`).join("")}
       ${note ? `<div class="note">${esc(note)}</div>` : ""}
       <div class="acts" style="margin-top:14px"><button class="ok">${esc(ok)}</button><button class="g no">Cancel</button></div></div>`;
     document.body.append(bg);
@@ -455,6 +462,7 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
       const c = e.target.closest("[data-chip]"); if (!c) return;            // chips: pick one, tap again to clear
       const on = c.getAttribute("aria-pressed") !== "true";
       c.parentNode.querySelectorAll("[data-chip]").forEach(x => x.setAttribute("aria-pressed", String(x === c && on)));
+      if (on && fields[+c.parentNode.dataset.i]?.go) bg.querySelector(".ok").click();
     };
     // phone keyboards: "Go" on a one-line field sends it; Escape cancels (desktop)
     bg.addEventListener("keydown", (e) => {
@@ -465,6 +473,7 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
     bg.querySelector(".ok").onclick = () => {
       const vals = fields.map((f, i) => valOf(f, bg.querySelector(`[data-i="${i}"]`)));
       if (fields.some((f, i) => f.required && !vals[i])) { toast("Fill in the required field."); return; }
+      const bad = check?.(vals); if (bad) { toast(bad); return; }
       done(vals);
     };
     bg.querySelector("[data-i]")?.focus();
@@ -580,9 +589,28 @@ function snoozeTimes(e, n = 1) {
   const s0 = evStart(e), dur = Math.max(0, new Date(e.end?.dateTime || s0) - s0), s1 = denverAt(day + "T" + localISO(s0).slice(11));
   return { start: { dateTime: s1.toISOString() }, end: { dateTime: new Date(+s1 + dur).toISOString() } };
 }
-function snooze(e) {
+// n days from today in words: "tomorrow", then "Wed, Dec 16"
+const dayWords = (n) => n === 1 ? "tomorrow" : new Date(plusDay(today(), n) + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+function snooze(e, n = 1) {
   if (!e) return;
-  return quickWrite(e, snoozeTimes(liveEv(e)), `Moved “${short(nice(e))}” to tomorrow.`);
+  return quickWrite(e, snoozeTimes(liveEv(e), n), `Moved “${short(nice(e))}” to ${dayWords(n)}.`);
+}
+// ---- "Later": a day past tomorrow, one tap on a day chip (or a date), same time of day, with Undo ----
+// whole days from today to a YYYY-MM-DD
+const daysFromToday = (ymd) => Math.round((Date.parse(ymd + "T12:00:00Z") - Date.parse(today() + "T12:00:00Z")) / 864e5);
+// the six days after tomorrow by name ("Wed 16" … the same weekday next week), then two weeks out
+const LATER_DAYS = [2, 3, 4, 5, 6, 7, 14];
+const laterChips = () => LATER_DAYS.map(n => { const d = new Date(plusDay(today(), n) + "T12:00:00Z");
+  return { label: n === 14 ? "In 2 weeks" : d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) + " " + d.getUTCDate(), value: String(n) }; });
+// the day the sheet's answer means (a tapped chip wins over the date box), or null
+const laterDays = ([chip, date]) => { const n = chip ? +chip : date ? daysFromToday(date) : NaN; return n >= 1 ? n : null; };
+async function later(e) {
+  if (!e) return; const x = liveEv(e);
+  const v = await confirmSheet({ heading: `Move “${short(nice(x))}” to…`, ok: "Move",
+    fields: [{ label: "Day", type: "chips", options: laterChips(), go: true }, { label: "Or pick a date", type: "date", min: plusDay(today(), 1) }],
+    note: x.start?.dateTime ? `Keeps its time (${WHEN_TIME.format(evStart(x))}).` : "Stays an all-day item.",
+    check: (v) => laterDays(v) ? "" : v[1] ? "Pick a day after today." : "Tap a day or pick a date." });
+  if (v) return snooze(e, laterDays(v));
 }
 // "All to tomorrow" on Overdue: every overdue item at once, one Undo for the lot
 function snoozeAll(list) {
@@ -637,8 +665,8 @@ let OLD_NOTICES = [], OVERDUE = [];
 const SOON_LABEL = { pay: "bill", ret: "return", travel: "trip", appt: "appt", renewal: "renewal", yearly: "date", expires: "expires", upkeep: "upkeep" };
 const soonDay = (e) => { const d = evDate(e); return d === localDate(addDays(1)) ? "Tmrw" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }); };
 const doneActs = [{ act: "done", label: "Done", cls: "" }, { act: "drop", label: "Drop" }];
-// Today and Overdue reminders can also wait a day
-const snoozeActs = [doneActs[0], { act: "snooze", label: "Tomorrow", aria: "Move to tomorrow" }, doneActs[1]];
+// Today and Overdue reminders can also wait a day, or longer ("Later" picks the day)
+const snoozeActs = [doneActs[0], { act: "snooze", label: "Tomorrow", aria: "Move to tomorrow" }, { act: "later", label: "Later", aria: "Move to a later day" }, doneActs[1]];
 
 // ---- Admin tab: how far off each deadline is, and a summary row at the top ----
 // whole days from today to the event's day (negative = already past)
@@ -666,6 +694,32 @@ function adminGlance(g) {
   return tileRow(items, "Admin at a glance") + (next ? `<div class="when nextup">Next up: <b>${esc(nice(next))}</b> · ${esc(dueText(next))}</div>` : "");
 }
 
+// ---- Today: what's next, and where "now" falls in today's list ----
+// all-day items first (they cover the whole day), then by time
+const dayOrder = (a, b) => (a.start?.date ? 0 : +evStart(a)) - (b.start?.date ? 0 : +evStart(b));
+// a timed item still ahead (or started under 10 minutes ago: "now")
+const ahead = (e, now) => !!e.start?.dateTime && +evStart(e) >= now - 10 * 60e3;
+// "now", "in 45 min", "in 1 h 20 min", "in 4 h"
+const untilText = (ms) => { const m = Math.round(ms / 60e3); if (m <= 0) return "now"; if (m < 60) return `in ${m} min`;
+  if (m >= 180) return `in ${Math.round(m / 60)} h`; const h = Math.floor(m / 60), r = m % 60; return `in ${h} h${r ? ` ${r} min` : ""}`; };
+// the line under the tiles: the next timed thing today and how long until it; a tap lands on its card
+function nextUpLine(list, now = Date.now()) {
+  const e = list.find(x => ahead(x, now)); if (!e) return "";
+  return `<button class="nextup go" data-land="${esc(e.id)}" data-at="${+evStart(e)}" aria-label="Next up: ${esc(nice(e))} at ${esc(WHEN_TIME.format(evStart(e)))}, show it">Next up: <b>${esc(nice(e))}</b> · ${esc(WHEN_TIME.format(evStart(e)))} · <span class="until">${esc(untilText(+evStart(e) - now))}</span></button>`;
+}
+// today's cards with a "Now" line between what's past and what's still ahead (only when something timed is behind you)
+function todayCards(list, now = Date.now()) {
+  let i = list.findIndex(x => ahead(x, now)); if (i < 0) i = list.length;
+  const cards = list.map(e => card(e, { acts: snoozeActs }));
+  if (list.slice(0, i).some(x => x.start?.dateTime)) cards.splice(i, 0, `<div class="nowline" role="separator" aria-label="Now"><span>Now · ${esc(WHEN_TIME.format(now))}</span></div>`);
+  return cards.join("");
+}
+// both stay current between loads (a reload redraws the tab every 5 minutes)
+function tickNow(now = Date.now()) {
+  document.querySelectorAll("#tab-today .nextup[data-at] .until").forEach(s => { s.textContent = untilText(+s.parentNode.dataset.at - now); });
+  document.querySelectorAll("#tab-today .nowline span").forEach(s => { s.textContent = "Now · " + WHEN_TIME.format(now); });
+}
+
 // two or more overdue: how many and how late the oldest is, and one tap to move them all to tomorrow (one Undo)
 const overdueBulk = (list) => list.length < 2 ? "" : `<div class="bulk"><span>${list.length} items · oldest ${esc(dueText(list[0]))}</span>
   <button class="g" data-cmd="snoozeall" aria-label="Move all ${list.length} overdue items to tomorrow">All to tomorrow</button></div>`;
@@ -675,7 +729,7 @@ function renderToday() {
   const todos = of("todo").filter(e => !isDone(e) && /☐/.test(e.description || "") && evDate(e) <= localDate(addDays(1)));
   const ALERTK = ["alert", "powder", "tickets", "prices", "shows"];
   const alerts = EV.filter(e => ALERTK.includes(kindOf(e)) && !isDone(e) && Date.now() - new Date(e.created || evStart(e)) < 48 * 3600e3);
-  const reminders = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !alerts.includes(e) && !isDone(e) && onDay(e, t)).sort((a, b) => evStart(a) - evStart(b));
+  const reminders = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !alerts.includes(e) && !isDone(e) && onDay(e, t)).sort(dayOrder);
   const overdueAll = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && !isDone(e) && evDate(e) < t && kindOf(e) !== "yearly").sort((a, b) => evStart(a) - evStart(b));
   // read-once notices (picks reviews, weekly recaps) older than yesterday fold into one card instead of a wall of "overdue"
   const yest = localDate(addDays(-1));
@@ -691,11 +745,11 @@ function renderToday() {
   const reset = latest("reset");
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
   $("#tab-today").innerHTML =
-    glance({ alerts: alerts.length, today: reminders.length, todos: todos.reduce((k, e) => k + (String(e.description || "").match(/☐/g) || []).length, 0), overdue: overdue.length, soon: soon.length })
+    glance({ alerts: alerts.length, today: reminders.length, todos: todos.reduce((k, e) => k + (String(e.description || "").match(/☐/g) || []).length, 0), overdue: overdue.length, soon: soon.length }) + nextUpLine(reminders)
     + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(n.summary.replace(/^Claude:?\s*/i, ""))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
-    + section("Today", reminders.map(e => card(e, { acts: snoozeActs })).join(""), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
+    + section("Today", todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + (soon.length ? section("Next 3 days", `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = /^Personal: ⛳ tee time/.test(title(e)), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}" data-ev="${esc(e.id)}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, ""))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
@@ -1463,6 +1517,7 @@ const ACTS = {
   done: (e, label) => markDone(e, "done", label),
   drop: (e) => markDone(e, "dropped"),
   snooze: (e) => snooze(e),
+  later: (e) => later(e),
   dropstale: async (e) => { const v = await confirmSheet({ heading: "Drop stale items", body: "Drops the stale items numbered in your Sunday reset.", fields: [{ label: "Which numbers (blank = all)", ph: "1 and 3" }], ok: "Drop" }); if (v) queue("drop stale" + (v[0] ? " " + v[0] : "")); },
   stopshow: async (e) => { const name = title(e).replace(/^Show watch:\s*/, ""); if (await confirmSheet({ heading: `Stop watching ${name}?`, ok: "Stop" })) queue("stop show watch " + name); },
   stopprice: async (e) => { const name = title(e).replace(/^Price watch:\s*/, "").replace(/ – (target|any).*$/, ""); if (await confirmSheet({ heading: `Stop watching ${name}?`, ok: "Stop" })) queue("stop watching " + name); },
@@ -1477,6 +1532,7 @@ document.addEventListener("click", (ev) => {
   if (b.dataset.todo) return toggleTodo(REG[b.dataset.todo], +b.dataset.i);
   if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.(b.dataset.arg);
   if (b.dataset.jump) { const h = [...(b.closest("section") || $("#tab-today")).querySelectorAll("h2")].find(h => h.firstElementChild?.textContent === b.dataset.jump); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
+  if (b.dataset.land) return landOn("today", b.dataset.land);
   if (b.dataset.goto) { document.querySelector(`nav button[data-tab="${b.dataset.goto}"]`)?.click(); scrollTo(0, 0);
     // a "Next 3 days" row lands on its own card (with its Paid / Done buttons), not just the top of the tab
     if (b.dataset.ev) landOn(b.dataset.goto, b.dataset.ev);
@@ -1746,7 +1802,7 @@ window.addEventListener("focus", () => maybeReload(60e3));
 window.addEventListener("pageshow", () => maybeReload(60e3));
 window.addEventListener("online", () => { freshLine(); maybeReload(0); });
 window.addEventListener("offline", freshLine);
-setInterval(() => { maybeReload(5 * 60e3); freshLine(); }, 60e3);
+setInterval(() => { maybeReload(5 * 60e3); freshLine(); tickNow(); }, 60e3);
 $("#refresh").onclick = () => reload(true);
 freshLine();
 if (TABS[location.hash.slice(1)]) document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`).click(); else renderSugs();
