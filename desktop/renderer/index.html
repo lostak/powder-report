@@ -595,7 +595,7 @@ function snooze(e, n = 1) {
   if (!e) return;
   return quickWrite(e, snoozeTimes(liveEv(e), n), `Moved “${short(nice(e))}” to ${dayWords(n)}.`);
 }
-// ---- "Later": a day past tomorrow, one tap on a day chip (or a date), same time of day, with Undo ----
+// ---- "Later": an hour or three, tonight, a day past tomorrow (one tap on a chip) or a date, with Undo ----
 // whole days from today to a YYYY-MM-DD
 const daysFromToday = (ymd) => Math.round((Date.parse(ymd + "T12:00:00Z") - Date.parse(today() + "T12:00:00Z")) / 864e5);
 // the six days after tomorrow by name ("Wed 16" … the same weekday next week), then two weeks out
@@ -604,13 +604,34 @@ const laterChips = () => LATER_DAYS.map(n => { const d = new Date(plusDay(today(
   return { label: n === 14 ? "In 2 weeks" : d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) + " " + d.getUTCDate(), value: String(n) }; });
 // the day the sheet's answer means (a tapped chip wins over the date box), or null
 const laterDays = ([chip, date]) => { const n = chip ? +chip : date ? daysFromToday(date) : NaN; return n >= 1 ? n : null; };
+// "Later today" for a timed item: in 1 hour, in 3 hours (on the next 5-minute mark) and 7 PM tonight when that's at least
+// half an hour after the 3-hour one; only times that are still today. value = the new start (ISO)
+function laterTodayChips(now = Date.now()) {
+  const t = localDate(new Date(now)), up5 = (ms) => Math.ceil(ms / 3e5) * 3e5;
+  const out = [[1, "In 1 hour"], [3, "In 3 hours"]].map(([h, label]) => ({ label, value: new Date(up5(now + h * 3600e3)).toISOString() }));
+  const eve = denverAt(t + "T19:00:00");
+  if (+eve - 30 * 60e3 >= Date.parse(out[1].value)) out.push({ label: "7 PM tonight", value: eve.toISOString() });
+  return out.filter(c => localDate(new Date(c.value)) === t);
+}
+// a timed event starting at `at` instead, its length kept
+function timesAt(e, at) { const s0 = evStart(e), dur = Math.max(0, new Date(e.end?.dateTime || s0) - s0);
+  return { start: { dateTime: at.toISOString() }, end: { dateTime: new Date(+at + dur).toISOString() } }; }
+function moveAt(e, at) {
+  if (!e) return;
+  return quickWrite(e, timesAt(liveEv(e), at), `Moved “${short(nice(e))}” to ${WHEN_TIME.format(at)}.`);
+}
 async function later(e) {
   if (!e) return; const x = liveEv(e);
+  const hours = x.start?.dateTime ? laterTodayChips() : [];
+  // the answer as [later-today chip, day chip, date] whether or not the sheet had the later-today row
+  const pick = (v) => hours.length ? v : ["", ...v];
   const v = await confirmSheet({ heading: `Move “${short(nice(x))}” to…`, ok: "Move",
-    fields: [{ label: "Day", type: "chips", options: laterChips(), go: true }, { label: "Or pick a date", type: "date", min: plusDay(today(), 1) }],
-    note: x.start?.dateTime ? `Keeps its time (${WHEN_TIME.format(evStart(x))}).` : "Stays an all-day item.",
-    check: (v) => laterDays(v) ? "" : v[1] ? "Pick a day after today." : "Tap a day or pick a date." });
-  if (v) return snooze(e, laterDays(v));
+    fields: [...(hours.length ? [{ label: "Later today", type: "chips", options: hours, go: true }] : []),
+      { label: "Another day", type: "chips", options: laterChips(), go: true }, { label: "Or pick a date", type: "date", min: plusDay(today(), 1) }],
+    note: x.start?.dateTime ? `On another day it keeps its time (${WHEN_TIME.format(evStart(x))}).` : "Stays an all-day item.",
+    check: (v) => { const [h, d, date] = pick(v); return h || laterDays([d, date]) ? "" : date ? "Pick a day after today." : hours.length ? "Tap a time or a day, or pick a date." : "Tap a day or pick a date."; } });
+  if (!v) return; const [h, d, date] = pick(v);
+  return h ? moveAt(e, new Date(h)) : snooze(e, laterDays([d, date]));
 }
 // "All to tomorrow" on Overdue: every overdue item at once, one Undo for the lot
 function snoozeAll(list) {
