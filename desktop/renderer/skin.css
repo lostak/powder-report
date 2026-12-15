@@ -57,6 +57,8 @@ header .sub .saved { font-style: italic; }
 header .sub .st { display: block; margin-top: 2px; }
 .netbar { border-left: 4px solid var(--gold); font-size: 14px; color: var(--desc, var(--ink)); }
 .netbar b { color: var(--ink); }
+.netbar.fail { border-left-color: var(--bad); }
+.netbar button { margin-left: 4px; padding: 4px 12px; font-size: 13px; border-radius: 999px; }
 header .sub .stale { color: var(--gold); font-weight: 700; }
 header #refresh.spin:disabled { opacity: 1; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

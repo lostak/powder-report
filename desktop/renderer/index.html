@@ -1927,6 +1927,15 @@ function calErr(e) {
     default: return "Couldn't load your calendar" + (e?.message ? `: ${e.message}` : ".");
   }
 }
+// why the calendar couldn't be read, for the banner over the copy still on screen: what to do, without "tap ↻"
+// (the banner has its own Try again button); an unknown error gives its own message
+function calWhy(e) {
+  if (!e) return "";
+  const known = ["server_not_connected", "selection_required", "needs_reauth", "not_in_manifest", "approval_required", "consent_required", "server_unavailable"].includes(e?.code);
+  if (known) return calErr(e).replace(/\s*\(tap ↻[^)]*\)/i, "").replace(/\s*Tap ↻ to retry\.?$/i, "");
+  const m = String(e?.message || e || "").trim().replace(/[.\s]+$/, "");
+  return /timed out/i.test(m) ? "It didn't answer within 2 minutes." : m ? `The calendar said: “${m.length > 90 ? m.slice(0, 89) + "…" : m}”.` : "";
+}
 // ---- keeping every view current ----
 // Phones and desktops keep this page open for days, so it reloads the calendar by itself: when you come back to it,
 // every 5 minutes while it's on screen, and at midnight. Each load bypasses the connector cache. The header always
@@ -1949,24 +1958,27 @@ function statusLine(s) {
   const now = s.now || Date.now(), live = s.at ? WHEN_TIME.format(new Date(s.at)) : "", saved = s.snapAt ? savedWhen(s.snapAt, now, s.narrow) : "";
   const shown = live || saved, tag = (cls, t) => s.narrow ? `<span class="st ${cls}">${t}</span>` : ` · <span class="${cls}">${t}</span>`;
   if (s.offline) return tag("stale", s.narrow ? "📴 offline" : `📴 offline${shown ? ", showing " + esc(shown) : ""}`);
-  if (s.fail) return tag("stale", s.narrow ? "⚠ couldn't refresh" : `⚠ couldn't refresh${shown ? ", showing " + esc(shown) : ""} – tap ↻`);
+  if (s.fail) return tag("stale", shown || s.narrow ? "⚠ couldn't refresh" : "⚠ couldn't refresh – tap ↻");   // the strip under the header says why and from when
   if (live) return s.narrow ? ` · ${esc(live)}` : ` · updated ${esc(live)}`;
   if (saved) return tag("saved", `saved ${esc(saved)}${s.loading && !s.narrow ? ", updating…" : ""}`);
   return s.loading ? (s.narrow ? "" : " · loading…") : "";
 }
-// offline: a strip under the header says what's on screen and that changes wait (writes are refused until you're back)
+// one strip under the header whenever the calendar can't be read and an older copy is on screen: offline (changes
+// wait until you're back), or online but the load failed (why, when the copy is from, and Try again). s.why: calWhy()
 function netBar(s) {
-  if (!s.offline) return "";
   const when = s.at ? WHEN_TIME.format(new Date(s.at)) : s.snapAt ? savedWhen(s.snapAt, s.now || Date.now()) : "";
-  return `<b>📴 You're offline.</b> ${when ? `Showing your calendar as of ${esc(when)}. ` : ""}Done, Paid and new reminders wait until you're back online; the page refreshes by itself then.`;
+  if (s.offline) return `<b>📴 You're offline.</b> ${when ? `Showing your calendar as of ${esc(when)}. ` : ""}Done, Paid and new reminders wait until you're back online; the page refreshes by itself then.`;
+  if (!s.fail || !when) return "";
+  return `<b>⚠ Couldn't reach your calendar.</b> ${s.why ? esc(s.why) + " " : ""}Showing your calendar as of ${esc(when)}; it keeps trying every 5 minutes.`
+    + ` <button data-retry ${s.loading ? "disabled" : ""}>${s.loading ? "Trying…" : "Try again"}</button>`;
 }
 function freshLine() {
   const narrow = innerWidth < 520;   // phones: "Thu, Dec 10 · 11:52 PM" fits on one line next to the header buttons
   const day = new Date().toLocaleDateString([], { timeZone: TZ, weekday: narrow ? "short" : "long", month: narrow ? "short" : "long", day: "numeric" });
   const el = $("#dateLine"); if (!el) return;
-  const st = { narrow, at: lastLoad, snapAt, loading, fail: !!loadFail, offline: navigator.onLine === false };
+  const st = { narrow, at: lastLoad, snapAt, loading, fail: !!loadFail, offline: navigator.onLine === false, why: calWhy(loadFail) };
   el.innerHTML = esc(day) + statusLine(st);
-  const bar = $("#netbar"), nb = netBar(st); if (bar) { bar.innerHTML = nb; bar.classList.toggle("hide", !nb); }
+  const bar = $("#netbar"), nb = netBar(st); if (bar) { bar.innerHTML = nb; bar.classList.toggle("hide", !nb); bar.classList.toggle("fail", !!nb && !st.offline); }
   el.title = loadFail ? (navigator.onLine === false ? "No connection. The page reloads by itself when you're back online." : calErr(loadFail))
     : snapAt ? "Showing the copy saved on this device while your calendar loads." : "";
 }
@@ -1996,7 +2008,7 @@ function snapShow() {
   const v = snapRead(); if (!v) return false;
   EV = v.EV; LOGS = v.LOGS || {}; WATCH = { price: v.WATCH?.price || [], show: v.WATCH?.show || [] }; NOTES = v.NOTES || []; PAYM = v.PAYM || []; snapAt = v.at;
   renderAll(); freshLine();
-  if (loadFail && navigator.onLine === false) $("#setup").classList.add("hide");   // offline: the header says so
+  if (loadFail) $("#setup").classList.add("hide");   // the strip under the header says why, over the copy
   return true;
 }
 // writes need the connection: say so up front instead of flashing a change that then bounces back
@@ -2012,7 +2024,8 @@ async function reload(refresh = true) {
     lastLoad = Date.now(); loadFail = null; snapAt = 0; $("#setup").classList.add("hide"); renderAll();
     setTimeout(() => snapSave(lastLoad), 0);   // after the paint: the next visit opens on this copy
     for (const f of AFTER_RELOAD) { try { await f(); } catch {} }
-  } catch (e) { loadFail = e; if (!lastLoad && !(snapAt && navigator.onLine === false)) setup(calErr(e)); if (navigator.onLine !== false && typeof appError === "function") appError("calendar load failed", e?.message || e); }
+    // a failed load: the setup card when there is nothing to show, else the strip under the header (netBar) over the copy
+  } catch (e) { loadFail = e; if (!lastLoad && !snapAt) setup(calErr(e)); if (navigator.onLine !== false && typeof appError === "function") appError("calendar load failed", e?.message || e); }
   finally { loading = false; $("#refresh").disabled = false; $("#refresh").classList.remove("spin"); freshLine(); if (again) { again = false; reload(true); } }
 }
 let loadedDay = new Date().toDateString();
@@ -2028,6 +2041,7 @@ window.addEventListener("online", () => { freshLine(); maybeReload(0); });
 window.addEventListener("offline", freshLine);
 setInterval(() => { maybeReload(5 * 60e3); freshLine(); tickNow(); }, 60e3);
 $("#refresh").onclick = () => reload(true);
+$("#netbar").addEventListener("click", (e) => { if (e.target.closest("[data-retry]")) reload(true); });
 freshLine();
 if (TABS[location.hash.slice(1)]) document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`).click(); else renderSugs();
 Object.keys(TABS).forEach(k => $("#tab-" + k).innerHTML = '<div class="empty" style="padding:20px 4px">Loading your calendar…</div>');

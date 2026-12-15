@@ -41,7 +41,14 @@
   .bh-trow .bh-pl{font-size:15px;white-space:nowrap}
   .bh-trow .bh-pl.live{color:var(--warn);font:700 12px/1.2 Inter,sans-serif}
   .bh-trow .bh-pl.later{color:var(--mute);font:600 12.5px/1.2 Inter,sans-serif}
-  .bh-tstat b.up{color:var(--good)!important} .bh-tstat b.dn{color:var(--bad)!important}`; document.head.append(st); })();
+  .bh-split{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .bh-side{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 12px;border-radius:12px;background:var(--panel2);color:var(--ink);box-shadow:inset 0 0 0 1.5px transparent;min-width:0;cursor:pointer;font:inherit}
+  .bh-side.on{box-shadow:inset 0 0 0 2px var(--acc,var(--btn))}
+  .bh-side .k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mute)}
+  .bh-side b{font:800 22px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--ink)} .bh-side b span{font-size:.85em}
+  .bh-side b .up{color:var(--good)} .bh-side b .dn{color:var(--bad)}
+  .bh-side small{font-size:12px;line-height:1.35;color:var(--mute)}
+  .bh-you{display:inline-block;font:700 10.5px/1 Inter,sans-serif;text-transform:uppercase;letter-spacing:.4px;padding:3px 6px;border-radius:99px;background:var(--good);color:#062a17;margin-right:6px;vertical-align:1px}`; document.head.append(st); })();
 
 const BH = { rows: {}, slips: [], loaded: false, filter: "all", sport: "all", view: "mine", all: false };
 // a bet counts as yours only when the log says you placed it, or it came from one of your slips
@@ -419,35 +426,58 @@ function bhDaySummary(rows, day, now) {
   // your money still riding: placed picks not graded yet, at your stake when you changed it
   const mineOpen = rows.filter(r => r.status === "pending" && bhMine(r) && r.date <= day);
   const riding = mineOpen.reduce((t, r) => t + (parseFloat(r.yStake) || r.stake$ || 0), 0);
-  return { day: bhStats(on), n: on.length, live, later, settled, week, yest, mineOpen: mineOpen.length, riding };
+  // what you bet today vs Claude's picks: your placed picks and today's slips, how many of the picks you placed,
+  // and the ones never ticked either way (placed or "did not place")
+  const mine = rows.filter(r => r.date === day && bhMine(r));
+  const placedN = on.filter(r => r.placed === "yes" || r.placed === "slip").length, unticked = on.filter(r => !r.placed || r.placed === "not yet").length;
+  return { day: bhStats(on), n: on.length, live, later, settled, week, yest, mineOpen: mineOpen.length, riding, mine: bhStats(mine), mineN: mine.length, mineD: mine.some(r => r.status !== "pending" && r.dollars !== null), placedN, unticked, slipsN: mine.filter(r => r.slip).length };
 }
+// the two halves of today's scoreboard: { rec, amt (units for Claude's picks, dollars for yours), cls, sub }
+function bhSides(T) {
+  const s = T.day, m = T.mine, pl = (n, a, b) => `${n} ${n === 1 ? a : b}`, cls = (x) => x > 0 ? "up" : x < 0 ? "dn" : "";
+  const claude = { rec: s.graded ? s.rec : "–", amt: s.graded ? fmtU(s.units) : "", cls: cls(s.units),
+    sub: T.n ? [pl(T.n, "pick", "picks"), T.live.length ? `${T.live.length} live` : "", T.later.length ? `${T.later.length} to play` : ""].filter(Boolean).join(" · ") : "none yet" };
+  const you = { rec: m.graded ? m.rec : "–", amt: T.mineD ? fmtD(m.dollars) : "", cls: T.mineD ? cls(m.dollars) : "",
+    sub: [T.n ? (T.placedN ? `${T.placedN} of ${T.n} placed` : "none placed yet") : "", T.slipsN ? pl(T.slipsN, "slip bet", "slip bets") : "",
+      T.riding ? `$${T.riding.toFixed(2)} riding` : "", T.unticked ? `${T.unticked} not ticked` : ""].filter(Boolean).join(" · ") || "nothing placed today" };
+  return { claude, you };
+}
+// a settled pick's final score from its result ("W (DEN 26-21, total 47) +0.93u" → "DEN 26-21, total 47")
+const bhScore = (r) => r.status === "pending" ? "" : ((String(r.result || "").match(/^\s*(?:W|L|P|Push|void|won|lost)\b\s*\(([^)]+)\)/i) || [])[1] || "").trim();
 function bhTodayRow(r, now) {
   const t = bhMins(r.start), mins = t === null ? null : now - t, waiting = r.status === "pending" && mins !== null && mins > BH_LIVE_MIN;
   const st = r.status !== "pending" ? r.status : mins !== null && mins >= 0 ? "live" : "pending";
   const right = r.status !== "pending" ? `<div class="bh-pl ${r.units > 0 ? "up" : r.units < 0 ? "dn" : ""}">${r.units !== null ? fmtU(r.units) : r.status}${bhMine(r) && r.dollars !== null ? `<small>${fmtD(r.dollars)}</small>` : ""}</div>`
     : st === "live" ? `<div class="bh-pl live">${waiting ? "awaiting result" : "live"}<small>${esc(r.start.replace(/^last leg\s*/i, "").replace(/\s*MT$/, ""))}</small></div>`
     : `<div class="bh-pl later">${esc((r.start || "").replace(/^last leg\s*/i, "").replace(/\s*MT$/, "") || "today")}</div>`;
-  const sub = [bhMine(r) && r.yOdds ? r.yOdds : r.price, r.stakeU ? r.stakeU + "u" : "", bhMine(r) ? "placed" : ""].filter(Boolean).join(" · ");
-  return `<div class="bh-trow"><div class="bh-res ${st}" aria-label="${st === "live" ? "in play" : st === "pending" ? "not started" : { W: "won", L: "lost", P: "push" }[st]}">${st === "live" ? "●" : st === "pending" ? "…" : st}</div>
-    <div><div class="bh-bet">${r.parlay ? "🔗 Parlay: " : ""}${esc(r.bet)}</div><div class="bh-sub">${esc(sub)}</div></div>${right}</div>`;
+  const mine = bhMine(r), sub = [mine && r.yOdds ? r.yOdds : r.price, r.stakeU ? r.stakeU + "u" : "", mine && r.yStake ? `your stake $${r.yStake}` : "", bhScore(r)].filter(Boolean).join(" · ");
+  return `<div class="bh-trow${mine ? " mine" : ""}"><div class="bh-res ${st}" aria-label="${st === "live" ? "in play" : st === "pending" ? "not started" : { W: "won", L: "lost", P: "push" }[st]}">${st === "live" ? "●" : st === "pending" ? "…" : st}</div>
+    <div><div class="bh-bet">${mine ? '<span class="bh-you" title="You placed this bet">You</span>' : ""}${r.parlay ? "🔗 Parlay: " : ""}${esc(r.bet)}</div><div class="bh-sub">${esc(sub)}</div></div>${right}</div>`;
 }
+let bhSide = "all";   // "mine": the list shows only the bets you placed
 function bhTodayCard() {
   const log = LOGS["Personal: picks log"]; if (!log) return "";
   const p = parts(new Date()), now = +p.hour * 60 + +p.minute, day = today();
   const saved = Object.values(BH.rows), rows = saved.length ? saved : bhParseLog(log.description);
-  const T = bhDaySummary(rows, day, now), s = T.day, w = T.week, cls = (u) => u > 0 ? "up" : u < 0 ? "dn" : "";
-  const left = T.live.length + T.later.length;
-  const grp = (name, rs) => rs.length ? `<div class="bh-grp">${name}</div>${rs.map(r => bhTodayRow(r, now)).join("")}` : "";
+  const T = bhDaySummary(rows, day, now), w = T.week, S = bhSides(T), only = bhSide === "mine";
+  const keep = (rs) => only ? rs.filter(bhMine) : rs;
+  const grp = (name, rs) => (rs = keep(rs)).length ? `<div class="bh-grp">${name}</div>${rs.map(r => bhTodayRow(r, now)).join("")}` : "";
+  const side = (k, name, x, hint) => `<button class="bh-side${k === "mine" ? " you" : ""}${(k === "mine") === only ? " on" : ""}" data-side="${k}" aria-pressed="${(k === "mine") === only}" title="${hint}">
+    <span class="k">${name}</span><b>${esc(x.rec)}${x.amt ? ` <span class="${x.cls}">${esc(x.amt)}</span>` : ""}</b><small>${esc(x.sub)}</small></button>`;
+  const earlier = T.mineOpen - T.mine.pending;   // placed bets from before today that are still open
   const notes = [T.yest.graded ? `Yesterday: ${T.yest.rec}, ${fmtU(T.yest.units)}` : "",
     w.graded ? `Last 7 days: ${w.rec}, ${fmtU(w.units)}${w.roi !== null ? `, ROI ${Math.round(w.roi)}%` : ""}` : "",
-    T.mineOpen ? `${T.mineOpen} bet${T.mineOpen === 1 ? "" : "s"} you placed still open${T.riding ? ` · $${T.riding.toFixed(2)} riding` : ""}` : ""].filter(Boolean);
+    earlier > 0 ? `${earlier} bet${earlier === 1 ? "" : "s"} you placed before today still open` : ""].filter(Boolean);
+  const list = grp("Live now", T.live) + grp("Later today", T.later) + grp("Settled", T.settled);
   return `<h2><span>Today's picks</span>${T.n ? `<button class="l" data-jump="Picks log">Tick placed ›</button>` : ""}</h2><div class="card">
-    <div class="stat bh-tstat"><div><b>${s.graded ? s.rec : "–"}</b><small>today</small></div><div><b class="${cls(s.units)}">${s.graded ? fmtU(s.units) : "–"}</b><small>units today</small></div>
-      <div><b>${left}</b><small>${T.live.length ? `${T.live.length} live` : "to play"}</small></div><div><b class="${cls(w.units)}">${w.graded ? fmtU(w.units) : "–"}</b><small>last 7 days</small></div></div>
-    ${T.n ? grp("Live now", T.live) + grp("Later today", T.later) + grp("Settled", T.settled)
+    <div class="bh-split" role="group" aria-label="Show Claude's picks or only your bets">${side("all", "Claude's picks", S.claude, "Every pick today, in units – tap to list them all")}${side("mine", "Your bets", S.you, "Only what you placed, in dollars – tap to list just yours")}</div>
+    ${T.n ? list || `<div class="when" style="margin-top:10px">You haven't placed any of today's picks yet. Tick the ones you bet in the picks log.</div>`
       : `<div class="when" style="margin-top:10px">${now < 6 * 60 + 13 ? "Today's picks post at 6:13 AM." : "No picks logged for today yet."}</div>`}
     ${notes.length ? `<ul class="bh-list">${notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`;
 }
+// tapping a half of the scoreboard lists just those bets
+document.addEventListener("click", (e) => { const b = e.target.closest?.("#bhToday [data-side]"); if (!b) return;
+  bhSide = b.dataset.side; const d = $("#bhToday"); if (d) { d.innerHTML = bhTodayCard(); d.querySelector(`[data-side="${bhSide}"]`)?.focus(); } });
 OPEN.bethistory = openBetHistory;
 OPEN.betslip = () => bhUpload(() => {});
 { const rb = TABS.bets; TABS.bets = () => { rb(); const el = $("#tab-bets"); if (!el) return;
