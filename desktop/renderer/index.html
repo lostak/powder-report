@@ -107,6 +107,18 @@
   h2 .tn-sum{font:600 12.5px var(--body,Inter),sans-serif;text-transform:none;letter-spacing:0;color:var(--mute)}
   h2 .tn-sum.ok{color:var(--good)}
   .wk-sum{margin:2px 0 4px}
+  .yr-cta{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--gold,var(--acc))}
+  .yr-cta .n{flex:1;min-width:0} .yr-cta b{display:block;font:800 19px/1.1 var(--disp,"Barlow Condensed"),sans-serif;text-transform:uppercase;letter-spacing:.4px}
+  .yr-cta small{display:block;color:var(--mute);font-size:12.5px;font-weight:400;margin-top:2px} .yr-cta .go{color:var(--acc);font-size:22px;font-weight:700}
+  .yr-months{display:flex;align-items:flex-end;gap:4px;padding:10px 10px 8px}
+  .yr-months div{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
+  .yr-months em{width:100%;height:80px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-style:normal}
+  .yr-months i{display:block;width:100%;max-width:26px;background:var(--acc);opacity:.6;border-radius:3px 3px 0 0}
+  .yr-months small{font-size:11px;font-weight:700;color:var(--mute);line-height:1.4;min-height:15px}
+  .yr-months span{font-size:11px;color:var(--mute);margin-top:4px;font-weight:600}
+  .yr-months .best i{opacity:1} .yr-months .best small,.yr-months .best span{color:var(--ink)} .yr-months .later i{background:var(--line);opacity:1}
+  .yr .stat{margin-top:0} .yr .stat b{font-size:21px;overflow-wrap:anywhere}
+  .yr-list{margin:10px 0 0;padding-left:18px;font-size:13.5px;color:var(--desc,var(--ink))} .yr-list li{margin:3px 0}
   h2.wk-h small{margin-left:auto;color:var(--mute);font:600 13px/1 system-ui,sans-serif}
   h2.wk-h.free{opacity:.7}
   .empty.wk-free{padding:2px 4px 6px}
@@ -898,9 +910,111 @@ function openWeek() {
     + `<div class="acts" style="margin-top:14px">${askBtn("Look at my calendar for the next 7 days: how does my week look, what should I get ahead of, and which day is best for a round of golf?", "Ask Claude about my week")}<button class="g" data-cmd="task">+ Add a reminder</button></div>`);
 }
 
+// ---- "Your 2026": the year in review – golf, skiing, pool, bets and bills. Same rules as Android's Recap.kt ----
+// A card on Today opens it in December (this year) and January (last year); Y opens it any time (the year so far).
+const recapYear = (t) => { const m = +t.slice(5, 7); return m === 12 ? +t.slice(0, 4) : m === 1 ? +t.slice(0, 4) - 1 : null; };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// o: { year, t: today; tees, pays: the year's calendar events; ski, pool, lessons: log texts; skiDays: [{ date, resort }];
+//      bets: picks-log rows (picks and slip bets) }. Only days up to today count.
+function yearRecap(o) {
+  const Y = String(o.year), inY = (d) => !!d && d.slice(0, 4) === Y && d <= o.t;
+  const days = (desc) => [...new Set(String(desc || "").split("\n").map(l => (l.match(/^\s*(\d{4}-\d{2}-\d{2}):/) || [])[1]).filter(inY))].sort();
+  const lines = (desc) => String(desc || "").split("\n").filter(l => inY((l.match(/^\s*(\d{4}-\d{2}-\d{2}):/) || [])[1]));
+  const top = (list) => { const by = {}; list.forEach(x => by[x] = (by[x] || 0) + 1); return Object.entries(by).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); };
+  const once = (list) => [...new Map((list || []).map(e => [e.id, e])).values()];
+  // golf: booked tee times ("Personal: ⛳ tee time – Course 8:10 AM"); "✅ CANCELLED – …" ones were cancelled
+  const tees = once(o.tees).filter(e => /^(CANCELLED – )?Personal: ⛳ tee time/.test(title(e)) && evDate(e).slice(0, 4) === Y);
+  const cancelled = tees.filter(e => /^CANCELLED/.test(title(e))), live = tees.filter(e => !cancelled.includes(e));
+  const played = live.filter(e => evDate(e) <= o.t), course = (e) => title(e).replace(/^Personal: ⛳ tee time\s*[–-]\s*/, "").replace(/\s+\d{1,2}:\d{2}\s*[AP]M$/i, "").trim();
+  const pals = played.flatMap(e => ((String(e.description || "").match(/^\s*WITH:\s*(.+)$/m) || [])[1] || "").split(/\s*,\s*/).map(s => s.trim()).filter(Boolean));
+  const golf = { rounds: played.length, ahead: live.length - played.length, cancelled: cancelled.length, courses: top(played.map(course)), pals: top(pals) };
+  // skiing: days on the mountain (the season log), workouts (the workout log) and the longest run of weeks with one
+  const skiDays = (o.skiDays || []).filter(x => inY(x.date)), workouts = days(o.ski);
+  const wk = (d) => Math.floor((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5 + 3) / 7);   // Monday weeks
+  let run = 0, bestRun = 0, prev = null; for (const w of [...new Set(workouts.map(wk))]) { run = prev !== null && w === prev + 1 ? run + 1 : 1; bestRun = Math.max(bestRun, run); prev = w; }
+  const ski = { days: skiDays.length, mountains: top(skiDays.map(x => x.resort)), workouts: workouts.length, bestRun };
+  // pool: sessions and the games won in them ("won 3 of 5 games")
+  const poolDays = days(o.pool); let won = 0, playedG = 0;
+  for (const l of lines(o.pool)) { const w = l.match(/\bwon\s+(\d+)\s*(?:of|out of|\/)\s*(\d+)/i) || l.match(/\b(\d+)\s*(?:of|\/)\s*(\d+)\s+games?\b/i); if (w) { won += +w[1]; playedG += +w[2]; } }
+  const pool = { sessions: poolDays.length, won, played: playedG, winPct: playedG ? Math.round(100 * won / playedG) : null };
+  // bets: every graded pick (units) and the ones you placed (dollars); lessons done
+  const rec = (rs) => `${rs.filter(r => r.status === "W").length}-${rs.filter(r => r.status === "L").length}${rs.some(r => r.status === "P") ? "-" + rs.filter(r => r.status === "P").length : ""}`;
+  const graded = (o.bets || []).filter(r => inY(r.date) && r.status !== "pending"), picks = graded.filter(r => !r.slip), mine = graded.filter(r => r.slip || r.placed === "yes");
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const bets = { picks: picks.length, picksRec: rec(picks), units: r2(picks.reduce((s, r) => s + (r.units || 0), 0)),
+    mine: mine.length, mineRec: rec(mine), dollars: r2(mine.reduce((s, r) => s + (r.dollars || 0), 0)), lessons: days(o.lessons).length };
+  // bills: the year's "Personal: pay" events marked paid (a dropped one wasn't paid), and what they came to
+  const pays = once(o.pays).filter(e => /^Personal: pay /.test(title(e)) && inY(evDate(e)));
+  const paid = pays.filter(e => isDone(e) && !/^DONE \S+ – dropped/m.test(e.description || ""));
+  const bills = { paid: paid.length, total: r2(paid.reduce((s, e) => s + paidAmt(e), 0)), open: pays.filter(e => !isDone(e)).length };
+  // active days: a round, a ski day, a workout or a pool session; how many in each month
+  const active = [...new Set([...played.map(evDate), ...skiDays.map(x => x.date), ...workouts, ...poolDays])].sort();
+  const months = MONTHS.map((_, i) => active.filter(d => +d.slice(5, 7) === i + 1).length);
+  const most = Math.max(...months);
+  return { year: o.year, golf, ski, pool, bets, bills, active: active.length, months, busiest: most ? months.indexOf(most) : null, sofar: o.t < `${Y}-12-31` };
+}
+const fmtUnits = (u) => (u > 0 ? "+" : "") + (Math.round(u * 100) / 100) + "u";
+const fmtMoney = (d) => (d < 0 ? "-$" : "+$") + Math.abs(d).toFixed(2);
+// the year in a few lines you can paste anywhere: "My 2026: 96 active days. ⛳ 12 rounds of golf, most at Wellshire (5). …"
+function recapText(R) {
+  const g = R.golf, s = R.ski, p = R.pool, b = R.bets, out = [`My ${R.year}${R.sofar ? " so far" : ""}: ${plural(R.active, "active day")}${R.busiest !== null ? `, most in ${MONTHS[R.busiest]}` : ""}.`];
+  if (g.rounds) out.push(`⛳ ${plural(g.rounds, "round")} of golf${g.courses.length ? `, most at ${g.courses[0][0]} (${g.courses[0][1]})` : ""}.`);
+  if (s.days || s.workouts) out.push(`⛷ ${[s.days ? plural(s.days, "ski day") : "", s.workouts ? plural(s.workouts, "ski workout") : ""].filter(Boolean).join(", ")}${s.bestRun > 1 ? `, ${s.bestRun} weeks in a row at best` : ""}.`);
+  if (p.sessions) out.push(`🎱 ${plural(p.sessions, "pool session")}${p.winPct !== null ? `, won ${p.winPct}% of ${plural(p.played, "game")}` : ""}.`);
+  if (b.picks || b.mine) out.push(`🎲 ${[b.picks ? `picks ${b.picksRec}, ${fmtUnits(b.units)}` : "", b.mine ? `my bets ${b.mineRec}, ${fmtMoney(b.dollars)}` : ""].filter(Boolean).join("; ")}.`);
+  if (R.bills.paid) out.push(`🧾 ${plural(R.bills.paid, "bill")} paid${R.bills.total ? `, ${money(R.bills.total)}` : ""}.`);
+  return out.join("\n");
+}
+// the year's tee times and bills (the main load only reaches back 14 days); the logs and picks are loaded already
+async function loadYear(Y, refresh = false) {
+  const a = `${Y}-01-01T00:00:00`, b = `${Y + 1}-01-01T00:00:00`;
+  const [tees, pays] = await Promise.all([listAll("tee time", a, b, 2, refresh), listAll("Personal: pay", a, b, 2, refresh)]);
+  return { tees, pays };
+}
+function recapPage(R) {
+  const Y = R.year, g = R.golf, s = R.ski, p = R.pool, b = R.bets, bl = R.bills, max = Math.max(1, ...R.months), t = today();
+  const stat = (list) => `<div class="stat">${list.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>`;
+  const notes = (list) => (list = list.filter(Boolean)).length ? `<ul class="yr-list">${list.map(x => `<li>${x}</li>`).join("")}</ul>` : "";
+  const tops = (list, n = 3) => list.slice(0, n).map(([k, c]) => `${esc(k)} (${c})`).join(", ");
+  const part = (name, has, body, empty) => `<h2><span>${name}</span></h2>` + (has ? `<div class="card yr">${body}</div>` : `<div class="empty">${esc(empty)}</div>`);
+  const future = (i) => String(Y) === t.slice(0, 4) && i + 1 > +t.slice(5, 7);
+  return `<div class="when wk-sum">${R.active ? `${plural(R.active, "active day")}${R.sofar ? " so far" : ""}${R.busiest !== null ? ` · most in ${MONTHS[R.busiest]}` : ""}` : `Nothing logged in ${Y} yet.`}</div>
+    <div class="card yr-months" role="img" aria-label="Active days by month: ${R.months.map((c, i) => `${MONTHS[i].slice(0, 3)} ${c}`).join(", ")}">
+      ${R.months.map((c, i) => `<div class="${i === R.busiest ? "best" : ""}${future(i) ? " later" : ""}"><em><small>${c || ""}</small><i style="height:${c ? Math.round(6 + 58 * c / max) : 3}px"></i></em><span>${MONTHS[i][0]}</span></div>`).join("")}</div>
+    <div class="when">A round, a ski day, a workout or a pool session makes an active day.</div>`
+    + part("Golf", g.rounds || g.ahead, stat([[g.rounds, plural(g.rounds, "round").replace(/^\d+ /, "")], [g.courses.length, g.courses.length === 1 ? "course" : "courses"], [g.ahead, "booked ahead"]])
+      + notes([g.courses.length ? `Most played: ${esc(g.courses[0][0])} · ${plural(g.courses[0][1], "round")}` : "", g.pals.length ? `Played with ${tops(g.pals)}` : "", g.cancelled ? `${plural(g.cancelled, "tee time")} cancelled` : ""]),
+      `No tee times on your calendar in ${Y}. The ones you add with "I booked it" count here.`)
+    + part("Skiing", s.days || s.workouts, stat([[s.days, "ski days"], [s.mountains.length, s.mountains.length === 1 ? "mountain" : "mountains"], [s.workouts, "workouts"], [s.bestRun ? s.bestRun + " wk" : "–", "best streak"]])
+      + notes([s.mountains.length ? `Most days: ${tops(s.mountains)}` : "", s.bestRun > 1 ? `Best run: a workout every week for ${s.bestRun} weeks` : ""]),
+      `No ski days or workouts logged in ${Y}.`)
+    + part("Pool", p.sessions, stat([[p.sessions, "sessions"], [p.winPct === null ? "–" : p.winPct + "%", "games won"], [p.played ? `${p.won}/${p.played}` : "–", "won / played"]]),
+      `No pool sessions logged in ${Y}.`)
+    + part("Bets", b.picks || b.mine || b.lessons, stat([[b.picks ? b.picksRec : "–", "picks"], [b.picks ? fmtUnits(b.units) : "–", "units"], [b.mine ? b.mineRec : "–", "your bets"], [b.mine ? fmtMoney(b.dollars) : "–", "your profit"]])
+      + notes([b.picks ? `Claude's picks: ${plural(b.picks, "graded pick")}, every one counted in units` : "", b.mine ? `Yours: ${plural(b.mine, "bet")} you placed, in dollars` : "No placed bets ticked this year", b.lessons ? `${plural(b.lessons, "betting lesson")} done` : ""]),
+      `No graded picks or lessons in ${Y}.`)
+    + part("Bills", bl.paid || bl.open, stat([[bl.paid, "bills paid"], [bl.total ? money(bl.total) : "–", "paid in all"]]) + notes([bl.open ? `${plural(bl.open, "bill")} not marked paid` : "Every bill marked paid ✓"]),
+      `No bills marked paid in ${Y}.`)
+    + `<div class="acts" style="margin-top:16px"><button id="yrCopy">Copy my year</button>${askBtn(`Use my Google Calendar's Personal logs (ski, pool, picks, golf tee times, bills) to write a short, upbeat recap of my ${Y}: highlights, what improved, and one goal for ${Y + 1} in each area.`, "Ask Claude for a recap")}</div>`;
+}
+async function openYear(Y = recapYear(today()) ?? +today().slice(0, 4)) {
+  const f = openFull(`<div class="kicker">Year in review</div><div class="big">Your ${Y}</div><div id="yrBody"><div class="empty">Adding up your year…</div></div>`);
+  const [yr] = await Promise.all([loadYear(Y).catch(() => null), typeof bhLoad === "function" ? bhLoad().catch(() => {}) : null]);
+  if (fullEl !== f) return;   // closed (or another page opened) while it loaded
+  const R = yearRecap({ year: Y, t: today(), tees: [...(yr?.tees || []), ...EV], pays: [...(yr?.pays || []), ...PAYM, ...EV],
+    ski: LOGS["Personal: ski workout log"]?.description, pool: LOGS["Personal: pool log"]?.description, lessons: LOGS["Personal: betting lesson log"]?.description,
+    skiDays: typeof skiDays === "function" ? skiDays() : [], bets: typeof BH !== "undefined" ? Object.values(BH.rows) : [] });
+  f.querySelector("#yrBody").innerHTML = recapPage(R)
+    + (yr ? "" : `<div class="empty">Couldn't read the whole year's tee times and bills, so those count only the last few weeks.</div>`);
+  f.querySelector("#yrCopy").onclick = async () => { const text = recapText(R);
+    try { await navigator.clipboard.writeText(text); toast("Copied – paste it anywhere."); } catch { confirmSheet({ heading: `Your ${Y}`, body: text, ok: "Done" }); } };
+}
+
 // two or more overdue: how many and how late the oldest is, and one tap to move them all to tomorrow (one Undo)
 const overdueBulk = (list) => list.length < 2 ? "" : `<div class="bulk"><span>${list.length} items · oldest ${esc(dueText(list[0]))}</span>
   <button class="g" data-cmd="snoozeall" aria-label="Move all ${list.length} overdue items to tomorrow">All to tomorrow</button></div>`;
+// December and January: "Your 2026" at the top of Today opens the year in review
+const yearCta = (t) => { const Y = recapYear(t); return Y === null ? "" : `<button class="yr-cta" data-open="year"><span class="n"><b>Your ${Y}</b><small>${t.slice(0, 4) > Y ? "Last year" : "The year"} in golf, skiing, pool, bets and bills</small></span><span class="go" aria-hidden="true">›</span></button>`; };
 function renderToday() {
   const t = today();
   const brief = latest("brief", e => onDay(e, t));
@@ -928,6 +1042,7 @@ function renderToday() {
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
   $("#tab-today").innerHTML =
     glance({ alerts: alerts.length, today: reminders.length, todos: todos.reduce((k, e) => k + (String(e.description || "").match(/☐/g) || []).length, 0), overdue: overdue.length, soon: soon.length }) + nextUpLine(reminders)
+    + yearCta(t)
     + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(n.summary.replace(/^Claude:?\s*/i, ""))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
@@ -1711,7 +1826,7 @@ function openBetTools() {
   const f = openFull(`<div class="kicker">Bet math</div><div class="big">Calculators</div>${Object.keys(CALCS).map(k => calcCard(k)).join("")}`);
   wireCalcs(f);
 }
-const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek };
+const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear() };
 
 // ============ commands (same wording as your Pocket voice commands) ============
 // quick "when" for a reminder; the processor reads plain words, so the chip just adds them to what you typed
@@ -1939,7 +2054,7 @@ $("#found").addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => { if (e.key === "/" && !busyTyping() && !e.metaKey && !e.ctrlKey && !fullEl && !$(".sheetbg")) { e.preventDefault(); $("#askIn").focus(); } });
 // ---- keyboard shortcuts (desktop): 1-6 switch tabs, W your week, R refresh, / search, ? the list, Esc back ----
 // Never while typing, with a sheet open (it has its own Enter / Escape) or with Ctrl / Cmd / Alt held.
-const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["R", "Refresh"], ["/", "Search"], ["Esc", "Back from a full page"], ["?", "This list"]];
+const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["Y", "Your year in review"], ["R", "Refresh"], ["/", "Search"], ["Esc", "Back from a full page"], ["?", "This list"]];
 function keyHelp() {
   const bg = document.createElement("div"); bg.className = "sheetbg";
   bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Keyboard shortcuts"><div class="t" style="font-size:17px">Keyboard shortcuts</div>
@@ -1951,7 +2066,7 @@ function keyHelp() {
   bg.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "?" || e.key === "Enter") { e.preventDefault(); close(); } });
   bg.querySelector(".ok").focus();
 }
-// what a key does here, or null: "tab:<n>", "week", "refresh", "help", "back"
+// what a key does here, or null: "tab:<n>", "week", "year", "refresh", "help", "back"
 function keyAction(key, { full = false } = {}) {
   if (key === "Escape") return full ? "back" : null;
   if (/^[1-9]$/.test(key)) return "tab:" + key;
@@ -1959,6 +2074,7 @@ function keyAction(key, { full = false } = {}) {
   const k = key.length === 1 ? key.toLowerCase() : "";
   if (k === "r") return "refresh";
   if (k === "w") return full ? null : "week";   // not over a workout or pool session (opening the week would end it)
+  if (k === "y") return full ? null : "year";
   return null;
 }
 document.addEventListener("keydown", (e) => {
@@ -1966,6 +2082,7 @@ document.addEventListener("keydown", (e) => {
   const a = keyAction(e.key, { full: !!fullEl }); if (!a) return;
   if (a.startsWith("tab:")) { const b = document.querySelectorAll("nav button[data-tab]")[+a.slice(4) - 1]; if (!b) return; b.click(); scrollTo(0, 0); }
   else if (a === "week") OPEN.week();
+  else if (a === "year") OPEN.year();
   else if (a === "refresh") reload(true);
   else if (a === "help") keyHelp();
   else if (a === "back") closeFull();
