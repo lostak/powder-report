@@ -233,6 +233,11 @@
   .nowline{display:flex;align-items:center;gap:8px;margin:2px 2px 10px;color:var(--acc);font-size:12px;font-weight:700;letter-spacing:.02em}
   .nowline::before,.nowline::after{content:"";height:1.5px;background:var(--acc);opacity:.55;flex:1}
   .nowline::before{flex:0 0 10px}
+  .qa{padding:8px}
+  .qa-row{display:flex;gap:8px}
+  .qa-row input{flex:1;min-width:0}
+  .qa-prev{margin:8px 4px 0;font-size:13px;font-weight:600;color:var(--acc,var(--ink));line-height:1.35}
+  .sheet .qa-prev{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:var(--panel2)}
   .chips{display:flex;gap:6px;flex-wrap:wrap}
   .chips button{background:var(--panel2);color:var(--ink);border-radius:99px;padding:7px 12px;font-size:13px}
   .chips button[aria-pressed="true"]{background:var(--btn);color:#fff}
@@ -511,7 +516,8 @@ const onDay = (e, d) => evDate(e) === d;
 // ============ writes ============
 // fields: { label, type, ph, value, options, min, required, go }; a chips field with go: true sends the sheet on a tap.
 // check(vals): an error message keeps the sheet open (a toast says why), "" lets it close
-async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", note = "", check = null }) {
+// preview(vals): a live line under the fields (what Add will do), redrawn as you type or tap a chip
+async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", note = "", check = null, preview = null }) {
   return new Promise(res => {
     const bg = document.createElement("div"); bg.className = "sheetbg";
     bg.innerHTML = `<div class="sheet"><div class="t" style="font-size:17px">${esc(heading)}</div>
@@ -520,9 +526,13 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
         : f.type === "select" ? `<select data-i="${i}">${f.options.map(o => `<option>${esc(o)}</option>`).join("")}</select>`
         : f.type === "chips" ? `<div class="chips" data-i="${i}" role="group" aria-label="${esc(f.label)}">${f.options.map(o => `<button type="button" data-chip="${esc(o.value)}" aria-pressed="${o.value === f.value}">${esc(o.label)}</button>`).join("")}</div>`
         : `<input data-i="${i}" type="${f.type || "text"}" placeholder="${esc(f.ph || "")}" value="${esc(f.value || "")}"${f.min ? ` min="${esc(f.min)}"` : ""}>`}`).join("")}
+      ${preview ? `<div class="qa-prev hide" aria-live="polite"></div>` : ""}
       ${note ? `<div class="note">${esc(note)}</div>` : ""}
       <div class="acts" style="margin-top:14px"><button class="ok">${esc(ok)}</button><button class="g no">Cancel</button></div></div>`;
     document.body.append(bg);
+    const prev = () => { const el = bg.querySelector(".qa-prev"); if (!el) return; const t = preview(fields.map((f, i) => valOf(f, bg.querySelector(`[data-i="${i}"]`))));
+      el.textContent = t; el.classList.toggle("hide", !t); };
+    bg.addEventListener("input", prev);
     const done = (v) => { bg.remove(); res(v); };
     bg.querySelector(".no").onclick = () => done(null);
     bg.onclick = (e) => {
@@ -530,6 +540,7 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
       const c = e.target.closest("[data-chip]"); if (!c) return;            // chips: pick one, tap again to clear
       const on = c.getAttribute("aria-pressed") !== "true";
       c.parentNode.querySelectorAll("[data-chip]").forEach(x => x.setAttribute("aria-pressed", String(x === c && on)));
+      prev();
       if (on && fields[+c.parentNode.dataset.i]?.go) bg.querySelector(".ok").click();
     };
     // phone keyboards: "Go" on a one-line field sends it; Escape cancels (desktop)
@@ -544,6 +555,7 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
       const bad = check?.(vals); if (bad) { toast(bad); return; }
       done(vals);
     };
+    prev();
     bg.querySelector("[data-i]")?.focus();
   });
 }
@@ -1040,8 +1052,10 @@ function renderToday() {
   const ton = tonightOf(t);   // the evening routine: what's done and what's still to do
   const reset = latest("reset");
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
+  const qaFocus = document.activeElement?.id === "qaIn";   // a redraw while you type keeps your words and the cursor
   $("#tab-today").innerHTML =
     glance({ alerts: alerts.length, today: reminders.length, todos: todos.reduce((k, e) => k + (String(e.description || "").match(/☐/g) || []).length, 0), overdue: overdue.length, soon: soon.length }) + nextUpLine(reminders)
+    + quickBar()
     + yearCta(t)
     + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(n.summary.replace(/^Claude:?\s*/i, ""))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
@@ -1057,6 +1071,9 @@ function renderToday() {
     + section("Overdue (last 2 weeks)", overdueBulk(overdue) + overdue.map(e => card(e, { acts: snoozeActs, pills: duePill(e) })).join("") + noticeCard, "",
       `<div class="empty">✓ All caught up. Anything from the last 2 weeks you haven't marked done or dropped shows up here.</div>`)
     + section("Sunday reset", reset ? card(reset, { acts: resetActs }) : `<div class="empty">Posts Sunday at 5:43 PM.</div>`);
+  // (and once more after wide.js has moved the cards into their groups, which takes focus away)
+  const qaBack = () => { const i = $("#qaIn"); const a = document.activeElement; if (!i || a === i || (a && a !== document.body)) return; i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); };
+  if (qaFocus) { qaBack(); setTimeout(qaBack, 0); }
 }
 
 function rot(logTitle, counterRe, cycle, names) {
@@ -1829,6 +1846,141 @@ function openBetTools() {
 }
 const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear() };
 
+// ============ quick add: "dentist tue 3pm", "pay rent $1850 on the 1st" → the right calendar event ============
+// The words are read here, on the page: a day and a time put it straight on your calendar (no wait for the Pocket
+// processor), with a preview before you add it and Undo after. No day = a to-do, which still goes to the processor.
+// Same rules as Android's QuickAdd.kt; both are tested on the same cases (appcheck/fixtures/quickadd.json).
+// ---- quick add: parse ----
+const QA_DAYS = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+const QA_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const QA_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const QA_END = "(?=[\\s,.!?;]|$)";
+const QA_WD = "(monday|mon|tuesday|tues|tue|wednesday|weds|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat|sunday|sun)\\.?";
+const QA_MON = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
+// now: { day: "YYYY-MM-DD", hm: "HH:MM" } in Denver. Returns { what, day, time, bill, repeat } (day/time null when not
+// said; repeat: an RRULE or ""), or null for nothing typed.
+function parseQuick(text, now) {
+  const add = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const wdOf = (ymd) => new Date(ymd + "T12:00:00Z").getUTCDay();
+  const pad = (n) => String(n).padStart(2, "0");
+  const ymd = (y, m, d) => { const x = new Date(Date.UTC(y, m - 1, d, 12)); return x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : null; };
+  const t = now.day, Y = +t.slice(0, 4), M = +t.slice(5, 7), D = +t.slice(8, 10);
+  let s = " " + String(text || "").replace(/\s+/g, " ").trim() + " ";
+  if (!s.trim()) return null;
+  s = s.replace(/^\s*(personal\s*:?|remind me( to)?|reminder\s*:)\s+/i, " ");
+  // take the first match of re out of the text and hand its parts to f
+  const cut = (re, f) => { const m = s.match(re); if (!m) return false; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); f(m); return true; };
+  const R = (src) => new RegExp(src, "i");
+  let day = null, time = null, repeat = "", tonight = false;
+  const h12 = (h, mi, ap) => { h = +h; mi = +(mi || 0); if (h < 1 || h > 12 || mi > 59) return null; if (ap) h = h % 12 + (/p/i.test(ap) ? 12 : 0); else if (h <= 6 || h === 12) h = h === 12 ? 12 : h + 12; return pad(h) + ":" + pad(mi); };
+  // ---- how often ----
+  cut(R("\\s(?:every\\s+day|daily)" + QA_END), () => { repeat = "RRULE:FREQ=DAILY"; })
+    || cut(R("\\s(?:every\\s+week|weekly)" + QA_END), () => { repeat = "RRULE:FREQ=WEEKLY"; })
+    || cut(R("\\s(?:every\\s+month|monthly)" + QA_END), () => { repeat = "RRULE:FREQ=MONTHLY"; })
+    || cut(R("\\s(?:every\\s+year|yearly|annually)" + QA_END), () => { repeat = "RRULE:FREQ=YEARLY"; })
+    || cut(R("\\severy\\s+" + QA_WD + QA_END), (m) => { repeat = "RRULE:FREQ=WEEKLY"; s = s + " " + m[1] + " "; })
+    || cut(R("\\severy\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)" + QA_END), (m) => { repeat = "RRULE:FREQ=MONTHLY"; s = s + " the " + m[1] + "th "; });
+  // ---- the time ----
+  cut(R("\\s(?:at\\s+|@\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m?\\.?" + QA_END), (m) => { time = h12(m[1], m[2], m[3]); })
+    || cut(R("\\s(?:at\\s+|@\\s*)?(\\d{1,2}):(\\d{2})" + QA_END), (m) => { const h = +m[1], mi = +m[2]; time = h > 12 && h < 24 && mi < 60 ? pad(h) + ":" + pad(mi) : h === 0 && mi < 60 ? "00:" + pad(mi) : h12(h, mi); })
+    || cut(R("\\s(?:at|@)\\s*(\\d{1,2})" + QA_END), (m) => { time = h12(m[1]); })
+    || cut(R("\\s(?:at\\s+)?noon" + QA_END), () => { time = "12:00"; })
+    || cut(R("\\s(?:in\\s+the|this)\\s+(morning|afternoon|evening)" + QA_END), (m) => { time = { morning: "09:00", afternoon: "14:00", evening: "19:00" }[m[1].toLowerCase()]; });
+  // ---- the day ----
+  const n = (w) => /^\d+$/.test(w) ? +w : QA_WORDS[w.toLowerCase()] || 0;
+  const monthDay = (mo, d, y) => { if (!(mo >= 1 && mo <= 12)) return; y = y ? (+y < 100 ? 2000 + +y : +y) : 0; let x = ymd(y || Y, mo, +d);
+    if (x && !y && x < t) x = ymd(Y + 1, mo, +d); if (x) day = x; };
+  cut(R("\\sin\\s+(\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(minutes?|mins?|hours?|hrs?)" + QA_END), (m) => {
+    const k = n(m[1]) * (/^h/i.test(m[2]) ? 60 : 1), at = Math.ceil((+now.hm.slice(0, 2) * 60 + +now.hm.slice(3, 5) + k) / 5) * 5;
+    day = add(t, Math.floor(at / 1440)); time = pad(Math.floor(at % 1440 / 60)) + ":" + pad(at % 60); })
+    || cut(R("\\sin\\s+(\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(days?|weeks?|months?)" + QA_END), (m) => {
+      const k = n(m[1]); if (/^m/i.test(m[2])) { const mm = M - 1 + k; let x = null; for (let dd = D; !x && dd > 0; dd--) x = ymd(Y + Math.floor(mm / 12), mm % 12 + 1, dd); day = x; } else day = add(t, /^w/i.test(m[2]) ? 7 * k : k); })
+    || cut(R("\\s(?:the\\s+)?day\\s+after\\s+(?:tomorrow|tmrw)" + QA_END), () => { day = add(t, 2); })
+    || cut(R("\\stoday" + QA_END), () => { day = t; })
+    || cut(R("\\stonight" + QA_END), () => { day = t; tonight = true; })
+    || cut(R("\\s(?:tomorrow|tmrw|tmr|tmw|tomorow)" + QA_END), () => { day = add(t, 1); })
+    || cut(R("\\s(this\\s+|next\\s+)?weekend" + QA_END), (m) => { const w = wdOf(t), sat = w === 0 ? t : add(t, (6 - w + 7) % 7); day = /next/i.test(m[1] || "") ? add(sat, w === 0 ? 6 : 7) : sat; })
+    || cut(R("\\snext\\s+week" + QA_END), () => { const w = wdOf(t); day = add(t, (1 - w + 7) % 7 || 7); })
+    || cut(R("\\s(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + QA_MON + "(?:,?\\s+(\\d{4}))?" + QA_END), (m) => monthDay(QA_MONTHS.indexOf(m[2].toLowerCase()) + 1, m[1], m[3]))
+    || cut(R("\\s(?:on\\s+)?" + QA_MON + "\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?" + QA_END), (m) => monthDay(QA_MONTHS.indexOf(m[1].toLowerCase()) + 1, m[2], m[3]))
+    || cut(R("\\s(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2}|\\d{4}))?" + QA_END), (m) => monthDay(+m[1], m[2], m[3]))
+    || cut(R("\\s(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)(?:\\s+of\\s+(?:the|this)\\s+month)?" + QA_END), (m) => {
+      const d = +m[1]; if (d < 1 || d > 31) return; for (let i = d >= D ? 0 : 1; i < 14 && !day; i++) { const mm = M - 1 + i; day = ymd(Y + Math.floor(mm / 12), mm % 12 + 1, d); } })
+    || cut(R("\\s(?:(on|this|next)\\s+)?" + QA_WD + QA_END), (m) => {
+      const want = QA_DAYS[m[2].slice(0, 3).toLowerCase()], w = wdOf(t);
+      if (/next/i.test(m[1] || "")) day = add(t, 7 - (w + 6) % 7 + (want + 6) % 7);   // in next week (Mon–Sun)
+      else { const k = (want - w + 7) % 7; day = add(t, k === 0 && time && time <= now.hm ? 7 : k); } });
+  if (tonight && !time && now.hm < "19:00") time = "19:00";
+  if (time && !day) day = time > now.hm ? t : add(t, 1);
+  // what's left is the name: no dangling "on", "at", "by", "due" or commas
+  let what = s.replace(/\s+/g, " ").trim();
+  for (let i = 0; i < 4; i++) what = what.replace(/^(?:on|at|by|for|this|next|the|of|in|@)\s+/i, "").replace(/[\s,;:@–-]+$/, "").replace(/\s+(?:on|at|by|due|for|this|next|the|of|in|from|every)$/i, "").trim();
+  return { what, day, time, bill: /^pay\s/i.test(what), repeat: day ? repeat : "" };
+}
+// "Tue, Dec 22" (with the year when it isn't this year); "Today" / "Tomorrow" for those
+function qaDay(day, t) {
+  const d = new Date(day + "T12:00:00Z"), tm = new Date(t + "T12:00:00Z"), n = Math.round((d - tm) / 864e5);
+  if (n === 0) return "Today"; if (n === 1) return "Tomorrow";
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) + (day.slice(0, 4) !== t.slice(0, 4) ? ", " + day.slice(0, 4) : "");
+}
+const qaCap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const qaTime = (hm) => { const h = +hm.slice(0, 2); return `${h % 12 || 12}:${hm.slice(3)} ${h < 12 ? "AM" : "PM"}`; };
+const QA_REPEAT = { "RRULE:FREQ=DAILY": "every day", "RRULE:FREQ=WEEKLY": "every week", "RRULE:FREQ=MONTHLY": "every month", "RRULE:FREQ=YEARLY": "every year" };
+// the line under the box: what it will add, before you add it
+function qaPreview(q, t) {
+  if (!q) return "";
+  if (!q.what) return "Say what it is, too.";
+  if (!q.day) return `To-do: “${qaCap(q.what)}” – no day, so it goes to your Pocket processor`;
+  return [`${q.bill ? "Bill" : "Reminder"}: “${qaCap(q.what)}”`, qaDay(q.day, t), q.time ? qaTime(q.time) : "all day", QA_REPEAT[q.repeat] || ""].filter(Boolean).join(" · ");
+}
+// ---- quick add: write ----
+const qaNow = () => ({ day: today(), hm: localISO(new Date()).slice(11, 16) });
+// what the words mean; a "When" chip counts only when the words name no day ("dentist 3pm" + Tomorrow = tomorrow 3 PM)
+const qaRead = (what, chip = "") => { const q = parseQuick(what, qaNow()); return q && !q.day && chip ? parseQuick(taskText(what, chip), qaNow()) : q; };
+// Put it on the calendar: at its time (30 minutes, the calendar's own reminders) or all day, repeating when you said so.
+// The card shows up at once; Undo deletes it (or, where the page may not delete, drops it).
+async function addQuick(q) {
+  if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
+  if (offlineNow()) return false;
+  const at = q.time && denverAt(`${q.day}T${q.time}:00`);
+  const args = { summary: "Personal: " + q.what, description: "Added in the My Life app.", notificationLevel: "NONE",
+    ...(at ? { startTime: `${q.day}T${q.time}:00`, endTime: localISO(new Date(+at + 30 * 60e3)) } : { allDay: true, startTime: q.day + "T00:00:00", endTime: plusDay(q.day) + "T00:00:00" }),
+    ...(q.repeat ? { recurrenceData: [q.repeat] } : {}) };
+  let made;
+  try { made = await payload(mcp.callTool(CAL, "create_event", args)); } catch (e) { toast(writeErr(e)); return false; }
+  const id = (made?.event || made)?.id;
+  const when = [qaDay(q.day, today()).replace(/^To(day|morrow)$/, "to$1"), q.time ? qaTime(q.time) : "", QA_REPEAT[q.repeat] || ""].filter(Boolean).join(", ");
+  toast(`Added “${short(qaCap(q.what))}” – ${when}.`, id ? { label: "Undo", fn: () => unAdd(id, args) } : null);
+  await mcp.invalidate(CAL).catch(() => {}); reload(true);
+  return true;
+}
+async function unAdd(id, args) {
+  try { await mcp.callTool(CAL, "delete_event", { eventId: id, notificationLevel: "NONE" }); }
+  catch { try { await updateEvent(id, { summary: "✅ " + args.summary, description: `DONE ${today()} – dropped (Life app)\n` + args.description, useDefaultReminders: false }); }
+    catch (e) { toast(writeErr(e)); return; } }
+  await mcp.invalidate(CAL).catch(() => {}); toast("Undone."); reload(true);
+}
+// the words with a day go straight on the calendar; without one they're a to-do for the Pocket processor (as before)
+async function addOrQueue(what, chip = "") {
+  const q = qaRead(what, chip); if (!q) return false;
+  if (!q.what) { toast("Say what it is, too."); return false; }
+  if (q.day) return addQuick(q);
+  await queue(taskText(what, chip)); return true;
+}
+// ---- quick add: the box on Today ----
+let QA_TEXT = "";
+const quickBar = () => `<form class="card qa" id="qaForm" role="group" aria-label="Quick add"><div class="qa-row"><input id="qaIn" value="${esc(QA_TEXT)}" placeholder="Add: dentist tue 3pm…" aria-label="Quick add: a reminder, bill or to-do, with its day and time" aria-describedby="qaPrev" autocomplete="off" enterkeyhint="done"><button id="qaGo">Add</button></div>
+  <div class="qa-prev${QA_TEXT ? "" : " hide"}" id="qaPrev" aria-live="polite">${esc(qaPreview(qaRead(QA_TEXT), today()))}</div></form>`;
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "qaIn") return;
+  QA_TEXT = e.target.value; const p = $("#qaPrev"); p.textContent = qaPreview(qaRead(QA_TEXT), today()); p.classList.toggle("hide", !QA_TEXT.trim());
+});
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "qaForm") return; e.preventDefault();
+  const text = QA_TEXT.trim(); if (!text) return $("#qaIn").focus();
+  if (await addOrQueue(text)) { QA_TEXT = ""; const i = $("#qaIn"); if (i) { i.value = ""; $("#qaPrev").classList.add("hide"); } }
+});
+
 // ============ commands (same wording as your Pocket voice commands) ============
 // quick "when" for a reminder; the processor reads plain words, so the chip just adds them to what you typed
 const WHEN_CHIPS = [{ label: "Today", value: "today" }, { label: "Tonight", value: "tonight" }, { label: "Tomorrow", value: "tomorrow" }, { label: "This weekend", value: "this weekend" }, { label: "Next week", value: "next week" }];
@@ -1843,7 +1995,9 @@ const CMDS = {
     for (const e of list) { try { await updateEvent(e.id, { summary: "✅ " + title(e), description: `DONE ${today()} – read (Life app)\n` + (e.description || ""), useDefaultReminders: false }); n++; } catch (err) { toast(writeErr(err)); break; } }
     if (n) { toast(`Marked ${n} read.`); reload(true); }
   },
-  task: async (when = "") => { const v = await confirmSheet({ heading: "Add a personal reminder or to-do", fields: [{ label: "What", ph: "pick up dry cleaning 10am", required: true }, { label: "When (pick none for a to-do)", type: "chips", options: WHEN_CHIPS, value: when }], ok: "Add", note: "Goes to your Pocket processor, same as saying \"personal …\"." }); if (v) queue(taskText(v[0], v[1])); },
+  task: async (when = "") => { const v = await confirmSheet({ heading: "Add a reminder, bill or to-do", fields: [{ label: "What and when", ph: "dentist tue 3pm, pay rent on the 1st", required: true }, { label: "Day, if you didn't say one (none = a to-do)", type: "chips", options: WHEN_CHIPS, value: when }], ok: "Add",
+    preview: (v) => qaPreview(qaRead(v[0], v[1]), today()), check: (v) => qaRead(v[0], v[1])?.what ? "" : "Say what it is, too.",
+    note: "With a day it goes straight on your calendar. Without one it's a to-do for your Pocket processor." }); if (v) addOrQueue(v[0], v[1]); },
   donefree: async () => { const v = await confirmSheet({ heading: "Mark something done", fields: [{ label: "What did you finish?", ph: "dry cleaning", required: true }], ok: "Mark done" }); if (v) queue("done: " + v[0]); },
   skidone: async () => { const v = await confirmSheet({ heading: "Log tonight's ski workout", fields: [{ label: "Notes (optional)", type: "textarea", ph: "legs burned on the wall sit" }], ok: "Log it" }); if (v) queue("did ski workout" + (v[0] ? ": " + v[0] : "")); },
   skirepeat: async () => { const v = await confirmSheet({ heading: "Log it and repeat this workout next time?", ok: "Log + repeat" }); if (v) queue("did ski workout, repeat"); },
@@ -2055,7 +2209,7 @@ $("#found").addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => { if (e.key === "/" && !busyTyping() && !e.metaKey && !e.ctrlKey && !fullEl && !$(".sheetbg")) { e.preventDefault(); $("#askIn").focus(); } });
 // ---- keyboard shortcuts (desktop): 1-6 switch tabs, W your week, R refresh, / search, ? the list, Esc back ----
 // Never while typing, with a sheet open (it has its own Enter / Escape) or with Ctrl / Cmd / Alt held.
-const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["Y", "Your year in review"], ["R", "Refresh"], ["/", "Search"], ["Esc", "Back from a full page"], ["?", "This list"]];
+const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["Y", "Your year in review"], ["R", "Refresh"], ["N", "Quick add on Today"], ["/", "Search"], ["Esc", "Back from a full page"], ["?", "This list"]];
 function keyHelp() {
   const bg = document.createElement("div"); bg.className = "sheetbg";
   bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Keyboard shortcuts"><div class="t" style="font-size:17px">Keyboard shortcuts</div>
@@ -2067,13 +2221,14 @@ function keyHelp() {
   bg.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "?" || e.key === "Enter") { e.preventDefault(); close(); } });
   bg.querySelector(".ok").focus();
 }
-// what a key does here, or null: "tab:<n>", "week", "year", "refresh", "help", "back"
+// what a key does here, or null: "tab:<n>", "week", "year", "refresh", "add" (quick add), "help", "back"
 function keyAction(key, { full = false } = {}) {
   if (key === "Escape") return full ? "back" : null;
   if (/^[1-9]$/.test(key)) return "tab:" + key;
   if (key === "?") return "help";
   const k = key.length === 1 ? key.toLowerCase() : "";
   if (k === "r") return "refresh";
+  if (k === "n") return full ? null : "add";
   if (k === "w") return full ? null : "week";   // not over a workout or pool session (opening the week would end it)
   if (k === "y") return full ? null : "year";
   return null;
@@ -2085,6 +2240,7 @@ document.addEventListener("keydown", (e) => {
   else if (a === "week") OPEN.week();
   else if (a === "year") OPEN.year();
   else if (a === "refresh") reload(true);
+  else if (a === "add") { if (tab !== "today") document.querySelector('nav button[data-tab="today"]').click(); $("#qaIn")?.focus(); }
   else if (a === "help") keyHelp();
   else if (a === "back") closeFull();
   e.preventDefault();

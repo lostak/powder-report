@@ -86,7 +86,7 @@ class Calendar {
     return j;
   }
 
-  // ---- the three tools the page uses (same inputs as the Google Calendar connector) ----
+  // ---- the tools the page uses (same inputs as the Google Calendar connector) ----
   async list_events(i = {}) {
     const q = new URLSearchParams({ singleEvents: "true", orderBy: i.orderBy === "startTime" || !i.orderBy ? "startTime" : "updated", maxResults: String(Math.min(i.pageSize || 250, 250)) });
     if (i.fullText) q.set("q", i.fullText);
@@ -97,9 +97,18 @@ class Calendar {
     return { events: j.items || [], nextPageToken: j.nextPageToken };
   }
   async create_event(i) {
-    const body = { summary: i.summary, description: i.description || "", start: { dateTime: i.startTime, timeZone: TZ }, end: { dateTime: i.endTime, timeZone: TZ } };
+    // allDay: whole days (end = the day after the last day); recurrenceData: RRULE lines ("pay rent every 1st")
+    const body = { summary: i.summary, description: i.description || "",
+      ...(i.allDay ? { start: { date: i.startTime.slice(0, 10) }, end: { date: (i.endTime || i.startTime).slice(0, 10) } }
+        : { start: { dateTime: i.startTime, timeZone: TZ }, end: { dateTime: i.endTime, timeZone: TZ } }) };
+    if (i.recurrenceData?.length) body.recurrence = i.recurrenceData;
     if (i.useDefaultReminders === false || i.overrideReminders) body.reminders = { useDefault: false, overrides: i.overrideReminders || [] };
     return this.req("POST", `${API}?sendUpdates=none`, body);
+  }
+  // Undo of a quick add
+  async delete_event(i) {
+    await this.req("DELETE", `${API}/${encodeURIComponent(i.eventId)}?sendUpdates=none`);
+    return { deleted: i.eventId };
   }
   async update_event(i) {
     const body = {};

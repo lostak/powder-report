@@ -152,7 +152,7 @@ async function checkAlerts(first = false) {
 // ---------- IPC from the page ----------
 const wrap = (fn) => async (_e, ...a) => { try { return { ok: await fn(...a) }; } catch (err) { return { error: { code: err.code || "upstream_error", message: err.message } }; } };
 ipcMain.handle("cal", wrap(async (tool, input) => {
-  if (!["list_events", "create_event", "update_event"].includes(tool)) throw Object.assign(new Error("not allowed"), { code: "not_in_manifest" });
+  if (!["list_events", "create_event", "update_event", "delete_event"].includes(tool)) throw Object.assign(new Error("not allowed"), { code: "not_in_manifest" });
   try { return await cal[tool](input || {}); }
   catch (e) { if (e.code === "needs_reauth" && !cal.signedIn && !reauthShown) { reauthShown = true; setTimeout(() => { loadPage(); refreshTrayMenu(); reauthShown = false; }, 50); } throw e; }
 }));

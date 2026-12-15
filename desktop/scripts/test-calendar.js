@@ -31,6 +31,13 @@ const cal = new Calendar({ get: () => ({ ...cfg }), set: (o) => { cfg = o; } }, 
   await cal.update_event({ eventId: "m2", allDay: true, startTime: "2026-12-13T00:00:00", endTime: "2026-12-14T00:00:00" });
   const m2 = JSON.parse(calls.filter(c => c[0] === "PATCH" && c[1].includes("/events/m2"))[0][2]);
   assert.deepEqual([m2.start, m2.end], [{ date: "2026-12-13", dateTime: null }, { date: "2026-12-14", dateTime: null }]);
+  // a quick add: all day, repeating monthly; Undo deletes it
+  await cal.create_event({ summary: "Personal: pay rent", allDay: true, startTime: "2027-01-01T00:00:00", endTime: "2027-01-02T00:00:00", recurrenceData: ["RRULE:FREQ=MONTHLY"] });
+  const q = JSON.parse(calls.filter(c => c[0] === "POST" && c[1].includes("/events?"))[1][2]);
+  assert.deepEqual([q.start, q.end, q.recurrence], [{ date: "2027-01-01" }, { date: "2027-01-02" }, ["RRULE:FREQ=MONTHLY"]]);
+  assert.equal(q.reminders, undefined, "the calendar's own reminders");
+  assert.deepEqual(await cal.delete_event({ eventId: "q1" }), { deleted: "q1" });
+  assert.ok(calls.some(c => c[0] === "DELETE" && c[1].includes("/events/q1")));
   assert.equal(calls.filter(c => c[1].includes("token")).length, 1, "token cached");
   // an expired sign-in (invalid_grant) must sign out, so the app shows the sign-in screen (Nov 17: stuck "signed in")
   let c2 = { clientId: "id", clientSecret: "sec", refreshToken: "dead" };
