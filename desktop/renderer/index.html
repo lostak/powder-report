@@ -92,6 +92,19 @@
   .soon .k{color:var(--mute);font-size:12px}
   .soon.week .d{flex:0 0 4.9em;white-space:nowrap}
   .soon .past{opacity:.55}
+  .tonight{padding:4px 14px}
+  .tonight>button{border-radius:0;box-shadow:none;font-weight:400;display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:9px 0;min-height:44px;cursor:pointer}
+  .tonight>button:last-child{border-bottom:0}
+  .tonight .ic{flex:0 0 1.7em;font-size:18px;text-align:center}
+  .tonight .n{flex:1;min-width:0;font-size:14.5px}
+  .tonight .n b{display:block;font-weight:600}
+  .tonight .n small{display:block;color:var(--mute);font-size:12.5px;overflow-wrap:anywhere}
+  .tonight .pill,.tonight .go{flex:none;margin:0;white-space:nowrap}
+  .tonight .go{color:var(--acc);font-weight:700;font-size:12.5px}
+  .tonight .tn.off{opacity:.6}
+  .tonight .tn.done .n b{color:var(--mute)}
+  h2 .tn-sum{font:600 12.5px var(--body,Inter),sans-serif;text-transform:none;letter-spacing:0;color:var(--mute)}
+  h2 .tn-sum.ok{color:var(--good)}
   .wk-sum{margin:2px 0 4px}
   h2.wk-h small{margin-left:auto;color:var(--mute);font:600 13px/1 system-ui,sans-serif}
   h2.wk-h.free{opacity:.7}
@@ -807,6 +820,40 @@ function tickNow(now = Date.now()) {
   document.querySelectorAll("#tab-today .nowline span").forEach(s => { s.textContent = "Now · " + WHEN_TIME.format(now); });
 }
 
+// ---- Tonight (Today tab): the evening routine in one card: ski workout, pool on a pool night, betting lesson ----
+// Same rules as Android's Tonight.kt. Done: its log has a line dated today. Logged: an "I did it" sent today that the
+// Pocket processor hasn't written to the log yet. Pool counts only on a pool night (POOL-NIGHTS: "Tue Thu", or "any").
+const DOW3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dow3 = (d) => DOW3[new Date(d + "T12:00:00Z").getUTCDay()];
+const poolNight = (nights, d) => { const s = String(nights || "").trim().toLowerCase(); return !s || s === "any" || s.includes(dow3(d).toLowerCase()); };
+// o: { t, sent: today's pending note titles, nights, ski / pool / bet: { log: the log's text, n, name } }
+function tonightPlan(o) {
+  const dated = (desc) => String(desc || "").split("\n").some(l => l.trim().startsWith(o.t + ":"));
+  const st = (x, re, on = true) => dated(x.log) ? "done" : o.sent.some(s => re.test(s)) ? "logged" : on ? "todo" : "off";
+  const night = poolNight(o.nights, o.t), pst = st(o.pool, /\bpracticed pool\b/i, night);
+  let next = null; for (let i = 1; i <= 7 && !night && !next; i++) if (poolNight(o.nights, plusDay(o.t, i))) next = plusDay(o.t, i);
+  const rows = [
+    { k: "ski", icon: "⛷", what: "Ski workout", sub: `Workout ${o.ski.n} of 6 · ${o.ski.name}`, st: st(o.ski, /\bdid ski workout\b/i) },
+    { k: "pool", icon: "🎱", what: "Pool", st: pst, sub: pst !== "off" ? `Focus ${o.pool.n} of 6 · ${o.pool.name}`
+      : "Not a pool night" + (next ? " · next " + (next === plusDay(o.t, 1) ? "tomorrow" : dow3(next)) : "") },
+    { k: "bet", icon: "📈", what: "Betting lesson", sub: `Lesson ${o.bet.n} of 20 · ${o.bet.name}`, st: st(o.bet, /\bdid betting lesson\b/i) }];
+  const due = rows.filter(r => r.st !== "off");
+  return { rows, due: due.length, done: due.filter(r => r.st !== "todo").length };
+}
+const TONIGHT_ST = { done: ["Done", "pill good", ", done today"], logged: ["Logged", "pill warn", ", logged, waiting on your processor"], todo: ["Start ›", "go", ""], off: ["", "", ""] };
+// each row opens its session (the same full page as the Ski, Pool and Bets tabs)
+const tonightCard = (P) => `<div class="card tonight">${P.rows.map(r => { const [lab, cls, say] = TONIGHT_ST[r.st];
+  return `<button class="tn ${r.st}" data-open="${r.k}" aria-label="${esc(`${r.what}: ${r.sub}${say}. Open it`)}"><span class="ic" aria-hidden="true">${r.icon}</span>`
+    + `<span class="n"><b>${esc(r.what)}</b><small>${esc(r.sub)}</small></span>${lab ? `<span class="${cls}">${esc(lab)}</span>` : ""}</button>`; }).join("")}</div>`;
+const tonightSum = (P) => P.due && P.done === P.due ? `<span class="tn-sum ok">All done ✓</span>` : `<span class="tn-sum">${P.done} of ${P.due} done</span>`;
+function tonightOf(t = today()) {
+  const cl = (n, max) => Math.min(max, Math.max(1, +n || 1)), ski = cl(skiNum(), 6), pool = cl(poolNum(), 6), bet = cl(betNum(), 20);
+  const P = LOGS["Personal: pool log"]?.description;
+  return tonightPlan({ t, sent: NOTES.filter(n => evDate(n) === t).map(n => n.summary || ""), nights: line(P, "POOL-NIGHTS:"),
+    ski: { log: LOGS["Personal: ski workout log"]?.description, n: ski, name: SKI_NAMES[ski - 1] }, pool: { log: P, n: pool, name: POOL_NAMES[pool - 1] },
+    bet: { log: LOGS["Personal: betting lesson log"]?.description, n: bet, name: BET_NAMES[bet - 1] } });
+}
+
 // ---- Week: the next 7 days, day by day (a full page from Today's "Next 3 days") ----
 const ALERT_KINDS = ["alert", "powder", "tickets", "prices", "shows"];
 const isTee = (e) => /^Personal: ⛳ tee time/.test(title(e));
@@ -867,6 +914,7 @@ function renderToday() {
   // the whole week is a tap away ("Week ›"); with nothing in 3 days the section still shows when days 4–6 have something
   const weekLater = weekDays(EV, t).slice(4).reduce((k, x) => k + x.list.length, 0);
   const weekBtn = `<button class="l" data-open="week" aria-label="See the next 7 days, day by day">Week ›</button>`;
+  const ton = tonightOf(t);   // the evening routine: what's done and what's still to do
   const reset = latest("reset");
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
   $("#tab-today").innerHTML =
@@ -876,6 +924,7 @@ function renderToday() {
     + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
     + section("Today", todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
+    + section("Tonight", tonightCard(ton), tonightSum(ton))
     + (soon.length || weekLater ? section("Next 3 days", soon.length ? `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = isTee(e), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}" data-ev="${esc(e.id)}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(soonName(e))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>` : "",
       weekBtn, `<div class="empty">Nothing in the next 3 days. ${plural(weekLater, "thing")} later this week.</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
