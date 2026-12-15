@@ -24,6 +24,7 @@
   .setpick input{width:auto;flex:none}
   .teamrow{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
   .teamrow:first-child{border-top:0}
+  .pill.golfshut{white-space:nowrap;margin:0 0 0 2px} .golfwx .t .pill{vertical-align:2px;margin-left:4px}
   .teamdot{display:inline-block;width:10px;height:10px;border-radius:99px;margin-right:8px;vertical-align:middle}`; document.head.append(st); })();
 
 // ---- animated exercise figures (plain JS/SVG). Side view unless noted; floor at y=90 ----
@@ -358,14 +359,47 @@ function golfState() {
     found: L(/^\s*FOUND:\s*(\d{4}-\d{2}-\d{2})\s+(.+?)\s+(\d{1,2}:\d{2}\s*[AP]M)(.*)$/gim).map(m => ({ date: m[1], course: m[2], time: m[3], rest: m[4].trim() })),
     checked: (d.match(/^\s*LAST CHECKED:\s*(.+)$/m) || [])[1] || "",
     season: (d.match(/^\s*SEASON:\s*(.+)$/m) || [])[1] || "", seasonNote: (d.match(/^\s*SEASON-NOTE:\s*(.+)$/m) || [])[1] || "",
+    ...golfWatcherLines(d),
   };
+}
+// The golf watcher (golf-watcher-private callines.js) writes these, and rewrites them every run; the app only shows them
+// and keeps them as they are when it saves:
+//   WINDOW: 2026-12-19 11:00-14:30 56°F, dry, calm               a warm, dry winter weekend day in the 15-day forecast
+//   CLOSED: Evergreen (Denver Golf) (season, since 2026-11-30)    a course listing no tee times (season / weather / closed)
+const GOLF_WINDOW = /^\s*WINDOW:\s*(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s*(.*?)\s*$/i;
+const GOLF_CLOSED = /^\s*CLOSED:\s*(.+?)(?:\s+\((season|weather|closed), since (\d{4}-\d{2}-\d{2})\))?\s*$/i;
+function golfWatcherLines(d) {
+  const lines = String(d || "").split("\n");
+  return {
+    windows: lines.map(l => l.match(GOLF_WINDOW)).filter(Boolean).map(m => ({ date: m[1], from: m[2].padStart(5, "0"), to: m[3].padStart(5, "0"), summary: m[4] })),
+    closed: lines.map(l => l.match(GOLF_CLOSED)).filter(Boolean).map(m => ({ course: m[1], kind: (m[2] || "closed").toLowerCase(), since: m[3] || null })),
+    watcherLines: lines.filter(l => /^\s*(WINDOW|CLOSED):/i.test(l)).map(l => l.trim()),
+  };
+}
+// "Evergreen (Denver Golf)" and "Evergreen Golf Course" are the same course (the watcher's season.js key)
+const golfKey = (c) => String(c || "").replace(/\s*\(.*\)\s*$/, "").replace(/\s+-\s+colorado$/i, "").replace(/\b(golf|course|club|the|links|18)\b/gi, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+const golfSame = (a, b) => { const x = golfKey(a), y = golfKey(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
+const golfClosedOf = (course, closed) => closed.find(c => c.course === course) || closed.find(c => golfSame(course, c.course)) || null;
+const GOLF_SHUT = { season: "Closed for season", weather: "Closed for now", closed: "No tee times" };
+const golfShutWhy = (c) => (c.kind === "season" ? "Likely closed for the season" : c.kind === "weather" ? "Likely snow or frozen ground" : "Closed or booked up") + (c.since ? ` – no tee times listed since ${new Date(c.since + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" })}` : "");
+// "11:00" → "11 AM", "14:30" → "2:30 PM"
+const golfClock = (s) => { const [h, m] = s.split(":").map(Number); return `${(h + 11) % 12 + 1}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
+// The weather window on the Golf tab: the first warm, dry day ahead, with "Watch it" (or "Watching") and any other good days
+function golfWindowCard(g, wants, t) {
+  const ws = g.windows.filter(w => w.date >= t).sort((a, b) => a.date.localeCompare(b.date)); if (!ws.length) return "";
+  const [w, ...more] = ws, day = (d) => new Date(d + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const watched = wants.some(x => x.date === w.date), n = wants.length ? wants[wants.length - 1].n : 2;
+  const also = more.length ? ` · also ${more.map(x => `${day(x.date)}${(x.summary.match(/^-?\d+°F/) || [""])[0] ? " (" + x.summary.match(/^-?\d+°F/)[0] + ")" : ""}`).join(", ")}` : "";
+  return `<div class="card golfwx"><div class="teamrow"><div style="min-width:0"><div class="t">☀️ Golf weather ${dayPill(w.date)}</div>
+    <div class="when"><b>${esc(day(w.date))}</b>${w.summary ? " · " + esc(w.summary) : ""} · warmest ${esc(golfClock(w.from))}–${esc(golfClock(w.to))}${esc(also)}</div></div>
+    ${watched ? `<span class="pill good" style="flex-shrink:0">Watching</span>` : `<button class="l" style="flex-shrink:0" data-golf="watchwindow" data-v="${esc(JSON.stringify({ date: w.date, from: w.from, to: w.to, n }))}" aria-label="Watch ${esc(day(w.date))} ${esc(golfClock(w.from))} to ${esc(golfClock(w.to))}">Watch it</button>`}</div></div>`;
 }
 async function saveGolf(mut) {
   if (!GOLF) { const l = golfLocal(); if (l) GOLF = { id: l.id, description: l.description }; }
   const s = golfState(); mut(s);
   const body = ["Tee-time watch for the Life app. The tee-time task checks these courses for the WANT days and adds FOUND lines.",
     ...s.courses.map(c => "COURSE: " + c), ...s.wants.flatMap(golfLines),
-    ...s.found.map(f => `FOUND: ${f.date} ${f.course} ${f.time}${f.rest ? " " + f.rest : ""}`), s.season ? "SEASON: " + s.season : "", s.seasonNote ? "SEASON-NOTE: " + s.seasonNote : "", s.checked ? "LAST CHECKED: " + s.checked : "", "GOLF-WATCH"].filter(Boolean).join("\n");
+    ...s.found.map(f => `FOUND: ${f.date} ${f.course} ${f.time}${f.rest ? " " + f.rest : ""}`), ...s.watcherLines, s.season ? "SEASON: " + s.season : "", s.seasonNote ? "SEASON-NOTE: " + s.seasonNote : "", s.checked ? "LAST CHECKED: " + s.checked : "", "GOLF-WATCH"].filter(Boolean).join("\n");
   GOLF = { ...(GOLF || {}), summary: "Personal: golf watch", description: body }; golfKeep(GOLF);
   if (tab === "golf") renderGolf();
   try {
@@ -495,6 +529,7 @@ function renderGolf() {
   const foundRows = g.found.filter(f => f.date >= t && !opened.some(e => title(e).includes(f.course) && title(e).includes(f.time.replace(/\s+/g, " "))));
   $("#tab-golf").innerHTML =
     golfGlance({ booked, opened: opened.map(e => ({ e, date: teeDay(e) })), found: foundRows, wants, courses: g.courses })
+    + golfWindowCard(g, wants, t)
     + (booked.length ? section("Booked tee times", booked.map(e => `<div class="card" data-ev="${esc(e.id)}"><div class="t">${esc(title(e).replace(/^Personal: ⛳ tee time – /, "⛳ "))}</div>
         <div class="when">${duePill(e)}${esc(new Date(evStart(e)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</div>
         ${(String(e.description || "").match(/^WITH:\s*(.+)$/m) || [])[1] ? `<div class="when">With ${esc(String(e.description).match(/^WITH:\s*(.+)$/m)[1])}</div>` : ""}
@@ -514,10 +549,13 @@ function renderGolf() {
         ${teeTimeline(w, g.found)}</div>`).join(""), `<button class="l" data-golf="addwant">+ Add a day</button>`,
       g.courses.length ? emptyMsg("No days picked yet. Pick a day and a time window and every course you'd play is checked every hour for an opening.", `<button class="g" data-golf="addwant">Pick a day to play</button>`)
         : emptyMsg("Add a course you'd play first, then pick the days and times you want to play."))
-    + section("Courses you'd play", `<div class="card"><div class="setpick">${g.courses.map(c => `<label>⛳ ${esc(c)} <button class="l" data-golf="rmcourse" data-v="${esc(c)}" aria-label="Stop watching ${esc(c)}" style="padding:0 2px">✕</button></label>`).join("") || '<div class="empty">No courses yet. Add the public courses you\'d play and their tee sheets are watched for the days you pick.</div>'}</div>
+    + section("Courses you'd play", `<div class="card"><div class="setpick">${g.courses.map(c => { const shut = golfClosedOf(c, g.closed); return `<label>⛳ ${esc(c)}${shut ? ` <span class="pill golfshut" title="${esc(golfShutWhy(shut))}">${GOLF_SHUT[shut.kind] || GOLF_SHUT.closed}</span>` : ""} <button class="l" data-golf="rmcourse" data-v="${esc(c)}" aria-label="Stop watching ${esc(c)}" style="padding:0 2px">✕</button></label>`; }).join("") || '<div class="empty">No courses yet. Add the public courses you\'d play and their tee sheets are watched for the days you pick.</div>'}</div>
         ${g.courses.length < 3 ? `<div class="when" style="margin-top:10px">Quick add</div><div class="setpick">${GOLF_COURSES.filter(c => !g.courses.includes(c)).slice(0, 4).map(c => `<button class="l" data-golf="quickcourse" data-v="${esc(c)}" aria-label="Watch ${esc(c)}">+ ${esc(c)}</button>`).join("")}</div>` : ""}
         <div class="acts"><button data-golf="addcourse">+ Add a course</button></div>${g.checked ? `<div class="when" style="margin-top:6px">Last checked: ${esc(g.checked)}</div>` : ""}</div>`)
-    + section("Season", `<div class="card"><div class="t">${/^open/i.test(g.season) ? "⛳ Courses open" : g.season ? "❄️ Courses closed" : "Season not checked yet"}</div>
+    + section("Season", g.closed.length && !g.season ? `<div class="card"><div class="t">❄️ ${g.closed.length} course${g.closed.length > 1 ? "s" : ""} not taking tee times</div>
+        ${g.closed.map(c => `<div class="teamrow golfclosed" style="margin-top:8px"><div style="min-width:0"><b>${esc(c.course)}</b><div class="when">${esc(golfShutWhy(c))}</div></div><span class="pill golfshut" style="flex-shrink:0">${GOLF_SHUT[c.kind] || GOLF_SHUT.closed}</span></div>`).join("")}
+        <div class="desc" style="margin-top:8px">The watch keeps checking ${g.closed.length > 1 ? "them" : "it"} and tells you the day ${g.closed.length > 1 ? "one lists" : "it lists"} tee times again.${g.courses.length > g.closed.length ? " Your other courses are listing tee times." : ""}</div></div>`
+      : `<div class="card"><div class="t">${/^open/i.test(g.season) ? "⛳ Courses open" : g.season ? "❄️ Courses closed" : "Season not checked yet"}</div>
         <div class="when">${esc(g.seasonNote || (g.season ? "" : "The watch checks once a day whether your courses are open."))}</div>
         <div class="desc">${/^open/i.test(g.season) ? "Checking tee sheets every hour, around the clock, for daylight tee times on the days you add." : "Checking once a day until a course opens. Any day you add is checked every hour from then on, for daylight tee times only. You'll get a notification when they open."}</div></div>`);
 }
@@ -533,6 +571,10 @@ document.addEventListener("click", async (ev) => {
     await bookTeeTime({ course: m?.[1], date: dt && !isNaN(dt) ? localISO(dt).slice(0, 10) : today(), time: h == null ? "" : `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round(h % 1 * 60)).padStart(2, "0")}`, n: +((e.description || "").match(/(\d) (?:open )?(?:spots|players)/) || [])[1] || 2, link: golfLink(e.description, ""), fromEvent: e.id }); }
   if (k === "bookedfound") { const f = JSON.parse(v), h = ampm(f.time); await bookTeeTime({ course: f.course, date: f.date, time: h == null ? "" : `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round(h % 1 * 60)).padStart(2, "0")}`, n: +(f.rest.match(/(\d) players?/) || [])[1] || 2, link: (f.rest.match(/https?:\/\/\S+/) || [])[0] }); }
   if (k === "addbooked") await bookTeeTime({});
+  if (k === "watchwindow" && v) { const w = JSON.parse(v);
+    if (!golfState().courses.length) return toast("Add a course first.");
+    saveGolf(s => { if (!s.wants.some(x => x.date === w.date && golfWin(x.date, x.from, x.to) === golfWin(w.date, w.from, w.to))) s.wants.push({ date: w.date, from: w.from, to: w.to, n: w.n || 2, at: "", max: null }); });
+    toast(`Watching ${new Date(w.date + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}, ${golfClock(w.from)}–${golfClock(w.to)} for ${w.n || 2} – checked every hour from now on.`); }
   if (k === "msggroup") { const e = EV.find(x => x.id === v); if (!e) return; const d = String(e.description || ""), who = ((d.match(/^WITH:\s*(.+)$/m) || [])[1] || "").split(/,\s*/).filter(Boolean);
     const t2 = new Date(evStart(e)); teeShare(`${who.length ? "Hey " + (who.length > 1 ? who.slice(0, -1).join(", ") + " and " + who.at(-1) : who[0]) + " – r" : "R"}eminder: tee time at ${title(e).replace(/^Personal: ⛳ tee time – /, "").replace(/\s+\d{1,2}:\d{2}\s*[AP]M$/i, "")}, ${t2.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })} at ${t2.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Get there 30 min early.`); }
   if (k === "skip") { const e = REG[v] || EV.find(x => x.id === v); if (e) markDone(e, "dropped"); }
