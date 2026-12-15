@@ -382,17 +382,69 @@ const golfSame = (a, b) => { const x = golfKey(a), y = golfKey(b); return !!x &&
 const golfClosedOf = (course, closed) => closed.find(c => c.course === course) || closed.find(c => golfSame(course, c.course)) || null;
 const GOLF_SHUT = { season: "Closed for season", weather: "Closed for now", closed: "No tee times" };
 const golfShutWhy = (c) => (c.kind === "season" ? "Likely closed for the season" : c.kind === "weather" ? "Likely snow or frozen ground" : "Closed or booked up") + (c.since ? ` – no tee times listed since ${new Date(c.since + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" })}` : "");
+// "Open again": the watcher drops a course's CLOSED line once its tee sheet lists tee times again (season.js), but writes no
+// line saying so. So this device remembers the closed courses it has seen (memo, by golfKey), and a remembered course whose
+// line is gone after a newer watcher run (LAST CHECKED moved on) is open again when the watcher still checks it (one of
+// your COURSE lines, a watched day's course, or every course when none is named) or found a tee time there. It shows for
+// 2 weeks after a closure of a week or more (3 days after a short snow closure), until the course closes again.
+// An older copy of the event (offline) showing the same closure (same "since") keeps the mark instead of clearing it.
+const GOLF_SHUT_KEY = "life.golfShut";
+function golfReopened(memo, g, now = Date.now()) {
+  const day = 864e5, next = {}, again = [];
+  const named = [...g.courses, ...g.wants.flatMap(w => w.at ? w.at.split(/\s*;\s*/) : [])].filter(Boolean);
+  const all = !named.length || (!g.courses.length && g.wants.some(w => !w.at));
+  const checks = (c) => all || named.some(x => golfSame(x, c)) || g.found.some(f => golfSame(f.course, c));
+  for (const c of g.closed) {
+    const k = golfKey(c.course); if (!k) continue; const was = memo?.[k];
+    next[k] = { course: c.course, kind: c.kind, since: c.since, checked: g.checked, seen: now, ...(was?.open && was.since === c.since ? { open: was.open } : {}) };
+  }
+  for (const [k, m] of Object.entries(memo || {})) {
+    if (next[k] || !m || !m.course) continue;
+    if (m.open) {
+      const long = m.kind === "season" || (m.since && m.open - Date.parse(m.since + "T12:00") >= 7 * day);
+      if (now - m.open <= (long ? 14 : 3) * day) { next[k] = m; again.push(m); }
+    } else if (g.checked && g.checked !== m.checked && checks(m.course)) { next[k] = { ...m, open: now }; again.push(next[k]); }
+    else if (now - (m.seen || 0) <= 200 * day) next[k] = m;
+  }
+  return { memo: next, again: again.filter(m => !golfClosedOf(m.course, g.closed)).sort((a, b) => b.open - a.open) };
+}
+function golfAgain(g) {
+  let memo = {}; try { memo = JSON.parse(localStorage.getItem(GOLF_SHUT_KEY) || "{}") || {}; } catch {}
+  const r = golfReopened(memo, g); try { localStorage.setItem(GOLF_SHUT_KEY, JSON.stringify(r.memo)); } catch {}
+  return r.again;
+}
+const golfAgainOf = (course, again) => again.find(a => golfSame(course, a.course)) || null;
+// "Taking tee times again · closed since Nov 30", and the first tee time the watcher found there, if any
+function golfAgainCard(again, found, t) {
+  if (!again.length) return "";
+  const md = (d) => new Date(d + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" }), season = again.some(a => a.kind === "season");
+  return `<div class="card golfagain"><div class="t">${season ? "🌱 Golf season: " : "⛳ "}${again.length} course${again.length > 1 ? "s" : ""} open again</div>
+    ${again.map(a => { const f = found.filter(x => x.date >= t && golfSame(x.course, a.course)).sort((x, y) => x.date.localeCompare(y.date) || ampm(x.time) - ampm(y.time))[0];
+      return `<div class="teamrow" style="margin-top:8px"><div style="min-width:0"><b>${esc(a.course)}</b><div class="when">Taking tee times again${a.since ? ` · closed since ${esc(md(a.since))}` : ""}${f ? ` · first found ${esc(new Date(f.date + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }))} ${esc(f.time)}` : ""}</div></div>
+        ${f ? `<a class="l" style="flex-shrink:0" href="${esc(golfLink(f.rest, f.course))}" target="_blank" rel="noopener" aria-label="Book ${esc(a.course)} ${esc(f.time)}">Book ↗</a>` : `<span class="pill good" style="flex-shrink:0">Open again</span>`}</div>`; }).join("")}
+    <div class="desc" style="margin-top:8px">${season ? "Opening weekends book up fast. " : ""}Add a day to play and you'll hear the moment a tee time opens.</div>
+    <div class="acts"><button class="l" data-golf="addwant">+ Add a day</button></div></div>`;
+}
+// Golf on Today: the watcher's golf-weather day this week (with "Watch it") and any course open again, the same cards as
+// on the Golf tab; nothing when there's neither. "Golf ›" opens the tab.
+function golfToday(t) {
+  if (!GOLF) return "";
+  const g = golfState(), again = golfAgain(g), wk = localDate(addDays(6));
+  const week = { ...g, windows: g.windows.filter(w => w.date <= wk) }, wants = g.wants.filter(w => w.date >= t);
+  const html = golfWindowCard(week, wants, t, g.courses.length > 0) + golfAgainCard(again, g.found, t);
+  return html ? section("Golf", html, `<button class="l" data-goto="golf" aria-label="Open the Golf tab">Golf ›</button>`) : "";
+}
 // "11:00" → "11 AM", "14:30" → "2:30 PM"
 const golfClock = (s) => { const [h, m] = s.split(":").map(Number); return `${(h + 11) % 12 + 1}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
 // The weather window on the Golf tab: the first warm, dry day ahead, with "Watch it" (or "Watching") and any other good days
-function golfWindowCard(g, wants, t) {
+function golfWindowCard(g, wants, t, canWatch = true) {
   const ws = g.windows.filter(w => w.date >= t).sort((a, b) => a.date.localeCompare(b.date)); if (!ws.length) return "";
   const [w, ...more] = ws, day = (d) => new Date(d + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
   const watched = wants.some(x => x.date === w.date), n = wants.length ? wants[wants.length - 1].n : 2;
   const also = more.length ? ` · also ${more.map(x => `${day(x.date)}${(x.summary.match(/^-?\d+°F/) || [""])[0] ? " (" + x.summary.match(/^-?\d+°F/)[0] + ")" : ""}`).join(", ")}` : "";
   return `<div class="card golfwx"><div class="teamrow"><div style="min-width:0"><div class="t">☀️ Golf weather ${dayPill(w.date)}</div>
     <div class="when"><b>${esc(day(w.date))}</b>${w.summary ? " · " + esc(w.summary) : ""} · warmest ${esc(golfClock(w.from))}–${esc(golfClock(w.to))}${esc(also)}</div></div>
-    ${watched ? `<span class="pill good" style="flex-shrink:0">Watching</span>` : `<button class="l" style="flex-shrink:0" data-golf="watchwindow" data-v="${esc(JSON.stringify({ date: w.date, from: w.from, to: w.to, n }))}" aria-label="Watch ${esc(day(w.date))} ${esc(golfClock(w.from))} to ${esc(golfClock(w.to))}">Watch it</button>`}</div></div>`;
+    ${watched ? `<span class="pill good" style="flex-shrink:0">Watching</span>` : !canWatch ? "" : `<button class="l" style="flex-shrink:0" data-golf="watchwindow" data-v="${esc(JSON.stringify({ date: w.date, from: w.from, to: w.to, n }))}" aria-label="Watch ${esc(day(w.date))} ${esc(golfClock(w.from))} to ${esc(golfClock(w.to))}">Watch it</button>`}</div></div>`;
 }
 async function saveGolf(mut) {
   if (!GOLF) { const l = golfLocal(); if (l) GOLF = { id: l.id, description: l.description }; }
@@ -401,14 +453,15 @@ async function saveGolf(mut) {
     ...s.courses.map(c => "COURSE: " + c), ...s.wants.flatMap(golfLines),
     ...s.found.map(f => `FOUND: ${f.date} ${f.course} ${f.time}${f.rest ? " " + f.rest : ""}`), ...s.watcherLines, s.season ? "SEASON: " + s.season : "", s.seasonNote ? "SEASON-NOTE: " + s.seasonNote : "", s.checked ? "LAST CHECKED: " + s.checked : "", "GOLF-WATCH"].filter(Boolean).join("\n");
   GOLF = { ...(GOLF || {}), summary: "Personal: golf watch", description: body }; golfKeep(GOLF);
-  if (tab === "golf") renderGolf();
+  const redraw = () => { if (tab === "golf") renderGolf(); else if (tab === "today") renderToday(); };   // Today has golf cards too
+  redraw();
   try {
     if (GOLF.id) { await updateEvent(GOLF.id, { description: body }); GOLF = { ...GOLF, description: body }; }
     else { const now = new Date(); const res = await mcp.callTool(CAL, "create_event", { summary: "Personal: golf watch", description: body, startTime: localISO(now), endTime: localISO(new Date(+now + 15 * 60e3)), useDefaultReminders: false, notificationLevel: "NONE" });
       let id = null; try { const j = res?.structuredContent || JSON.parse((res?.content || []).map(c => c.text || "").join("")); id = j?.id || j?.event?.id || null; } catch {}
       GOLF = { id, summary: "Personal: golf watch", description: body, start: { dateTime: localISO(now) } }; golfKeep(GOLF);
       await mcp.invalidate(CAL).catch(() => {}); if (!id) { await loadGolf(true); golfKeep(GOLF); } }
-    if (tab === "golf") renderGolf();
+    redraw();
     toast("Saved. Tee sheets for your days are checked every hour (daylight tee times only).");
   } catch (e) { toast("Saved on this device; calendar sync will retry. " + writeErr(e)); }
 }
@@ -517,7 +570,7 @@ function golfGlance(x) {
   return tiles + (next ? `<div class="when nextup">${next}</div>` : "");
 }
 function renderGolf() {
-  const g = golfState(), t = today();
+  const g = golfState(), t = today(), again = golfAgain(g);
   const wants = g.wants.filter(w => w.date >= t).sort((a, b) => a.date.localeCompare(b.date));
   // an opening for a day that's already gone is no use: hide it (the date is in the title, e.g. "Sat, Nov 14 10:00 AM";
   // in December a "Jan 3" is next year's)
@@ -549,15 +602,15 @@ function renderGolf() {
         ${teeTimeline(w, g.found)}</div>`).join(""), `<button class="l" data-golf="addwant">+ Add a day</button>`,
       g.courses.length ? emptyMsg("No days picked yet. Pick a day and a time window and every course you'd play is checked every hour for an opening.", `<button class="g" data-golf="addwant">Pick a day to play</button>`)
         : emptyMsg("Add a course you'd play first, then pick the days and times you want to play."))
-    + section("Courses you'd play", `<div class="card"><div class="setpick">${g.courses.map(c => { const shut = golfClosedOf(c, g.closed); return `<label>⛳ ${esc(c)}${shut ? ` <span class="pill golfshut" title="${esc(golfShutWhy(shut))}">${GOLF_SHUT[shut.kind] || GOLF_SHUT.closed}</span>` : ""} <button class="l" data-golf="rmcourse" data-v="${esc(c)}" aria-label="Stop watching ${esc(c)}" style="padding:0 2px">✕</button></label>`; }).join("") || '<div class="empty">No courses yet. Add the public courses you\'d play and their tee sheets are watched for the days you pick.</div>'}</div>
+    + section("Courses you'd play", `<div class="card"><div class="setpick">${g.courses.map(c => { const shut = golfClosedOf(c, g.closed), back = !shut && golfAgainOf(c, again); return `<label>⛳ ${esc(c)}${shut ? ` <span class="pill golfshut" title="${esc(golfShutWhy(shut))}">${GOLF_SHUT[shut.kind] || GOLF_SHUT.closed}</span>` : back ? ` <span class="pill good golfback" title="Taking tee times again">Open again</span>` : ""} <button class="l" data-golf="rmcourse" data-v="${esc(c)}" aria-label="Stop watching ${esc(c)}" style="padding:0 2px">✕</button></label>`; }).join("") || '<div class="empty">No courses yet. Add the public courses you\'d play and their tee sheets are watched for the days you pick.</div>'}</div>
         ${g.courses.length < 3 ? `<div class="when" style="margin-top:10px">Quick add</div><div class="setpick">${GOLF_COURSES.filter(c => !g.courses.includes(c)).slice(0, 4).map(c => `<button class="l" data-golf="quickcourse" data-v="${esc(c)}" aria-label="Watch ${esc(c)}">+ ${esc(c)}</button>`).join("")}</div>` : ""}
         <div class="acts"><button data-golf="addcourse">+ Add a course</button></div>${g.checked ? `<div class="when" style="margin-top:6px">Last checked: ${esc(g.checked)}</div>` : ""}</div>`)
-    + section("Season", g.closed.length && !g.season ? `<div class="card"><div class="t">❄️ ${g.closed.length} course${g.closed.length > 1 ? "s" : ""} not taking tee times</div>
+    + section("Season", golfAgainCard(again, g.found, t) + (g.closed.length && !g.season ? `<div class="card"><div class="t">❄️ ${g.closed.length} course${g.closed.length > 1 ? "s" : ""} not taking tee times</div>
         ${g.closed.map(c => `<div class="teamrow golfclosed" style="margin-top:8px"><div style="min-width:0"><b>${esc(c.course)}</b><div class="when">${esc(golfShutWhy(c))}</div></div><span class="pill golfshut" style="flex-shrink:0">${GOLF_SHUT[c.kind] || GOLF_SHUT.closed}</span></div>`).join("")}
         <div class="desc" style="margin-top:8px">The watch keeps checking ${g.closed.length > 1 ? "them" : "it"} and tells you the day ${g.closed.length > 1 ? "one lists" : "it lists"} tee times again.${g.courses.length > g.closed.length ? " Your other courses are listing tee times." : ""}</div></div>`
-      : `<div class="card"><div class="t">${/^open/i.test(g.season) ? "⛳ Courses open" : g.season ? "❄️ Courses closed" : "Season not checked yet"}</div>
+      : again.length && !g.season ? "" : `<div class="card"><div class="t">${/^open/i.test(g.season) ? "⛳ Courses open" : g.season ? "❄️ Courses closed" : "Season not checked yet"}</div>
         <div class="when">${esc(g.seasonNote || (g.season ? "" : "The watch checks once a day whether your courses are open."))}</div>
-        <div class="desc">${/^open/i.test(g.season) ? "Checking tee sheets every hour, around the clock, for daylight tee times on the days you add." : "Checking once a day until a course opens. Any day you add is checked every hour from then on, for daylight tee times only. You'll get a notification when they open."}</div></div>`);
+        <div class="desc">${/^open/i.test(g.season) ? "Checking tee sheets every hour, around the clock, for daylight tee times on the days you add." : "Checking once a day until a course opens. Any day you add is checked every hour from then on, for daylight tee times only. You'll get a notification when they open."}</div></div>`));
 }
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button[data-golf]"); if (!b) return; const k = b.dataset.golf, v = b.dataset.v;

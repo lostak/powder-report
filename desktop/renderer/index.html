@@ -1049,6 +1049,7 @@ function renderToday() {
     + section("Today", todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + section("Tonight", tonightCard(ton), tonightSum(ton))
+    + (typeof golfToday === "function" ? golfToday(t) : "")
     + (soon.length || weekLater ? section("Next 3 days", soon.length ? `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = isTee(e), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}" data-ev="${esc(e.id)}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(soonName(e))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>` : "",
       weekBtn, `<div class="empty">Nothing in the next 3 days. ${plural(weekLater, "thing")} later this week.</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
