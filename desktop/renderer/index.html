@@ -186,7 +186,8 @@
   .calc-n{color:var(--mute);font-size:12px;margin-top:6px}
   .calc-t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
   .calc-t th{color:var(--mute);font-weight:600;font-size:11.5px;text-align:left;padding:4px}
-  .calc-t td{padding:5px 4px;border-top:1px solid var(--line)}
+  .calc-t td,.calc-t th[scope=row]{padding:5px 4px;border-top:1px solid var(--line)}
+  .calc-t th[scope=row]{color:inherit;font-size:inherit;font-weight:inherit}
   .pos{color:var(--good);font-weight:600} .neg{color:var(--bad);font-weight:600}
   details.card summary{cursor:pointer;font-weight:600}
   details .calc{background:var(--panel2)}
@@ -1542,7 +1543,10 @@ function devig(dA, dB) {
   const k = solve(k => a ** k + b ** k - 1, 0.3, 3);
   return { a, b, s, O, hold: 1 - 1 / s, mult: [a / s, b / s], add: [a - O / 2, b - O / 2], pow: [a ** k, b ** k], k };
 }
-const row = (cells, head = false) => `<tr>${cells.map(c => head ? `<th>${c}</th>` : `<td>${c}</td>`).join("")}</tr>`;
+// a header row's cells are column headers, its empty corner named for screen readers ([corner]); a body row's first
+// cell names its row, so a screen reader says "B fair, Power: 38.9%"
+const row = (cells, head = false, corner = "Measure") => `<tr>${cells.map((c, i) => head ? `<th scope="col">${c === "" ? `<span class="sr-only">${corner}</span>` : c}</th>`
+  : i === 0 ? `<th scope="row">${c}</th>` : `<td>${c}</td>`).join("")}</tr>`;
 const tbl = (rows) => `<table class="calc-t">${rows.join("")}</table>`;
 const good = (x) => `<span class="${x >= 0 ? "pos" : "neg"}">${sgn(x)}</span>`;
 
@@ -1552,7 +1556,7 @@ const CALCS = {
     run: (v) => { const dA = toDec(v.a), dB = toDec(v.b); if (!(dA > 1 && dB > 1)) return "Enter two prices (American like -110 or decimal like 1.91).";
       const r = devig(dA, dB), px = toDec(v.px);
       const evs = px > 1 ? row(["EV on B at " + toAm(px), good(r.mult[1] * px - 1), good(r.add[1] * px - 1), good(r.pow[1] * px - 1)]) : "";
-      return `<div class="calc-k">Implied ${pct(r.a)} + ${pct(r.b)} = ${pct(r.s)} · hold ${pct(r.hold, 2)}</div>` + tbl([row(["", "Multiplicative", "Additive / Shin", "Power (k=" + r.k.toFixed(3) + ")"], true),
+      return `<div class="calc-k">Implied ${pct(r.a)} + ${pct(r.b)} = ${pct(r.s)} · hold ${pct(r.hold, 2)}</div>` + tbl([row(["", "Multiplicative", "Additive / Shin", "Power (k=" + r.k.toFixed(3) + ")"], true, "Side"),
         row(["A fair", `${pct(r.mult[0])}<br>${fairAm(r.mult[0])}`, `${pct(r.add[0])}<br>${fairAm(r.add[0])}`, `${pct(r.pow[0])}<br>${fairAm(r.pow[0])}`]),
         row(["B fair", `${pct(r.mult[1])}<br>${fairAm(r.mult[1])}`, `${pct(r.add[1])}<br>${fairAm(r.add[1])}`, `${pct(r.pow[1])}<br>${fairAm(r.pow[1])}`]), evs]); } },
   ev: { name: "Expected value", fields: [["p", "Your win probability (%)", "37"], ["px", "Price", "+186"], ["stake", "Stake ($)", "100"]],
