@@ -4,7 +4,7 @@
   const KEY = "life.theme", root = document.documentElement;
   const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   const sys = () => (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-  const apply = (t) => { root.dataset.theme = t; const b = document.getElementById("themeBtn"); if (b) { b.textContent = t === "light" ? "🌙" : "☀️"; b.title = t === "light" ? "Switch to dark" : "Switch to light"; } };
+  const apply = (t) => { root.dataset.theme = t; const b = document.getElementById("themeBtn"); if (b) { b.textContent = t === "light" ? "🌙" : "☀️"; b.title = t === "light" ? "Switch to dark" : "Switch to light"; b.setAttribute("aria-label", b.title); } };
   apply(saved() || sys());
   if (window.matchMedia) matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", () => { if (!saved()) apply(sys()); });
   const addButton = () => {

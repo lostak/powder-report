@@ -83,6 +83,7 @@
   .tap{cursor:pointer;border-color:#2f4670}
   .tap:active{transform:scale(.99)}
   .tap .go{float:right;color:var(--acc);font-size:13px;font-weight:600}
+  .tap button.go{background:none;box-shadow:none;padding:0 0 4px 8px;border-radius:4px;font:inherit;font-size:13px;font-weight:700;color:var(--acc)}
   .soon{padding:4px 14px}
   .soon>*{border-radius:0;box-shadow:none;font-weight:400;display:flex;gap:10px;align-items:baseline;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:9px 0;min-height:40px}
   .soon>button{cursor:pointer}
@@ -101,7 +102,7 @@
   .tonight .n small{display:block;color:var(--mute);font-size:12.5px;overflow-wrap:anywhere}
   .tonight .pill,.tonight .go{flex:none;margin:0;white-space:nowrap}
   .tonight .go{color:var(--acc);font-weight:700;font-size:12.5px}
-  .tonight .tn.off{opacity:.6}
+  .tonight .tn.off .ic{opacity:.55} .tonight .tn.off .n b{color:var(--mute)}
   .tonight .tn.done .n b{color:var(--mute)}
   h2 .tn-sum{font:600 12.5px var(--body,Inter),sans-serif;text-transform:none;letter-spacing:0;color:var(--mute)}
   h2 .tn-sum.ok{color:var(--good)}
@@ -110,6 +111,8 @@
   h2.wk-h.free{opacity:.7}
   .empty.wk-free{padding:2px 4px 6px}
   .full{position:fixed;inset:0;background:var(--bg);z-index:12;overflow:auto}
+  .full:focus,.sheet:focus{outline:none}
+  .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
   .full .in{max-width:600px;margin:0 auto;padding:14px 14px 40px}
   .full .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
   .big{font:700 34px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.4px;margin:6px 0}
@@ -249,6 +252,7 @@
     <div><button class="g" id="refresh" aria-label="Refresh" title="Refresh">↻</button> <button id="cmdBtn">+ Command</button></div>
   </header>
 
+  <main id="main">
   <div id="netbar" class="card netbar hide" role="status"></div>
   <div id="setup" class="card hide"></div>
 
@@ -264,6 +268,7 @@
   <section id="tab-bets" class="hide"></section>
   <section id="tab-pool" class="hide"></section>
   <section id="tab-life" class="hide"></section>
+  </main>
 </div>
 
 <nav aria-label="Sections"><div class="in">
@@ -723,8 +728,9 @@ const cmdBtn = (cmd, label, aria = "", arg = "") => `<button class="g" data-cmd=
 // "At a glance": one tap-to-jump tile per Today section, so the counts show before the (tall) morning brief
 const GLANCE = [["alerts", "alerts", "New alerts"], ["today", "today", "Today"], ["todos", "to-dos", "To-do"], ["overdue", "overdue", "Overdue (last 2 weeks)"], ["soon", "coming up", "Next 3 days"]];
 // a row of count tiles; each jumps to the section heading named `sec` on the same tab (zero tiles are inert)
-const tileRow = (items, label = "At a glance") => `<div class="card glance" role="group" aria-label="${esc(label)}">${items.map(({ c, big = c, lab, sec, cls = "", aria = `${c} ${lab}` }) =>
-  `<button class="${cls}" data-jump="${esc(sec)}"${c ? "" : " disabled"} aria-label="${esc(aria)}${c ? ", jump to " + esc(sec) : ""}"><b>${esc(big)}</b><small>${esc(lab)}</small></button>`).join("")}</div>`;
+// a tile's spoken name starts with what it shows ("2 today"), so voice control ("tap 2 today") finds it; aria adds detail
+const tileRow = (items, label = "At a glance") => `<div class="card glance" role="group" aria-label="${esc(label)}">${items.map(({ c, big = c, lab, sec, cls = "", aria = "" }) =>
+  `<button class="${cls}" data-jump="${esc(sec)}"${c ? "" : " disabled"} aria-label="${esc(`${big} ${lab}${aria ? " " + aria : ""}`)}${c ? ", jump to " + esc(sec) : ""}"><b>${esc(big)}</b> <small>${esc(lab)}</small></button>`).join("")}</div>`;
 function glance(n) {
   if (!GLANCE.some(([k]) => n[k])) return `<div class="card glance-ok">✓ Clear day: nothing on today's calendar, no open to-dos, nothing overdue.</div>`;
   return tileRow(GLANCE.filter(([k]) => k !== "alerts" || n.alerts).map(([k, lab, sec]) => {
@@ -753,7 +759,7 @@ const money = (x) => "$" + Math.round(x).toLocaleString("en-US");
 function adminGlance(g) {
   const total = g.pays.reduce((s, e) => s + billAmt(e), 0), n = g.pays.length, pl = (k, one, many) => k === 1 ? one : many;
   const items = [{ c: n, big: n && total ? money(total) : n, lab: n && total ? `${n} ${pl(n, "bill", "bills")}` : pl(n, "bill", "bills"), sec: "Bills due (14 days)", cls: n && total ? "money" : "",
-      aria: `${n} ${pl(n, "bill", "bills")} due in 14 days${n && total ? ", " + money(total) + " in all" : ""}` },
+      aria: "due in 14 days" },
     { c: g.renew.length, lab: pl(g.renew.length, "renewal", "renewals"), sec: "Renewals & trials" },
     { c: g.rets.length, lab: pl(g.rets.length, "return", "returns"), sec: "Returns" },
     { c: g.booked.length, lab: "booked", sec: "Travel & appointments" },
@@ -805,7 +811,7 @@ const untilText = (ms) => { const m = Math.round(ms / 60e3); if (m <= 0) return 
 // the line under the tiles: the next timed thing today and how long until it; a tap lands on its card
 function nextUpLine(list, now = Date.now()) {
   const e = list.find(x => ahead(x, now)); if (!e) return "";
-  return `<button class="nextup go" data-land="${esc(e.id)}" data-at="${+evStart(e)}" aria-label="Next up: ${esc(nice(e))} at ${esc(WHEN_TIME.format(evStart(e)))}, show it">Next up: <b>${esc(nice(e))}</b> · ${esc(WHEN_TIME.format(evStart(e)))} · <span class="until">${esc(untilText(+evStart(e) - now))}</span></button>`;
+  return `<button class="nextup go" data-land="${esc(e.id)}" data-at="${+evStart(e)}" >Next up: <b>${esc(nice(e))}</b> · ${esc(WHEN_TIME.format(evStart(e)))} · <span class="until">${esc(untilText(+evStart(e) - now))}</span></button>`;
 }
 // today's cards with a "Now" line between what's past and what's still ahead (only when something timed is behind you)
 function todayCards(list, now = Date.now()) {
@@ -840,11 +846,12 @@ function tonightPlan(o) {
   const due = rows.filter(r => r.st !== "off");
   return { rows, due: due.length, done: due.filter(r => r.st !== "todo").length };
 }
-const TONIGHT_ST = { done: ["Done", "pill good", ", done today"], logged: ["Logged", "pill warn", ", logged, waiting on your processor"], todo: ["Start ›", "go", ""], off: ["", "", ""] };
+// [visible label, its class, what a screen reader hears after it]
+const TONIGHT_ST = { done: ["Done", "pill good", ""], logged: ["Logged", "pill warn", ", waiting on your processor"], todo: ["Start ›", "go", ""], off: ["", "", ""] };
 // each row opens its session (the same full page as the Ski, Pool and Bets tabs)
 const tonightCard = (P) => `<div class="card tonight">${P.rows.map(r => { const [lab, cls, say] = TONIGHT_ST[r.st];
-  return `<button class="tn ${r.st}" data-open="${r.k}" aria-label="${esc(`${r.what}: ${r.sub}${say}. Open it`)}"><span class="ic" aria-hidden="true">${r.icon}</span>`
-    + `<span class="n"><b>${esc(r.what)}</b><small>${esc(r.sub)}</small></span>${lab ? `<span class="${cls}">${esc(lab)}</span>` : ""}</button>`; }).join("")}</div>`;
+  return `<button class="tn ${r.st}" data-open="${r.k}"><span class="ic" aria-hidden="true">${r.icon}</span>`
+    + `<span class="n"><b>${esc(r.what)}</b> <small>${esc(r.sub)}</small></span>${lab ? ` <span class="${cls}">${esc(lab)}</span>` : ""}${say ? `<span class="sr-only">${esc(say)}</span>` : ""}</button>`; }).join("")}</div>`;
 const tonightSum = (P) => P.due && P.done === P.due ? `<span class="tn-sum ok">All done ✓</span>` : `<span class="tn-sum">${P.done} of ${P.due} done</span>`;
 function tonightOf(t = today()) {
   const cl = (n, max) => Math.min(max, Math.max(1, +n || 1)), ski = cl(skiNum(), 6), pool = cl(poolNum(), 6), bet = cl(betNum(), 20);
@@ -881,8 +888,9 @@ function openWeek() {
   // a row whose card is on a tab (Today, Golf, Admin…) lands on it; anything else just shows here
   const tabOf = (id) => Object.keys(TABS).find(k => [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].some(c => c.dataset.ev === id));
   const row = (e) => { const k = tabOf(e.id) || (isTee(e) ? "golf" : null), lab = isTee(e) ? "tee time" : SOON_LABEL[kindOf(e)] || "", past = !!e.start?.dateTime && +evStart(e) < now - 10 * 60e3;
-    const inner = `<span class="d">${e.start?.date ? "All day" : esc(WHEN_TIME.format(evStart(e)))}</span><span class="n">${esc(weekName(e))}</span>${lab || k ? `<span class="k">${esc(lab)}${k ? " ›" : ""}</span>` : ""}`;
-    return k ? `<button class="${past ? "past" : ""}" data-wk="${k}" data-ev="${esc(e.id)}" aria-label="${esc(weekName(e))}${lab ? ", " + esc(lab) : ""}, show it">${inner}</button>` : `<div class="${past ? "past" : ""}">${inner}</div>`; };
+    // a row's spoken name is what it shows: "7:00 PM Water the plants bill"
+    const inner = `<span class="d">${e.start?.date ? "All day" : esc(WHEN_TIME.format(evStart(e)))}</span> <span class="n">${esc(weekName(e))}</span>${lab || k ? ` <span class="k">${esc(lab)}${k ? `<span aria-hidden="true"> ›</span>` : ""}</span>` : ""}`;
+    return k ? `<button class="${past ? "past" : ""}" data-wk="${k}" data-ev="${esc(e.id)}">${inner}</button>` : `<div class="${past ? "past" : ""}">${inner}</div>`; };
   openFull(`<div class="kicker">Next 7 days</div><div class="big">Your week</div><div class="when wk-sum">${esc(weekSummary(days))}</div>`
     + days.map(x => `<h2 class="wk-h${x.list.length ? "" : " free"}"><span>${esc(weekDayName(x.d, t))}</span>${x.list.length ? `<small>${x.list.length}</small>` : ""}</h2>`
       + (x.list.length ? `<div class="card soon week">${x.list.map(row).join("")}</div>` : `<div class="empty wk-free">Nothing on. A free day.</div>`)).join("")
@@ -913,7 +921,7 @@ function renderToday() {
   const soon = EV.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && evDate(e) > t && evDate(e) <= in3).sort((a, b) => evStart(a) - evStart(b)).slice(0, 8);
   // the whole week is a tap away ("Week ›"); with nothing in 3 days the section still shows when days 4–6 have something
   const weekLater = weekDays(EV, t).slice(4).reduce((k, x) => k + x.list.length, 0);
-  const weekBtn = `<button class="l" data-open="week" aria-label="See the next 7 days, day by day">Week ›</button>`;
+  const weekBtn = `<button class="l" data-open="week" aria-label="Week: the next 7 days, day by day">Week ›</button>`;
   const ton = tonightOf(t);   // the evening routine: what's done and what's still to do
   const reset = latest("reset");
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
@@ -1001,7 +1009,7 @@ function renderSki() {
       <b>${Math.round(r.satFreshIn || 0)}″</b></div>`).join("")}</div><div class="when">Top bar Saturday, lower bar Sunday · best Sat: ${esc(skiLive.bestSaturday[0]?.name || "–")}</div></div>`
     : skiOk === false ? `<div class="empty">Add your Ski Outlook connector for live snow numbers.</div>` : "";
   $("#tab-ski").innerHTML =
-    section("Tonight's ski workout", `<div class="card tap" data-open="ski"><span class="go">Open ›</span><div class="t">Workout ${skiNum()} of 6: ${esc(SKI_NAMES[skiNum() - 1])}</div>
+    section("Tonight's ski workout", `<div class="card tap" data-open="ski"><button class="go" data-open="ski">Open<span class="sr-only"> the ski workout</span> ›</button><div class="t">Workout ${skiNum()} of 6: ${esc(SKI_NAMES[skiNum() - 1])}</div>
       <div class="stat"><div><b>${w.sessions}</b><small>sessions</small></div><div><b>${w.sessions < 12 ? "40/20" : w.sessions < 24 ? "45/15" : "50/10"}</b><small>work/rest</small></div></div>
       ${w.last ? `<div class="when" style="margin-top:8px">Last: ${esc(w.last.replace(/\(Pocket ID.*$/, ""))}</div>` : ""}
       <div class="figrow">${SKI_PLANS[skiNum() - 1].moves.map(m => `<div>${figHTML(quiet && m.quiet ? m.quiet : m.name)}${esc(quiet && m.quiet ? m.quiet : m.name)}</div>`).join("")}</div>
@@ -1029,7 +1037,7 @@ function renderBets() {
   const shows = of("shows").filter(e => !isDone(e)).sort((a, b) => evStart(b) - evStart(a)).slice(0, 4);
   $("#tab-bets").innerHTML =
     section("Today's slate", slate ? card(slate) : `<div class="empty">Posts at 6:13 AM.</div>`, askBtn("Walk me through today's betting slate and picks. Any line moves since this morning I should check?", "Ask Claude"))
-    + section("Tonight's lesson", `<div class="card tap" data-open="bet"><span class="go">Open ›</span><div class="t">Lesson ${betNum()} of 20: ${esc(BET_NAMES[betNum() - 1])}</div>
+    + section("Tonight's lesson", `<div class="card tap" data-open="bet"><button class="go" data-open="bet">Open<span class="sr-only"> the lesson</span> ›</button><div class="t">Lesson ${betNum()} of 20: ${esc(BET_NAMES[betNum() - 1])}</div>
       <div class="when">${L.sessions} lessons logged${L.last ? " · last: " + esc(L.last.replace(/\(Pocket ID.*$/, "")) : ""}</div>
       <div class="when" style="margin-top:6px">${lesson ? "Tonight's lesson is ready." : "Claude can teach it now, or it posts at 8:37 PM."}</div>
       <div class="acts"><button data-open="bet">Start lesson</button><button class="g" data-open="bettools">Calculators</button></div></div>`)
@@ -1050,7 +1058,7 @@ function renderPool() {
   const nights = line(P.log?.description, "POOL-NIGHTS:") || "any";
   const recent = String(P.log?.description || "").split("\n").filter(l => /^\d{4}-\d{2}-\d{2}:/.test(l)).slice(-5).reverse();
   $("#tab-pool").innerHTML =
-    section("Today's focus", `<div class="card tap" data-open="pool"><span class="go">Open ›</span><div class="t">Focus ${poolNum()} of 6: ${esc(POOL_NAMES[poolNum() - 1])}</div>
+    section("Today's focus", `<div class="card tap" data-open="pool"><button class="go" data-open="pool">Open<span class="sr-only"> the pool session</span> ›</button><div class="t">Focus ${poolNum()} of 6: ${esc(POOL_NAMES[poolNum() - 1])}</div>
       <div class="stat"><div><b>${P.sessions}</b><small>sessions</small></div><div><b style="font-size:17px">${esc(nights)}</b><small>pool nights</small></div></div>
       <div class="desc"><b>CUE:</b> ${esc(POOL_PLANS[poolNum() - 1].cue)}</div>
       <div class="acts"><button data-open="pool">Start session</button><button class="g" data-cmd="poolnights">Set pool nights</button></div></div>`,
@@ -1095,7 +1103,7 @@ function renderLife() {
       + of("prices").filter(e => !isDone(e)).map(e => card(e, { acts: [{ act: "done", label: "Seen", cls: "g" }] })).join(""),
       `<span><button class="l" data-cmd="price" aria-label="Watch an item's price">+ Item</button><button class="l" data-cmd="flight" aria-label="Watch a flight">+ Flight</button></span>`,
       emptyMsg("You're not watching any prices. Add an item or a flight from Denver and you'll get an alert here when the price drops.", cmdBtn("price", "Watch an item") + cmdBtn("flight", "Watch a flight")))
-    + section("Birthdays & expirations", yearly.map(e => due(e)).join(""), `<span><button class="l" data-cmd="yearly" aria-label="Add a birthday or yearly date">+ Date</button><button class="l" data-cmd="expires" aria-label="Track an expiration">+ Expires</button></span>`,
+    + section("Birthdays & expirations", yearly.map(e => due(e)).join(""), `<span><button class="l" data-cmd="yearly" title="Add a birthday or yearly date">+ Date</button><button class="l" data-cmd="expires" title="Track an expiration">+ Expires</button></span>`,
       emptyMsg("No birthdays, anniversaries or expirations in the next month.", cmdBtn("yearly", "Add a birthday") + cmdBtn("expires", "Track an expiration")))
     + section("Home & car", upkeep.map(e => due(e, doneActs)).join("") + (car ? card(car) : ""),
       `<span><button class="l" data-cmd="oil" aria-label="Log an oil change">+ Oil change</button><button class="l" data-cmd="home">Home details</button></span>`,
@@ -1141,7 +1149,7 @@ function openFull(html) {
   document.body.append(fullEl); fullEl.querySelector("[data-close]").onclick = closeFull;
   return fullEl;
 }
-function closeFull() { stopTimer(); try { wakeLock?.release(); } catch {} wakeLock = null; fullEl?.remove(); fullEl = null; }
+function closeFull() { stopTimer(); try { wakeLock?.release(); } catch {} wakeLock = null; fullEl?.remove(); fullEl = null; dlgSync(); }
 
 // ---- ski workout ----
 function skiLevel() { const S = rot("Personal: ski workout log", "SKI-DAY:", 6, SKI_NAMES).sessions; return S < 12 ? { on: 40, off: 20, lvl: 1 } : S < 24 ? { on: 45, off: 15, lvl: 2 } : { on: 50, off: 10, lvl: 3 }; }
@@ -1496,7 +1504,7 @@ function openPool() {
     <div class="kicker">Focus ${n} of 6 · session ${P.sessions + 1}</div>
     <div class="big">${esc(plan.name)}</div>
     ${[["cue", "Cue", plan.cue, 16], ["warm", "Warm-up (if the table's free)", plan.warm, 14], ["game", "Game challenge", plan.game, 15]].map(([k, l, t, fs]) =>
-      `<div class="card tap pcard" data-pdet="${k}"><span class="go">Open ›</span><div class="when">${l}</div>
+      `<div class="card tap pcard" data-pdet="${k}"><button class="go">Open<span class="sr-only"> ${l}</span> ›</button><div class="when">${l}</div>
         <div class="pthumb">${POOL_DETAIL[n - 1][k].svg()}</div><div class="desc" style="font-size:${fs}px;color:var(--ink)">${esc(t)}</div></div>`).join("")}
     <h2>Tonight's numbers</h2>
     <div class="card" id="ctrs">${C.map(([k, l]) => `<div class="ctr ${plan.track.includes(k) ? "hl" : ""}"><div class="lbl">${esc(l)}</div><div style="display:flex;align-items:center;gap:8px"><button class="g" data-dec="${k}">−</button><span class="v" id="v-${k}">${st[k] || 0}</span><button data-inc="${k}">+</button></div></div>`).join("")}</div>
@@ -1900,6 +1908,7 @@ function landOn(k, id) {
   const c = [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].find(x => x.dataset.ev === id);
   if (!c) return false;
   c.scrollIntoView({ block: "center" }); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
+  c.tabIndex = -1; c.focus({ preventScroll: true });   // keyboard and screen readers land there too (Tab goes to its Done / Paid)
   return true;
 }
 function openHit(b) {
@@ -1957,6 +1966,77 @@ document.addEventListener("keydown", (e) => {
   else if (a === "help") keyHelp();
   else if (a === "back") closeFull();
   e.preventDefault();
+});
+// ---- sheets and full pages for the keyboard and screen readers ----
+// Each sheet (.sheetbg) and full page (.full) is a dialog named by its title. Opening one moves focus into it and makes
+// the page behind it inert (Tab stays inside, a screen reader can't wander behind); a sheet's labels name its fields;
+// Esc closes any sheet; closing hands focus back to the button that opened it. The tab bar stays live under a full
+// page (a tab tap leaves it, and on wide windows it sits beside it).
+const DLG = ".sheetbg,.full";
+let dlgLast = null, dlgN = 0;
+const dlgNote = (el) => { if (el && el !== document.body && !el.closest?.(DLG)) dlgLast = el; };
+document.addEventListener("focusin", (e) => dlgNote(e.target));
+// a tap doesn't focus a button on iPhone, so remember what was tapped too
+document.addEventListener("pointerdown", (e) => dlgNote(e.target.closest?.("button,a[href],[tabindex]") || e.target.closest?.(".tap")?.querySelector("button.go")), true);
+const dlgOpen = () => [...document.body.children].filter(x => x.matches(DLG));
+function dlgSync() {
+  const open = dlgOpen(), top = open.at(-1), sheet = open.some(x => x.classList.contains("sheetbg"));
+  const set = (el, on) => { if (el && el.inert !== on) el.inert = on; };
+  set($(".wrap"), !!top); set($("nav"), sheet);
+  for (const m of open) set(m, m !== top);
+}
+function dlgLabel(box) {
+  // a <label> with its field right after it (not wrapped) points at it, so the field has a name
+  for (const l of box.querySelectorAll("label:not([for])")) {
+    const f = l.nextElementSibling; if (l.querySelector("input,select,textarea") || !f?.matches("input,select,textarea")) continue;
+    f.id ||= "dlg-f" + ++dlgN; l.htmlFor = f.id;
+  }
+}
+function dlgWire(m) {
+  const full = m.classList.contains("full"), box = full ? m : m.querySelector(".sheet") || m;
+  if (!box.getAttribute("role")) box.setAttribute("role", "dialog");
+  if (!full) box.setAttribute("aria-modal", "true");
+  if (!box.hasAttribute("aria-label") && !box.hasAttribute("aria-labelledby")) {
+    const h = box.querySelector(full ? ".big, h2, .t" : ".t, .big, h2");
+    if (h) { h.id ||= "dlg-t" + ++dlgN; box.setAttribute("aria-labelledby", h.id); } else box.setAttribute("aria-label", full ? "Details" : "Sheet");
+  }
+  dlgLabel(box); m._dlgObs = new MutationObserver(() => dlgLabel(box)); m._dlgObs.observe(box, { childList: true, subtree: true });
+  m._dlgFrom = dlgLast;
+  if (!m.contains(document.activeElement)) {
+    // a full page: focus the page itself (its title is read, Tab goes to "Back"); a sheet: its first field or button
+    if (full) { m.tabIndex = -1; m.focus({ preventScroll: true }); }
+    else (box.querySelector("input:not([type=hidden]),textarea,select,button,[href]") || box).focus({ preventScroll: true });
+  }
+}
+new MutationObserver((muts) => {
+  const added = [], gone = [];
+  for (const mu of muts) { for (const n of mu.addedNodes) if (n.nodeType === 1 && n.matches(DLG)) added.push(n); for (const n of mu.removedNodes) if (n.nodeType === 1 && n.matches(DLG)) gone.push(n); }
+  if (!added.length && !gone.length) return;
+  dlgSync();
+  for (const m of added) if (m.isConnected) dlgWire(m);
+  for (const m of gone) {
+    m._dlgObs?.disconnect();
+    // back to the opener, unless something else already took focus (a landed-on card, the next sheet)
+    const a = document.activeElement, to = m._dlgFrom;
+    // (never a text box: on a phone that would pop the keyboard up)
+    if ((!a || a === document.body) && to?.isConnected && !to.matches("input,textarea,select") && to.getClientRects().length && !to.closest("[inert]")) to.focus({ preventScroll: true });
+  }
+}).observe(document.body, { childList: true });
+// Tab from the last control of a sheet goes round to its first (Shift+Tab the other way), not out to the browser
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey) return;
+  const top = dlgOpen().at(-1); if (!top || !top.classList.contains("sheetbg")) return;
+  const all = [...top.querySelectorAll("button,[href],input,select,textarea,[tabindex]:not([tabindex='-1'])")].filter(x => !x.disabled && x.getClientRects().length);
+  if (!all.length) return;
+  const a = document.activeElement, first = all[0], last = all.at(-1);
+  if (!top.contains(a) || (e.shiftKey ? a === first : a === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+});
+// Esc closes the top sheet (the ones without their own Esc: tee-time message, bet slip, golf windows) like tapping outside
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  const from = e.target.closest?.(".sheetbg"), top = dlgOpen().filter(x => x.classList.contains("sheetbg")).at(-1);
+  if (!top || (from && from !== top)) return;   // no sheet, or this one already closed itself
+  e.preventDefault(); (top.querySelector(".no,[data-x]") || top).click();
 });
 // the shortcut in each tab's and button's tooltip (desktop), once the Golf tab has been added
 document.addEventListener("DOMContentLoaded", () => {

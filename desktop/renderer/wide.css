@@ -30,7 +30,7 @@ nav .brand { display: none; }   /* only shown in the wide layout */
   /* main column */
   .wrap { max-width: 1480px; margin: 0 0 0 var(--side); padding: 26px 36px 60px; }
   header { margin: 0 0 18px; align-items: center; }
-  header h1 { display: none; }                         /* the sidebar carries the name */
+  header h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* the sidebar shows the name; screen readers still get the heading */
   header .sub { font: 600 22px/1.2 Inter, sans-serif; color: var(--ink); }
   header button { padding: 10px 16px; }
   .ask { max-width: 980px; padding: 14px 16px; }

@@ -141,7 +141,7 @@ function bhChart(rows, money) {
 }
 function bhSummaryCard() {
   const all = Object.values(BH.rows), mine = all.filter(bhMine), s = bhStats(mine), p = bhStats(all.filter(r => !r.slip)), h = bhHeader(LOGS["Personal: picks log"]?.description);
-  return `<div class="card tap" data-open="bethistory"><span class="go">Open ›</span><div class="t">Your bets</div>
+  return `<div class="card tap" data-open="bethistory"><button class="go" data-open="bethistory">Open<span class="sr-only"> your bets</span> ›</button><div class="t">Your bets</div>
     <div class="stat"><div><b>${s.graded ? s.rec : "–"}</b><small>record</small></div><div><b>${s.graded ? fmtD(s.dollars) : "–"}</b><small>profit</small></div><div><b>${h.placedBank ? "$" + h.placedBank : "–"}</b><small>placed bankroll</small></div><div><b>${h.bankroll ? "$" + h.bankroll : "–"}</b><small>picks bankroll</small></div></div>
     <ul class="bh-list">${s.pending ? `<li>${s.pending} open bet${s.pending === 1 ? "" : "s"}</li>` : ""}<li>Placed: my picks you ticked, at your odds</li><li>Picks: every pick · ${p.rec}, ${p.graded ? fmtU(p.units) : "–"}</li></ul>
     <div class="acts"><button data-open="bethistory">See all bets</button>${bhAssets ? `<button class="g" data-open="betslip">Upload bet slip</button>` : ""}</div></div>`;

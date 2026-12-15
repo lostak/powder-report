@@ -21,6 +21,7 @@ html[data-theme="light"] {
   --acc: #1d5cc4; --btn: #0e2a5c; --btn-ink: #ffffff; --good: #13804a; --warn: #1d5cc4; --bad: #c8102e;
   --gold: #e9a800; --red: #c8102e; --sign: #0e2a5c; --topo: #ffffff17; --desc: #2a3f63;
 }
+html[data-theme="light"] .prac .prot span.dn { color: #0e7442; }   /* small ticks on the pale chip: 5:1 */
 
 html, body { font-family: var(--body); font-size: 15.5px; line-height: 1.45; background: var(--bg); }
 button, input, textarea, select { font-family: var(--body); }
@@ -50,6 +51,13 @@ h1::before {
 }
 header .sub { color: #c8d6ee; font-size: 13.5px; margin-top: 8px; }
 header > div:last-child { display: flex; gap: 6px; flex: none; align-items: center; }
+/* phones: the name gets its own row, the date shares one with the buttons (they used to run over "Life") */
+@media (max-width: 520px) {
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 6px; }
+  header > div:first-child { display: contents; }
+  header h1 { grid-column: 1 / -1; }
+  header .sub { margin-top: 0; }
+}
 header button, header button.g { background: #ffffff1a; color: #fff; box-shadow: inset 0 0 0 1px #ffffff30; padding: 0; width: 36px; height: 36px; font-size: 15px; }
 header button:not(.g) { background: var(--gold); color: #0b1d38; box-shadow: none; width: auto; padding: 0 14px; }
 /* status after the date: a saved copy is up while the live load runs (↻ spins); a failed refresh or no connection */

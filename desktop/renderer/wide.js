@@ -15,7 +15,7 @@
   const start = () => {
     document.querySelectorAll("section[id^='tab-']").forEach(watch);
     const nav = document.querySelector("nav .in");                       // the sidebar's name (hidden on phones)
-    if (nav && !nav.querySelector(".brand")) { const b = document.createElement("div"); b.className = "brand"; b.innerHTML = "My <span>Life</span>"; nav.prepend(b); }
+    if (nav && !nav.querySelector(".brand")) { const b = document.createElement("div"); b.className = "brand"; b.setAttribute("aria-hidden", "true"); b.innerHTML = "My <span>Life</span>"; nav.prepend(b); }
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

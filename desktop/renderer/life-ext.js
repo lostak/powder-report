@@ -183,11 +183,11 @@ function openSettings() {
   const draw = () => {
     const teams = (CITIES[city] || CITIES.Other).teams, custom = SET.teams.filter(t => !teams.some(x => x[0] === t));
     return `<div class="kicker">Settings</div><div class="big">Your city, teams & mountains</div>
-      <div class="card"><div class="when">City</div><select id="sCity">${Object.keys(CITIES).map(c => `<option ${c === city ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
-      <div class="card"><div class="when">Teams to follow (scores, game days, tickets for 4)</div><div class="setpick" id="sTeams">${teams.map(([t, lg]) => `<label><input type="checkbox" value="${esc(t)}" ${SET.teams.includes(t) ? "checked" : ""}>${esc(t)} <span class="when">${lg}</span></label>`).join("")}
+      <div class="card"><div class="when">City</div><select id="sCity" aria-label="City">${Object.keys(CITIES).map(c => `<option ${c === city ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
+      <div class="card"><div class="when">Teams to follow (scores, game days, tickets for 4)</div><div class="setpick" id="sTeams" role="group" aria-label="Teams to follow">${teams.map(([t, lg]) => `<label><input type="checkbox" value="${esc(t)}" ${SET.teams.includes(t) ? "checked" : ""}>${esc(t)} <span class="when">${lg}</span></label>`).join("")}
         ${custom.map(t => `<label><input type="checkbox" value="${esc(t)}" checked>${esc(t)}</label>`).join("")}</div>
-        <input id="sCustom" placeholder="Add another team (e.g. Utah Jazz)" style="margin-top:8px"></div>
-      <div class="card"><div class="when">Snowfall and ski days for</div><div class="setpick" id="sPass">${PASSES.map(([k, l]) => `<label><input type="checkbox" value="${k}" ${SET.passes.includes(k) ? "checked" : ""}>${l}</label>`).join("")}<label><input type="checkbox" id="sAll" ${SET.passes.length === 3 ? "checked" : ""}>All</label></div>
+        <input id="sCustom" aria-label="Add another team" placeholder="Add another team (e.g. Utah Jazz)" style="margin-top:8px"></div>
+      <div class="card"><div class="when">Snowfall and ski days for</div><div class="setpick" id="sPass" role="group" aria-label="Snowfall and ski days for">${PASSES.map(([k, l]) => `<label><input type="checkbox" value="${k}" ${SET.passes.includes(k) ? "checked" : ""}>${l}</label>`).join("")}<label><input type="checkbox" id="sAll" ${SET.passes.length === 3 ? "checked" : ""}>All</label></div>
         <div class="desc" id="sMtns"></div>${(CITIES[city] || {}).region !== "Colorado" ? `<div class="when" style="margin-top:6px">Mountain data covers Colorado for now.</div>` : ""}</div>
       <div class="acts"><button id="sSave" style="flex:1;padding:14px">Save</button></div>
       <div class="when" style="margin:8px 4px">Saved to a silent calendar event ("Personal: life settings") so your phone, desktop and scheduled tasks all use the same choices.</div>`;
@@ -469,7 +469,7 @@ function wantSheet() {
     const bg = document.createElement("div"); bg.className = "sheetbg";
     const row = (d = today(), f = "07:00", t = "11:00") => `<div class="wrow" style="display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:6px;align-items:end;margin-top:6px">
       <div style="min-width:0"><label>Day</label><input type="date" class="wd" value="${d}" style="min-width:0;width:100%;padding-left:6px;padding-right:4px"></div><div style="min-width:0"><label>From</label><input type="time" class="wf" value="${f}" style="min-width:0;width:100%;padding-left:6px;padding-right:4px"></div>
-      <div style="min-width:0"><label>To</label><input type="time" class="wt" value="${t}" style="min-width:0;width:100%;padding-left:6px;padding-right:4px"></div><button class="l wx" style="padding:6px">✕</button></div>`;
+      <div style="min-width:0"><label>To</label><input type="time" class="wt" value="${t}" style="min-width:0;width:100%;padding-left:6px;padding-right:4px"></div><button class="l wx" style="padding:6px" aria-label="Remove this day and time">✕</button></div>`;
     bg.innerHTML = `<div class="sheet"><div class="t" style="font-size:17px">Tee times to watch for</div>
       <div class="note">Add as many days and time windows as you like (two windows on one day is fine).</div>
       <div class="wrows">${row()}</div>
@@ -545,7 +545,7 @@ function renderGolf() {
       `<button class="l" data-golf="addbooked">+ I booked a tee time myself</button>`)
     + section("Days you want to play", wants.map(w => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="t">${esc(dayName(w.date))} ${dayPill(w.date)}</div>
         <div class="when">${esc(w.from)}–${esc(w.to)} · ${w.n} player${w.n > 1 ? "s" : ""}${w.at ? " · only " + esc(w.at.replace(/;\s*/g, ", ")) : ""} · ${g.found.filter(f => f.date === w.date).length} found</div></div>
-        <div style="display:flex;gap:6px;align-items:center;flex-shrink:0"><button class="l golfcap${w.max ? " on" : ""}" data-golf="capwant" data-v="${esc(w.raw)}" title="${w.max ? `Only tee times at ${golfMoney(w.max)} a player or less` : "Any price – tap to set a max"}" aria-label="${w.max ? `Max price ${golfMoney(w.max)} a player – change` : "Set a max price"} for ${esc(dayName(w.date))}">${w.max ? `≤ ${golfMoney(w.max)}` : "Any $"}</button><button class="l" data-golf="rmwant" data-v="${esc(w.raw)}" aria-label="Stop watching ${esc(dayName(w.date))}">Remove</button></div></div>
+        <div style="display:flex;gap:6px;align-items:center;flex-shrink:0"><button class="l golfcap${w.max ? " on" : ""}" data-golf="capwant" data-v="${esc(w.raw)}" title="${w.max ? `Only tee times at ${golfMoney(w.max)} a player or less` : "Any price – tap to set a max"}" aria-label="${w.max ? `Up to ${golfMoney(w.max)} a player on ${esc(dayName(w.date))}, change it` : `Any price on ${esc(dayName(w.date))}, set a max`}">${w.max ? `≤ ${golfMoney(w.max)}` : "Any $"}</button><button class="l" data-golf="rmwant" data-v="${esc(w.raw)}" aria-label="Remove ${esc(dayName(w.date))} from the watch">Remove</button></div></div>
         ${teeTimeline(w, g.found)}</div>`).join(""), `<button class="l" data-golf="addwant">+ Add a day</button>`,
       g.courses.length ? emptyMsg("No days picked yet. Pick a day and a time window and every course you'd play is checked every hour for an opening.", `<button class="g" data-golf="addwant">Pick a day to play</button>`)
         : emptyMsg("Add a course you'd play first, then pick the days and times you want to play."))
