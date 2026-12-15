@@ -83,6 +83,10 @@ h2 button { font: 700 13px var(--body); background: none; color: var(--acc); pad
 h2 { gap: 10px; }
 h2 > span:first-child { min-width: 0; }
 h2 > span + span { display: flex; flex: none; gap: 10px; white-space: nowrap; }
+/* a heading's one button ("+ Add a day", "Ask Claude") stays on one line too (it used to break into two beside the
+   name), and a name that wraps lines its second line up after the blaze instead of under it */
+h2 > button, h2 > a { flex: none; white-space: nowrap; }
+h2 > span:first-child { padding-left: 16px; text-indent: -16px; }
 
 /* ---- cards ---- */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 15px; box-shadow: none; }

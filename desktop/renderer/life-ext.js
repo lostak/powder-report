@@ -295,7 +295,7 @@ async function refreshSki() {
 {
   const la = loadAll; loadAll = async (r) => { await Promise.all([la(r), loadSettings(r)]); };
   const rb = TABS.bets; TABS.bets = () => { rb(); $("#tab-bets").insertAdjacentHTML("afterbegin", teamsCard()); };
-  const gear = document.createElement("button"); gear.className = "g"; gear.textContent = window.lifeDesktop ? "⚙ Life" : "⚙"; gear.title = "City, teams & mountains"; gear.onclick = openSettings; $("#refresh").before(gear, " ");
+  const gear = document.createElement("button"); gear.className = "g"; gear.textContent = window.lifeDesktop ? "⚙ Life" : "⚙"; gear.title = "City, teams & mountains"; gear.setAttribute("aria-label", window.lifeDesktop ? "Life settings: city, teams and mountains" : "Settings: city, teams and mountains"); gear.onclick = openSettings; $("#refresh").before(gear, " ");
   setTimeout(refreshSki, 4000);
 }
 
@@ -595,7 +595,7 @@ function renderGolf() {
         <a class="l" href="${esc(golfLink(f.rest, f.course))}" target="_blank" rel="noopener">Book ↗</a></div>
         <div class="acts"><button class="l" data-golf="bookedfound" data-v="${esc(JSON.stringify(f))}">I booked it</button></div></div>`).join("")
       || `<div class="empty">${!g.courses.length ? "Nothing yet. Add the courses you'd play and the days you want, and open tee times show up here." : !wants.length ? "Nothing yet. Add a day you want to play and your courses are watched for openings that day." : `Nothing yet. You'll get a notification when a tee time opens on a day you want. Tap it, then "Book it" to open the course's own tee sheet.`}</div>`,
-      `<button class="l" data-golf="addbooked">+ I booked a tee time myself</button>`)
+      `<button class="l" data-golf="addbooked" aria-label="I booked a tee time myself">+ I booked one</button>`)
     + section("Days you want to play", wants.map(w => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="t">${esc(dayName(w.date))} ${dayPill(w.date)}</div>
         <div class="when">${esc(w.from)}–${esc(w.to)} · ${w.n} player${w.n > 1 ? "s" : ""}${w.at ? " · only " + esc(w.at.replace(/;\s*/g, ", ")) : ""} · ${g.found.filter(f => f.date === w.date).length} found</div></div>
         <div style="display:flex;gap:6px;align-items:center;flex-shrink:0"><button class="l golfcap${w.max ? " on" : ""}" data-golf="capwant" data-v="${esc(w.raw)}" title="${w.max ? `Only tee times at ${golfMoney(w.max)} a player or less` : "Any price – tap to set a max"}" aria-label="${w.max ? `Up to ${golfMoney(w.max)} a player on ${esc(dayName(w.date))}, change it` : `Any price on ${esc(dayName(w.date))}, set a max`}">${w.max ? `≤ ${golfMoney(w.max)}` : "Any $"}</button><button class="l" data-golf="rmwant" data-v="${esc(w.raw)}" aria-label="Remove ${esc(dayName(w.date))} from the watch">Remove</button></div></div>

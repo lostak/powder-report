@@ -25,6 +25,7 @@
   .desc b{color:var(--ink);font-weight:600}
   .desc.clip{max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
   .desc.clip.tall{max-height:36em;-webkit-mask-image:linear-gradient(#000 88%,transparent)}
+  .fold.clip{display:none}
   .more{background:none;color:var(--acc);padding:4px 0;font-size:12.5px}
   .todo{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
   .todo:first-of-type{border-top:0}
@@ -769,9 +770,16 @@ const soonDay = (e) => { const d = evDate(e); return d === localDate(addDays(1))
 const doneActs = [{ act: "done", label: "Done", cls: "" }, { act: "drop", label: "Drop" }];
 // Today and Overdue reminders can also wait a day, or longer ("Later" picks the day)
 const snoozeActs = [doneActs[0], { act: "snooze", label: "Tomorrow", aria: "Move to tomorrow" }, { act: "later", label: "Later", aria: "Move to a later day" }, doneActs[1]];
+// a bill (today's or a late one) gets Paid, which asks the amount, instead of Done: "Bills this month" and Your year add up
+// what Paid wrote, and a bill marked Done counted as paid $0
+const paidAct = (e) => ({ act: "paid", label: "Paid", cls: "", aria: `Paid ${billName(e)}: enter the amount` });
+const remindActs = (e) => kindOf(e) === "pay" ? [paidAct(e), ...snoozeActs.slice(1)] : snoozeActs;
+// "Claude: personal done: dry cleaning" → "Done: dry cleaning" (the command, without the processor's prefix)
+const queuedText = (summary) => cap1(String(summary || "").replace(/^Claude\b:?\s*(personal\b:?\s*)?/i, ""));
 
 // ---- Admin tab: how far off each deadline is, and a summary row at the top ----
 // whole days from today to the event's day (negative = already past)
+const adminPays = (events, t) => events.filter(e => kindOf(e) === "pay" && !isDone(e) && evDate(e) >= plusDay(t, -14) && evDate(e) <= plusDay(t, 14)).sort((a, b) => evStart(a) - evStart(b));
 const daysTo = (e) => Math.round((new Date(evDate(e) + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5);
 // a trail marker on each Admin card: ◆ today / late, ■ within 3 days, plain after that
 const duePill = (e) => { const n = daysTo(e);
@@ -841,7 +849,7 @@ function nextUpLine(list, now = Date.now()) {
 // today's cards with a "Now" line between what's past and what's still ahead (only when something timed is behind you)
 function todayCards(list, now = Date.now()) {
   let i = list.findIndex(x => ahead(x, now)); if (i < 0) i = list.length;
-  const cards = list.map(e => card(e, { acts: snoozeActs }));
+  const cards = list.map(e => card(e, { acts: remindActs(e) }));
   if (list.slice(0, i).some(x => x.start?.dateTime)) cards.splice(i, 0, `<div class="nowline" role="separator" aria-label="Now"><span>Now · ${esc(WHEN_TIME.format(now))}</span></div>`);
   return cards.join("");
 }
@@ -1026,6 +1034,16 @@ async function openYear(Y = recapYear(today()) ?? +today().slice(0, 4)) {
 const overdueBulk = (list) => list.length < 2 ? "" : `<div class="bulk"><span>${list.length} items · oldest ${esc(dueText(list[0]))}</span>
   <button class="g" data-cmd="snoozeall" aria-label="Move all ${list.length} overdue items to tomorrow">All to tomorrow</button></div>`;
 // December and January: "Your 2026" at the top of Today opens the year in review
+// a long run of cards: the first n, the rest behind "Show 3 more alerts" (one more than n just shows; a button for one
+// card saves nothing). Four alerts used to stand between the brief and today's own list.
+const ALERTS_SHOW = 2;
+function foldCards(cards, n, what) {
+  if (cards.length <= n + 1) return cards.join("");
+  const id = "f" + Math.random().toString(36).slice(2, 9), k = cards.length - n;
+  return cards.slice(0, n).join("") + `<div class="fold clip" id="${id}">${cards.slice(n).join("")}</div><button class="more" data-more="${id}" aria-controls="${id}">Show ${k} more ${what}${k === 1 ? "" : "s"}</button>`;
+}
+// Sunday's reset on Today: on Sunday and Monday, or later in the week while it still has stale items to drop
+const resetShown = (e, t) => !!e && (evDate(e) >= plusDay(t, -1) || (evDate(e) >= plusDay(t, -6) && /STALE-SET:/.test(e.description || "") && !/STALE-DROPPED/.test(e.description || "")));
 const yearCta = (t) => { const Y = recapYear(t); return Y === null ? "" : `<button class="yr-cta" data-open="year"><span class="n"><b>Your ${Y}</b><small>${t.slice(0, 4) > Y ? "Last year" : "The year"} in golf, skiing, pool, bets and bills</small></span><span class="go" aria-hidden="true">›</span></button>`; };
 function renderToday() {
   const t = today();
@@ -1057,9 +1075,8 @@ function renderToday() {
     glance({ alerts: alerts.length, today: reminders.length, todos: todos.reduce((k, e) => k + (String(e.description || "").match(/☐/g) || []).length, 0), overdue: overdue.length, soon: soon.length }) + nextUpLine(reminders)
     + quickBar()
     + yearCta(t)
-    + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(n.summary.replace(/^Claude:?\s*/i, ""))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
-    + (alerts.length ? section("New alerts", alerts.map(e => card(e, { acts: doneActs })).join("")) : "")
+    + (alerts.length ? section("New alerts", foldCards(alerts.map(e => card(e, { acts: doneActs })), ALERTS_SHOW, "alert")) : "")
     + section("Today", todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + section("Tonight", tonightCard(ton), tonightSum(ton))
@@ -1068,19 +1085,24 @@ function renderToday() {
       weekBtn, `<div class="empty">Nothing in the next 3 days. ${plural(weekLater, "thing")} later this week.</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
       emptyMsg("No open to-dos. Checklists due today or tomorrow show here; tick items off as you go.", cmdBtn("task", "Add a to-do")))
-    + section("Overdue (last 2 weeks)", overdueBulk(overdue) + overdue.map(e => card(e, { acts: snoozeActs, pills: duePill(e) })).join("") + noticeCard, "",
-      `<div class="empty">✓ All caught up. Anything from the last 2 weeks you haven't marked done or dropped shows up here.</div>`)
-    + section("Sunday reset", reset ? card(reset, { acts: resetActs }) : `<div class="empty">Posts Sunday at 5:43 PM.</div>`);
+    + (overdue.length || OLD_NOTICES.length ? section("Overdue (last 2 weeks)", overdueBulk(overdue) + overdue.map(e => card(e, { acts: remindActs(e), pills: duePill(e) })).join("") + noticeCard, "",
+      `<div class="empty">✓ All caught up. Anything from the last 2 weeks you haven't marked done or dropped shows up here.</div>`) : "")
+    // the rest only when there's something in it: a quiet Today is short (an empty Overdue is the "0 overdue" tile and the
+    // clear-day line; last week's reset on a Thursday was just scrolling)
+    + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(queuedText(n.summary))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
+    + (resetShown(reset, t) ? section("Sunday reset", card(reset, { acts: resetActs })) : "");
   // (and once more after wide.js has moved the cards into their groups, which takes focus away)
   const qaBack = () => { const i = $("#qaIn"); const a = document.activeElement; if (!i || a === i || (a && a !== document.body)) return; i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); };
   if (qaFocus) { qaBack(); setTimeout(qaBack, 0); }
 }
 
+// a log's newest entry as "Mon, Dec 14 – workout 4 done": by date, wherever the line sits (it showed the bottom line,
+// raw: "2026-11-26: workout 4 done")
+const logLast = (d) => { const x = logEntries(d)[0]; return x ? `${logDay(x.date)} – ${x.text}` : ""; };
 function rot(logTitle, counterRe, cycle, names) {
   const lg = LOGS[logTitle]; const d = lg?.description || "";
   const n = +(line(d, counterRe) || 1); const sessions = (d.match(/^\d{4}-\d{2}-\d{2}:/gm) || []).length;
-  const last = (d.split("\n").filter(l => /^\d{4}-\d{2}-\d{2}:/.test(l)).pop() || "").trim();
-  return { n, sessions, last, next: names[(n - 1) % cycle], log: lg };
+  return { n, sessions, last: logLast(d), next: names[(n - 1) % cycle], log: lg };
 }
 // ---- practice progress (ski workouts, pool sessions): this week, weeks in a row, the last 8 weeks; pool numbers ----
 // Same rules as Android's Practice.kt. Log lines start "YYYY-MM-DD:"; weeks run Monday to Sunday.
@@ -1145,7 +1167,7 @@ function renderSki() {
   $("#tab-ski").innerHTML =
     section("Tonight's ski workout", `<div class="card tap" data-open="ski"><button class="go" data-open="ski">Open<span class="sr-only"> the ski workout</span> ›</button><div class="t">Workout ${skiNum()} of 6: ${esc(SKI_NAMES[skiNum() - 1])}</div>
       <div class="stat"><div><b>${w.sessions}</b><small>sessions</small></div><div><b>${w.sessions < 12 ? "40/20" : w.sessions < 24 ? "45/15" : "50/10"}</b><small>work/rest</small></div></div>
-      ${w.last ? `<div class="when" style="margin-top:8px">Last: ${esc(w.last.replace(/\(Pocket ID.*$/, ""))}</div>` : ""}
+      ${w.last ? `<div class="when" style="margin-top:8px">Last: ${esc(w.last)}</div>` : ""}
       <div class="figrow">${SKI_PLANS[skiNum() - 1].moves.map(m => `<div>${figHTML(quiet && m.quiet ? m.quiet : m.name)}${esc(quiet && m.quiet ? m.quiet : m.name)}</div>`).join("")}</div>
       <div class="acts"><button data-open="ski">Start workout</button><button class="g" data-cmd="skidone">I did it</button></div></div>`)
     + section("Workout streak", practiceCard(practice(w.log?.description, t), { what: "Workouts", unit: "workout", n: skiNum(), names: SKI_NAMES,
@@ -1172,7 +1194,7 @@ function renderBets() {
   $("#tab-bets").innerHTML =
     section("Today's slate", slate ? card(slate) : `<div class="empty">Posts at 6:13 AM.</div>`, askBtn("Walk me through today's betting slate and picks. Any line moves since this morning I should check?", "Ask Claude"))
     + section("Tonight's lesson", `<div class="card tap" data-open="bet"><button class="go" data-open="bet">Open<span class="sr-only"> the lesson</span> ›</button><div class="t">Lesson ${betNum()} of 20: ${esc(BET_NAMES[betNum() - 1])}</div>
-      <div class="when">${L.sessions} lessons logged${L.last ? " · last: " + esc(L.last.replace(/\(Pocket ID.*$/, "")) : ""}</div>
+      <div class="when">${L.sessions} lessons logged${L.last ? " · last: " + esc(L.last) : ""}</div>
       <div class="when" style="margin-top:6px">${lesson ? "Tonight's lesson is ready." : "Claude can teach it now, or it posts at 8:37 PM."}</div>
       <div class="acts"><button data-open="bet">Start lesson</button><button class="g" data-open="bettools">Calculators</button></div></div>`)
     + section("Picks log", picks ? (window.picksLogCard ? picksLogCard(picks) : card(picks)) : "", "", emptyMsg("No picks logged yet. Picks are logged here with each morning's slate (6:13 AM)."))
@@ -1190,7 +1212,7 @@ function renderPool() {
   const P = rot("Personal: pool log", "POOL-DAY:", 6, POOL_NAMES);
   const focus = latest("pool", e => onDay(e, t));
   const nights = line(P.log?.description, "POOL-NIGHTS:") || "any";
-  const recent = String(P.log?.description || "").split("\n").filter(l => /^\d{4}-\d{2}-\d{2}:/.test(l)).slice(-5).reverse();
+  const recent = logEntries(P.log?.description).slice(0, 5).map(x => `${x.date}: ${x.text}`);   // newest five by date
   $("#tab-pool").innerHTML =
     section("Today's focus", `<div class="card tap" data-open="pool"><button class="go" data-open="pool">Open<span class="sr-only"> the pool session</span> ›</button><div class="t">Focus ${poolNum()} of 6: ${esc(POOL_NAMES[poolNum() - 1])}</div>
       <div class="stat"><div><b>${P.sessions}</b><small>sessions</small></div><div><b style="font-size:17px">${esc(nights)}</b><small>pool nights</small></div></div>
@@ -1200,7 +1222,7 @@ function renderPool() {
     + section("Your progress", practiceCard(practice(P.log?.description, t), { what: "Pool sessions", unit: "session", n: poolNum(), names: POOL_NAMES,
       nums: (({ win, misses, leaves, breaks }) => [{ ...win, label: "games won", pct: true }, { ...misses, label: "misses / session", lower: true }, { ...leaves, label: "leaves / session" }, { ...breaks, label: "breaks made / session" }])(poolNums(P.log?.description)),
       empty: "Log a session with your games and misses and your win rate and trend show up here." }))
-    + section("Recent sessions", recent.length ? `<div class="card"><div class="desc">${fmtDesc(recent.map(l => "- " + l.replace(/\(Pocket ID.*$/, "")).join("\n"))}</div></div>` : "",
+    + section("Recent sessions", recent.length ? `<div class="card"><div class="desc">${fmtDesc(recent.map(l => "- " + l).join("\n"))}</div></div>` : "",
       `<button class="l" data-cmd="pooldone" aria-label="Log a pool session">+ Log</button>`,
       emptyMsg("No sessions logged yet. After you play, log your games, misses and notes and your last five sessions show up here.", cmdBtn("pooldone", "Log a session")));
 }
@@ -1209,7 +1231,8 @@ function renderLife() {
   const t = today(), in14 = localDate(addDays(14)), in31 = localDate(addDays(31));
   const upcoming = (k) => of(k).filter(e => !isDone(e) && evDate(e) >= t).sort((a, b) => evStart(a) - evStart(b));
   const bills = latest("bills");
-  const pays = upcoming("pay").filter(e => evDate(e) <= in14);
+  // late ones too (not marked paid yet, up to 2 weeks back): they used to drop off here the day after they were due
+  const pays = adminPays(EV, t);
   const renew = upcoming("renewal");
   const rets = upcoming("ret");
   const deliv = latest("deliv", e => onDay(e, t));
@@ -2043,7 +2066,9 @@ document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button"); if (!b) return;
   if (b.dataset.logall) { const u = document.getElementById(b.dataset.logall), on = u.classList.toggle("all"), n = u.children.length;
     b.textContent = on ? "Show latest" : `Show all ${n}`; b.setAttribute("aria-expanded", String(on)); return; }
-  if (b.dataset.more) { const d = document.getElementById(b.dataset.more); d.classList.remove("clip"); b.remove(); return; }
+  // "Show all" / "Show 2 more alerts": the button goes, so keyboard focus moves into what it opened (it fell to the page)
+  if (b.dataset.more) { const d = document.getElementById(b.dataset.more); d.classList.remove("clip"); b.remove();
+    const to = d.classList.contains("fold") ? d.querySelector(".card") : d; if (to) { to.tabIndex = -1; to.focus({ preventScroll: true }); } return; }
   if (b.dataset.todo) return toggleTodo(REG[b.dataset.todo], +b.dataset.i);
   if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.(b.dataset.arg);
   if (b.dataset.jump) { const h = [...(b.closest("section") || $("#tab-today")).querySelectorAll("h2")].find(h => h.firstElementChild?.textContent === b.dataset.jump); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
@@ -2181,6 +2206,7 @@ function landOn(k, id) {
   if (k !== tab) document.querySelector(`nav button[data-tab="${k}"]`)?.click();
   const c = [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].find(x => x.dataset.ev === id);
   if (!c) return false;
+  const fold = c.closest(".fold.clip"); if (fold) { fold.classList.remove("clip"); document.querySelector(`[data-more="${fold.id}"]`)?.remove(); }   // a folded alert opens
   c.scrollIntoView({ block: "center" }); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
   c.tabIndex = -1; c.focus({ preventScroll: true });   // keyboard and screen readers land there too (Tab goes to its Done / Paid)
   return true;
@@ -2323,7 +2349,19 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // ============ boot ============
-function setup(msg) { const s = $("#setup"); s.classList.remove("hide"); s.innerHTML = `<div class="t">Almost there</div><div class="desc">${esc(msg)}</div>`; }
+// the card over an empty page: what's missing (heading), what to do, and Try again when a retry can help
+function setup(msg, { head = "Almost there", retry = false } = {}) { const s = $("#setup"); s.classList.remove("hide");
+  s.innerHTML = `<div class="t">${esc(head)}</div><div class="desc">${esc(msg)}</div>${retry ? `<div class="acts"><button data-retry>Try again</button></div>` : ""}`; }
+// a first load that failed (nothing saved to show): offline, a connector to set up, or the calendar didn't answer.
+// Before Dec 2026 this said "Almost there" for every failure, had no Try again, and every tab kept "Loading your calendar…"
+function loadTrouble(e) {
+  if (navigator.onLine === false) return { head: "You're offline", msg: "Your calendar loads by itself when you're back online." };
+  if (["server_not_connected", "selection_required", "needs_reauth", "not_in_manifest", "approval_required", "consent_required"].includes(e?.code)) return { head: "Almost there", msg: calWhy(e) };
+  return { head: "Couldn't load your calendar", msg: [calWhy(e), "It tries again every 5 minutes."].filter(Boolean).join(" ") };
+}
+// every tab (Golf too) says the same short thing while there's nothing to show: loading, or why not
+const TAB_WAIT = "Loading your calendar…", TAB_FAILED = "Nothing to show until your calendar loads.";
+const tabsSay = (text) => document.querySelectorAll("main > section[id^='tab-']").forEach(x => { x.innerHTML = `<div class="empty" style="padding:20px 4px">${esc(text)}</div>`; });
 function calErr(e) {
   if (navigator.onLine === false) return "You're offline. Your calendar loads by itself when you're back online.";
   switch (e?.code) {
@@ -2432,7 +2470,7 @@ async function reload(refresh = true) {
     setTimeout(() => snapSave(lastLoad), 0);   // after the paint: the next visit opens on this copy
     for (const f of AFTER_RELOAD) { try { await f(); } catch {} }
     // a failed load: the setup card when there is nothing to show, else the strip under the header (netBar) over the copy
-  } catch (e) { loadFail = e; if (!lastLoad && !snapAt) setup(calErr(e)); if (navigator.onLine !== false && typeof appError === "function") appError("calendar load failed", e?.message || e); }
+  } catch (e) { loadFail = e; if (!lastLoad && !snapAt) { const lt = loadTrouble(e); setup(lt.msg, { head: lt.head, retry: true }); tabsSay(TAB_FAILED); } if (navigator.onLine !== false && typeof appError === "function") appError("calendar load failed", e?.message || e); }
   finally { loading = false; $("#refresh").disabled = false; $("#refresh").classList.remove("spin"); freshLine(); if (again) { again = false; reload(true); } }
 }
 let loadedDay = new Date().toDateString();
@@ -2449,23 +2487,31 @@ window.addEventListener("offline", freshLine);
 setInterval(() => { maybeReload(5 * 60e3); freshLine(); tickNow(); }, 60e3);
 $("#refresh").onclick = () => reload(true);
 $("#netbar").addEventListener("click", (e) => { if (e.target.closest("[data-retry]")) reload(true); });
+$("#setup").addEventListener("click", (e) => { const b = e.target.closest("[data-retry]"); if (!b) return; b.disabled = true; b.textContent = "Trying…"; tabsSay(TAB_WAIT); reload(true); });
 freshLine();
 if (TABS[location.hash.slice(1)]) document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`).click(); else renderSugs();
-Object.keys(TABS).forEach(k => $("#tab-" + k).innerHTML = '<div class="empty" style="padding:20px 4px">Loading your calendar…</div>');
-// the extension scripts below add tabs and sections, so the saved copy is drawn once they've run
-document.addEventListener("DOMContentLoaded", () => { try { snapShow(); } catch {} });
+tabsSay(TAB_WAIT);
+// the Ski tab again once live snow answers, only when the calendar is on screen (a failed first load drew "0 sessions,
+// no days logged" there as if it were your data)
+const skiRedraw = () => { if (lastLoad || snapAt) try { TABS.ski(); } catch {} };
+// the extension scripts below add tabs and sections, so the saved copy (and the first live load) is drawn once they've run
+const domReady = document.readyState === "loading" ? new Promise(r => document.addEventListener("DOMContentLoaded", r, { once: true })) : Promise.resolve();
+domReady.then(() => { if (!lastLoad && !snapAt && !loadFail) tabsSay(TAB_WAIT); try { snapShow(); } catch {} });   // (the Golf tab exists by now)
 (async () => {
   const c = window.claude;
   if (!c?.use) { setup("Open this page in Claude to load your life data."); return; }
   c.use("sample").then(s => { sample = s; if (!s && !window.lifeDesktop) { $("#askCard").classList.add("searchonly"); $("#askIn").placeholder = "Search your calendar…"; $("#askIn").setAttribute("aria-label", "Search your calendar"); } });
   window.lifeDesktop?.onOpen?.((w) => { if (w === "today") document.querySelector('nav button[data-tab="today"]').click(); else { closeFull(); OPEN[w]?.(); } });
-  if (window.lifeDesktop) { const g = document.createElement("button"); g.className = "g"; g.textContent = "⚙"; g.title = "Settings"; g.onclick = () => window.lifeDesktop.openSetup(); $("#refresh").before(g, " "); }
+  if (window.lifeDesktop) { const g = document.createElement("button"); g.className = "g"; g.textContent = "⚙"; g.title = "Settings"; g.setAttribute("aria-label", "Settings"); g.onclick = () => window.lifeDesktop.openSetup(); $("#refresh").before(g, " "); }
   mcp = await c.use("mcp");
   if (!mcp) { setup("Connectors aren't available in this view. Open it in Claude."); return; }
+  // the first load waits for the extension scripts below (Golf tab, ski figures, bet history): a cached connector answers
+  // in a few ms, and a render before they ran drew "figHTML is not defined" on Ski and left Golf blank until the next reload
+  await domReady;
   await reload(true);
   mcp.callTool(SKI, "get_weekend_outlook", null, { cache: { staleTime: 15 * 60e3, gcTime: 6 * 3600e3 } })
-    .then(r => payload(r)).then(v => { skiOk = true; skiLive = v; try { renderSki(); } catch {} })
-    .catch(() => { skiOk = false; try { renderSki(); } catch {} });
+    .then(r => payload(r)).then(v => { skiOk = true; skiLive = v; skiRedraw(); })
+    .catch(() => { skiOk = false; skiRedraw(); });
 })();
 </script>
 <script src="life-ext.js"></script>

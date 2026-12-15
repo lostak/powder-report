@@ -161,7 +161,7 @@ function bhBreak(rows, key, label) {
   return `<div class="card"><div class="when">${label}</div><table class="bh-tbl">${ks.map(k => { const s = bhStats(by[k]); return `<tr><td>${esc(k)}</td><td>${s.rec}</td><td>${fmtU(s.units)}</td><td>${s.roi === null ? "" : Math.round(s.roi) + "%"}</td></tr>`; }).join("")}</table></div>`;
 }
 async function openBetHistory() {
-  const f = openFull(`<h2 style="margin-top:4px"><span>Bet history</span></h2><div id="bhBody"><div class="empty">Loading…</div></div>`);
+  const f = openFull(`<div class="kicker">Sports</div><div class="big">Bet history</div><div id="bhBody" style="margin-top:10px"><div class="empty">Loading…</div></div>`);
   await bhLoad().catch(() => {});
   const draw = () => {
     const every = Object.values(BH.rows).sort((a, b) => b.date.localeCompare(a.date) || (a.parlay - b.parlay));

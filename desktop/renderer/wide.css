@@ -33,7 +33,7 @@ nav .brand { display: none; }   /* only shown in the wide layout */
   header h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* the sidebar shows the name; screen readers still get the heading */
   header .sub { font: 600 22px/1.2 Inter, sans-serif; color: var(--ink); }
   header button { padding: 10px 16px; }
-  .ask { max-width: 980px; padding: 14px 16px; }
+  .ask { padding: 14px 16px; }   /* as wide as the strip above it and the columns below (it stopped short at 980px) */
   .ask input { font-size: 15.5px; padding: 12px 14px; }
 
   /* sections flow into columns of whole groups (a heading and its cards stay together) */
