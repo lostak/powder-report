@@ -675,8 +675,12 @@ function markDone(e, how = "done", label = "") {
 // ---- "Tomorrow": move a reminder to tomorrow at the same time of day (an all-day one stays all-day), one tap + Undo ----
 // a YYYY-MM-DD plus n calendar days (noon UTC, so no DST edge can change the day)
 const plusDay = (ymd, n = 1) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-// a Denver wall-clock time ("2026-12-13T09:00:00") as the instant it is (DST-aware)
-const denverAt = (local) => { const want = Date.parse(local + "Z"); let t = want; for (let i = 0; i < 2; i++) t += want - Date.parse(localISO(new Date(t)) + "Z"); return new Date(t); };
+// a Denver wall-clock time ("2026-12-13T09:00:00") as the instant it is (DST-aware). As java.time (Android) does it: a time
+// the clocks skip (2:30 AM on spring-forward night) is that time after the jump (3:30 AM MDT); one they show twice
+// (1:30 AM on fall-back night) is the first one (MDT). Tried with the offset of the day before, then of the day after.
+const denverAt = (local) => { const want = Date.parse(local + "Z"), wall = new Date(want).toISOString().slice(0, 19);
+  const off = (t) => Date.parse(localISO(new Date(t)) + "Z") - t, before = want - off(want - 864e5), after = want - off(want + 864e5);
+  return new Date(localISO(new Date(before)) === wall || localISO(new Date(after)) !== wall ? before : after); };
 // the event's new start/end n days from TODAY (an item from last Tuesday lands tomorrow, not last Wednesday)
 function snoozeTimes(e, n = 1) {
   const day = plusDay(today(), n);
@@ -1906,11 +1910,13 @@ function parseQuick(text, now) {
   let s = " " + String(text || "").replace(/\s+/g, " ").trim() + " ";
   if (!s.trim()) return null;
   s = s.replace(/^\s*(personal\s*:?|remind me( to)?|reminder\s*:)\s+/i, " ");
+  const said = s;
   // take the first match of re out of the text and hand its parts to f
   const cut = (re, f) => { const m = s.match(re); if (!m) return false; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); f(m); return true; };
   const R = (src) => new RegExp(src, "i");
-  let day = null, time = null, repeat = "", tonight = false;
-  const h12 = (h, mi, ap) => { h = +h; mi = +(mi || 0); if (h < 1 || h > 12 || mi > 59) return null; if (ap) h = h % 12 + (/p/i.test(ap) ? 12 : 0); else if (h <= 6 || h === 12) h = h === 12 ? 12 : h + 12; return pad(h) + ":" + pad(mi); };
+  // bad: it names a day or time that can't be (feb 30, 13/1, 7:60, 13pm): then nothing is guessed – a to-do with every word kept
+  let day = null, time = null, repeat = "", tonight = false, bad = false;
+  const h12 = (h, mi, ap) => { h = +h; mi = +(mi || 0); if (h < 1 || h > 12 || mi > 59) return (bad = true, null); if (ap) h = h % 12 + (/p/i.test(ap) ? 12 : 0); else if (h <= 6 || h === 12) h = h === 12 ? 12 : h + 12; return pad(h) + ":" + pad(mi); };
   // ---- how often ----
   cut(R("\\s(?:every\\s+day|daily)" + QA_END), () => { repeat = "RRULE:FREQ=DAILY"; })
     || cut(R("\\s(?:every\\s+week|weekly)" + QA_END), () => { repeat = "RRULE:FREQ=WEEKLY"; })
@@ -1927,8 +1933,8 @@ function parseQuick(text, now) {
   // ---- the day ----
   const n = (w) => /^\d+$/.test(w) ? +w : QA_WORDS[w.toLowerCase()] || 0;
   // no year: the next one on or after today (Feb 29 in a non-leap year is the next leap year's)
-  const monthDay = (mo, d, y) => { if (!(mo >= 1 && mo <= 12)) return; y = y ? (+y < 100 ? 2000 + +y : +y) : 0; let x = y ? ymd(y, mo, +d) : null;
-    for (let k = 0; !y && !x && k <= 8; k++) { const c = ymd(Y + k, mo, +d); if (c && c >= t) x = c; } if (x) day = x; };
+  const monthDay = (mo, d, y) => { if (!(mo >= 1 && mo <= 12)) return void (bad = true); y = y ? (+y < 100 ? 2000 + +y : +y) : 0; let x = y ? ymd(y, mo, +d) : null;
+    for (let k = 0; !y && !x && k <= 8; k++) { const c = ymd(Y + k, mo, +d); if (c && c >= t) x = c; } if (x) day = x; else bad = true; };
   cut(R("\\sin\\s+(\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(minutes?|mins?|hours?|hrs?)" + QA_END), (m) => {
     const k = n(m[1]) * (/^h/i.test(m[2]) ? 60 : 1), at = Math.ceil((+now.hm.slice(0, 2) * 60 + +now.hm.slice(3, 5) + k) / 5) * 5;
     day = add(t, Math.floor(at / 1440)); time = pad(Math.floor(at % 1440 / 60)) + ":" + pad(at % 60); })
@@ -1944,16 +1950,17 @@ function parseQuick(text, now) {
     || cut(R("\\s(?:on\\s+)?" + QA_MON + "\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?" + QA_END), (m) => monthDay(QA_MONTHS.indexOf(m[1].toLowerCase()) + 1, m[2], m[3]))
     || cut(R("\\s(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2}|\\d{4}))?" + QA_END), (m) => monthDay(+m[1], m[2], m[3]))
     || cut(R("\\s(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)(?:\\s+of\\s+(?:the|this)\\s+month)?" + QA_END), (m) => {
-      const d = +m[1]; if (d < 1 || d > 31) return; for (let i = d >= D ? 0 : 1; i < 14 && !day; i++) { const mm = M - 1 + i; day = ymd(Y + Math.floor(mm / 12), mm % 12 + 1, d); } })
+      const d = +m[1]; if (d < 1 || d > 31) return void (bad = true); for (let i = d >= D ? 0 : 1; i < 14 && !day; i++) { const mm = M - 1 + i; day = ymd(Y + Math.floor(mm / 12), mm % 12 + 1, d); } })
     || cut(R("\\s(?:(on|this|next)\\s+)?" + QA_WD + QA_END), (m) => {
       const want = QA_DAYS[m[2].slice(0, 3).toLowerCase()], w = wdOf(t);
       if (/next/i.test(m[1] || "")) day = add(t, 7 - (w + 6) % 7 + (want + 6) % 7);   // in next week (Mon–Sun)
       else { const k = (want - w + 7) % 7; day = add(t, k === 0 && time && time <= now.hm ? 7 : k); } });
+  if (bad) { s = said; day = time = null; tonight = false; }
   if (tonight && !time && now.hm < "19:00") time = "19:00";
   if (time && !day) day = time > now.hm ? t : add(t, 1);
-  // what's left is the name: no dangling "on", "at", "by", "due" or commas
+  // what's left is the name: no dangling "on", "at", "by", "due", commas or a "!" left alone ("dentist fri 3pm!")
   let what = s.replace(/\s+/g, " ").trim();
-  for (let i = 0; i < 4; i++) what = what.replace(/^(?:on|at|by|for|this|next|the|of|in|@)\s+/i, "").replace(/[\s,;:@–-]+$/, "").replace(/\s+(?:on|at|by|due|for|this|next|the|of|in|from|every)$/i, "").trim();
+  for (let i = 0; i < 4; i++) what = what.replace(/^(?:on|at|by|for|this|next|the|of|in|@)\s+/i, "").replace(/\s+[.!?]+$/, "").replace(/[\s,;:@–-]+$/, "").replace(/\s+(?:on|at|by|due|for|this|next|the|of|in|from|every)$/i, "").trim();
   return { what, day, time, bill: /^pay\s/i.test(what), repeat: day ? repeat : "" };
 }
 // "Tue, Dec 22" (with the year when it isn't this year); "Today" / "Tomorrow" for those
@@ -1976,15 +1983,20 @@ function qaPreview(q, t) {
 const qaNow = () => ({ day: today(), hm: localISO(new Date()).slice(11, 16) });
 // what the words mean; a "When" chip counts only when the words name no day ("dentist 3pm" + Tomorrow = tomorrow 3 PM)
 const qaRead = (what, chip = "") => { const q = parseQuick(what, qaNow()); return q && !q.day && chip ? parseQuick(taskText(what, chip), qaNow()) : q; };
+// the new event as create_event takes it: at its time for 30 minutes (Denver wall times; a time the clocks skip, 2:30 AM on
+// spring-forward night, is written as 3:30 AM, as Android's quickBody does) or all day; its repeat. Same event as QuickAdd.kt.
+function qaEvent(q) {
+  const at = q.time && denverAt(`${q.day}T${q.time}:00`);
+  return { summary: "Personal: " + q.what, description: "Added in the My Life app.", notificationLevel: "NONE",
+    ...(at ? { startTime: localISO(at), endTime: localISO(new Date(+at + 30 * 60e3)) } : { allDay: true, startTime: q.day + "T00:00:00", endTime: plusDay(q.day) + "T00:00:00" }),
+    ...(q.repeat ? { recurrenceData: [q.repeat] } : {}) };
+}
 // Put it on the calendar: at its time (30 minutes, the calendar's own reminders) or all day, repeating when you said so.
 // The card shows up at once; Undo deletes it (or, where the page may not delete, drops it).
 async function addQuick(q) {
   if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
   if (offlineNow()) return false;
-  const at = q.time && denverAt(`${q.day}T${q.time}:00`);
-  const args = { summary: "Personal: " + q.what, description: "Added in the My Life app.", notificationLevel: "NONE",
-    ...(at ? { startTime: `${q.day}T${q.time}:00`, endTime: localISO(new Date(+at + 30 * 60e3)) } : { allDay: true, startTime: q.day + "T00:00:00", endTime: plusDay(q.day) + "T00:00:00" }),
-    ...(q.repeat ? { recurrenceData: [q.repeat] } : {}) };
+  const args = qaEvent(q);
   let made;
   try { made = await payload(mcp.callTool(CAL, "create_event", args)); } catch (e) { toast(writeErr(e)); return false; }
   const id = (made?.event || made)?.id;

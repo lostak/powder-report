@@ -3,6 +3,15 @@ const assert = require("node:assert/strict");
 const { Calendar, rfc } = require("../calendar");
 assert.equal(rfc("2026-11-05T18:00:00"), "2026-11-05T18:00:00-07:00");
 assert.equal(rfc("2026-07-05T18:00:00"), "2026-07-05T18:00:00-06:00");
+// DST mornings (2027): the offset Denver has at that wall time, not the one it had at the same hour UTC
+assert.equal(rfc("2027-03-14T06:00:00"), "2027-03-14T06:00:00-06:00", "after spring-forward: MDT");
+assert.equal(rfc("2027-03-14T01:30:00"), "2027-03-14T01:30:00-07:00", "before the jump: MST");
+assert.equal(rfc("2027-11-07T05:00:00"), "2027-11-07T05:00:00-07:00", "after fall-back: MST");
+assert.equal(rfc("2027-11-07T01:30:00"), "2027-11-07T01:30:00-06:00", "1:30 AM twice: the first (MDT)");
+assert.equal(Date.parse(rfc("2027-03-14T02:30:00")), Date.parse("2027-03-14T03:30:00-06:00"), "a skipped 2:30 AM is 3:30 AM MDT");
+// and every wall time in the shared calendar cases (web, Windows and Android answer the same file)
+const shared = require("node:path").join(__dirname, "..", "..", "appcheck", "fixtures", "calendar-cases.json");
+if (require("node:fs").existsSync(shared)) for (const c of require(shared).denver) assert.equal(new Date(rfc(c.local)).toISOString().replace(".000Z", "Z"), c.utc, `${c.local}: ${c.why}`);
 let cfg = { clientId: "id", clientSecret: "sec", refreshToken: "rt" };
 const calls = [];
 const fake = async (url, init = {}) => {

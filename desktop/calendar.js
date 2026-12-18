@@ -13,10 +13,15 @@ function denverOffset(d) {
   const m = s.match(/GMT([+-]\d{2}):?(\d{2})?/);
   return m ? `${m[1]}:${m[2] || "00"}` : "-07:00";
 }
+// The offset is the one Denver has at that wall time, DST nights too (the web page's denverAt and java.time agree): tried
+// with the offset of the day before, then of the day after. 3:30 AM on spring-forward morning is -06:00; 1:30 AM on
+// fall-back night (shown twice) is the first, -06:00; a skipped 2:30 AM keeps -07:00 (the same instant as 3:30 AM MDT).
 function rfc(local) {
   if (!local) return undefined;
   if (/[zZ]|[+-]\d{2}:\d{2}$/.test(local)) return local;
-  return local + denverOffset(new Date(local + "Z"));
+  const wall = Date.parse(local + "Z"), fits = (o) => denverOffset(new Date(Date.parse(local + o))) === o;
+  const before = denverOffset(new Date(wall - 864e5)), after = denverOffset(new Date(wall + 864e5));
+  return local + (fits(before) || !fits(after) ? before : after);
 }
 const b64url = (b) => b.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
