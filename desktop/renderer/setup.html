@@ -71,6 +71,11 @@
       } catch (e) { msg(e.message || String(e), "err"); }
     };
     $("#back").onclick = () => { location.href = "index.html"; };
+    // Enter in a box saves (and signs in), as the main button does; Esc goes back to My Life when there is one
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.matches("input") && !e.isComposing) { e.preventDefault(); $("#go").click(); }
+      else if (e.key === "Escape" && s.signedIn) { e.preventDefault(); $("#back").click(); }
+    });
   })();
 </script>
 </body>

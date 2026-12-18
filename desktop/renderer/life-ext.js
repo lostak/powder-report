@@ -13,6 +13,7 @@
   .ikbars{margin-top:10px}
   .ikrow{display:grid;grid-template-columns:110px 1fr 24px;gap:8px;align-items:center;font-size:12.5px;margin:5px 0}
   .ikrow b{text-align:right}
+  .ikrow{height:20px} .ikrow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ikbar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}
   .ikbar i{display:block;height:100%;background:linear-gradient(90deg,#3d8bff,#7cc4ff);border-radius:99px;animation:ikgrow 1s ease-out}
   @keyframes ikgrow{from{width:0}}
@@ -22,7 +23,12 @@
   .setpick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .setpick label{display:flex;align-items:center;gap:6px;background:var(--panel2);border-radius:99px;padding:6px 10px;font-size:13px;color:var(--ink);margin:0}
   .setpick input{width:auto;flex:none}
-  .teamrow{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+  .teamrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+  .teamrow.line{height:48px;padding:0;white-space:nowrap}
+  .teamrow.line2{height:52px;padding:0}
+  .teamrow.line>div:first-child,.teamrow.line2>div:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .teamrow.line2 .when{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .teamrow.line>:last-child,.teamrow.line2>:last-child{flex:none;white-space:nowrap}
   .teamrow:first-child{border-top:0}
   .pill.golfshut{white-space:nowrap;margin:0 0 0 2px} .golfwx .t .pill{vertical-align:2px;margin-left:4px}
   .teamdot{display:inline-block;width:10px;height:10px;border-radius:99px;margin-right:8px;vertical-align:middle}`; document.head.append(st); })();
@@ -186,7 +192,7 @@ function openSettings() {
       <div class="card"><div class="when">City</div><select id="sCity" aria-label="City">${Object.keys(CITIES).map(c => `<option ${c === city ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
       <div class="card"><div class="when">Teams to follow (scores, game days, tickets for 4)</div><div class="setpick" id="sTeams" role="group" aria-label="Teams to follow">${teams.map(([t, lg]) => `<label><input type="checkbox" value="${esc(t)}" ${SET.teams.includes(t) ? "checked" : ""}>${esc(t)} <span class="when">${lg}</span></label>`).join("")}
         ${custom.map(t => `<label><input type="checkbox" value="${esc(t)}" checked>${esc(t)}</label>`).join("")}</div>
-        <input id="sCustom" aria-label="Add another team" placeholder="Add another team (e.g. Utah Jazz)" style="margin-top:8px"></div>
+        <input id="sCustom" data-enter="#sSave" aria-label="Add another team" placeholder="Add another team (e.g. Utah Jazz)" style="margin-top:8px"></div>
       <div class="card"><div class="when">Snowfall and ski days for</div><div class="setpick" id="sPass" role="group" aria-label="Snowfall and ski days for">${PASSES.map(([k, l]) => `<label><input type="checkbox" value="${k}" ${SET.passes.includes(k) ? "checked" : ""}>${l}</label>`).join("")}<label><input type="checkbox" id="sAll" ${SET.passes.length === 3 ? "checked" : ""}>All</label></div>
         <div class="desc" id="sMtns"></div>${(CITIES[city] || {}).region !== "Colorado" ? `<div class="when" style="margin-top:6px">Mountain data covers Colorado for now.</div>` : ""}</div>
       <div class="acts"><button id="sSave" style="flex:1;padding:14px">Save</button></div>
@@ -281,7 +287,7 @@ document.addEventListener("click", (ev) => { const b = ev.target.closest("button
 function teamsCard() {
   const all = Object.values(CITIES).flatMap(c => c.teams);
   return `<h2><span>Your teams</span><button class="l" data-ikon="set">Change</button></h2><div class="card">${SET.teams.map(t => { const x = all.find(a => a[0] === t);
-    return `<div class="teamrow"><div><span class="teamdot" style="background:${x?.[2] || "#7cc4ff"}"></span><b>${esc(t)}</b> <span class="when">${x?.[1] || ""}</span></div>
+    return `<div class="teamrow line"><div><span class="teamdot" style="background:${x?.[2] || "#7cc4ff"}"></span><b>${esc(t)}</b> <span class="when">${x?.[1] || ""}</span></div>
       <div><button class="l" data-q="${esc(`When do the ${t} play next, and what's the latest on them?`)}">Next game</button><button class="l" data-q="${esc(`What's the cheapest way to get 4 tickets together for the next ${t} home game?`)}">Tickets</button></div></div>`; }).join("") || '<div class="empty">No teams yet.</div>'}</div>`;
 }
 
@@ -420,7 +426,7 @@ function golfAgainCard(again, found, t) {
   const md = (d) => new Date(d + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" }), season = again.some(a => a.kind === "season");
   return `<div class="card golfagain"><div class="t">${season ? "🌱 Golf season: " : "⛳ "}${again.length} course${again.length > 1 ? "s" : ""} open again</div>
     ${again.map(a => { const f = found.filter(x => x.date >= t && golfSame(x.course, a.course)).sort((x, y) => x.date.localeCompare(y.date) || ampm(x.time) - ampm(y.time))[0];
-      return `<div class="teamrow" style="margin-top:8px"><div style="min-width:0"><b>${esc(a.course)}</b><div class="when">Taking tee times again${a.since ? ` · closed since ${esc(md(a.since))}` : ""}${f ? ` · first found ${esc(new Date(f.date + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }))} ${esc(f.time)}` : ""}</div></div>
+      return `<div class="teamrow line2" style="margin-top:8px"><div style="min-width:0"><b>${esc(a.course)}</b><div class="when">Taking tee times again${a.since ? ` · closed since ${esc(md(a.since))}` : ""}${f ? ` · first found ${esc(new Date(f.date + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }))} ${esc(f.time)}` : ""}</div></div>
         ${f ? `<a class="l" style="flex-shrink:0" href="${esc(golfLink(f.rest, f.course))}" target="_blank" rel="noopener" aria-label="Book ${esc(a.course)} ${esc(f.time)}">Book ↗</a>` : `<span class="pill good" style="flex-shrink:0">Open again</span>`}</div>`; }).join("")}
     <div class="desc" style="margin-top:8px">${season ? "Opening weekends book up fast. " : ""}Add a day to play and you'll hear the moment a tee time opens.</div>
     <div class="acts"><button class="l" data-golf="addwant">+ Add a day</button></div></div>`;
@@ -591,7 +597,7 @@ function renderGolf() {
         <div class="desc">${fmtDesc(String(e.description || "").split("\n").slice(0, 5).join("\n"))}</div>
         <div class="acts"><a class="g" style="text-decoration:none;padding:8px 14px;border-radius:10px;background:#1f8a5b;color:#fff;font-weight:600" href="${esc(golfLink(e.description, title(e)))}" target="_blank" rel="noopener">Book it ↗</a>
         <button class="l" data-golf="booked" data-v="${esc(e.id)}">I booked it</button><button class="l" data-golf="skip" data-v="${esc(e.id)}">Skip</button></div></div>`).join("")
-      + foundRows.map(f => `<div class="card"><div class="teamrow"><div><b>${esc(f.time)}</b> · ${esc(f.course)}<div class="when">${dayPill(f.date)}${esc(dayName(f.date))}${f.rest ? " · " + esc(f.rest.replace(/https?:\/\/\S+/g, "").trim()) : ""}</div></div>
+      + foundRows.map(f => `<div class="card"><div class="teamrow line2"><div><b>${esc(f.time)}</b> · ${esc(f.course)}<div class="when">${dayPill(f.date)}${esc(dayName(f.date))}${f.rest ? " · " + esc(f.rest.replace(/https?:\/\/\S+/g, "").trim()) : ""}</div></div>
         <a class="l" href="${esc(golfLink(f.rest, f.course))}" target="_blank" rel="noopener">Book ↗</a></div>
         <div class="acts"><button class="l" data-golf="bookedfound" data-v="${esc(JSON.stringify(f))}">I booked it</button></div></div>`).join("")
       || `<div class="empty">${!g.courses.length ? "Nothing yet. Add the courses you'd play and the days you want, and open tee times show up here." : !wants.length ? "Nothing yet. Add a day you want to play and your courses are watched for openings that day." : `Nothing yet. You'll get a notification when a tee time opens on a day you want. Tap it, then "Book it" to open the course's own tee sheet.`}</div>`,
@@ -606,7 +612,7 @@ function renderGolf() {
         ${g.courses.length < 3 ? `<div class="when" style="margin-top:10px">Quick add</div><div class="setpick">${GOLF_COURSES.filter(c => !g.courses.includes(c)).slice(0, 4).map(c => `<button class="l" data-golf="quickcourse" data-v="${esc(c)}" aria-label="Watch ${esc(c)}">+ ${esc(c)}</button>`).join("")}</div>` : ""}
         <div class="acts"><button data-golf="addcourse">+ Add a course</button></div>${g.checked ? `<div class="when" style="margin-top:6px">Last checked: ${esc(g.checked)}</div>` : ""}</div>`)
     + section("Season", golfAgainCard(again, g.found, t) + (g.closed.length && !g.season ? `<div class="card"><div class="t">❄️ ${g.closed.length} course${g.closed.length > 1 ? "s" : ""} not taking tee times</div>
-        ${g.closed.map(c => `<div class="teamrow golfclosed" style="margin-top:8px"><div style="min-width:0"><b>${esc(c.course)}</b><div class="when">${esc(golfShutWhy(c))}</div></div><span class="pill golfshut" style="flex-shrink:0">${GOLF_SHUT[c.kind] || GOLF_SHUT.closed}</span></div>`).join("")}
+        ${g.closed.map(c => `<div class="teamrow line2 golfclosed" style="margin-top:8px"><div style="min-width:0"><b>${esc(c.course)}</b><div class="when">${esc(golfShutWhy(c))}</div></div><span class="pill golfshut" style="flex-shrink:0">${GOLF_SHUT[c.kind] || GOLF_SHUT.closed}</span></div>`).join("")}
         <div class="desc" style="margin-top:8px">The watch keeps checking ${g.closed.length > 1 ? "them" : "it"} and tells you the day ${g.closed.length > 1 ? "one lists" : "it lists"} tee times again.${g.courses.length > g.closed.length ? " Your other courses are listing tee times." : ""}</div></div>`
       : again.length && !g.season ? "" : `<div class="card"><div class="t">${/^open/i.test(g.season) ? "⛳ Courses open" : g.season ? "❄️ Courses closed" : "Season not checked yet"}</div>
         <div class="when">${esc(g.seasonNote || (g.season ? "" : "The watch checks once a day whether your courses are open."))}</div>

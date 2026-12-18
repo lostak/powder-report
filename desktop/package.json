@@ -10,7 +10,7 @@
     "sync-web": "echo renderer is synced from the private repo",
     "predist": "npm run sync-web",
     "dist": "electron-builder --win nsis",
-    "test": "node scripts/test-calendar.js"
+    "test": "node scripts/test-calendar.js && node --test test/"
   },
   "build": {
     "appId": "com.lostak.mylife.desktop",
@@ -19,6 +19,9 @@
       "main.js",
       "preload.js",
       "calendar.js",
+      "selfupdate.js",
+      "lite.js",
+      "menus.js",
       "renderer/**",
       "build/**"
     ],

@@ -1,29 +1,34 @@
 // My Life for Windows: the same My Life screens, backed by Google Calendar directly.
 // Desktop extras: tray icon, native notifications for new alerts, start with Windows.
-const { app, BrowserWindow, ipcMain, shell, Tray, Menu, Notification, safeStorage, nativeImage } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, Tray, Menu, Notification, safeStorage, nativeImage, clipboard } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { Calendar } = require("./calendar");
+const menus = require("./menus");
 
-// Self-updates: the installed app checks the public release feed, downloads new versions in the background
-// (only the changed blocks), and installs them on the next restart. No reinstalling by hand.
-let updateReady = null;
+// Self-updates (selfupdate.js, same file as Roost's): the installed app checks the public release feed, downloads new
+// versions in the background (only the changed blocks) and installs them silently, then starts again (still in the tray
+// if it was hidden). The first check waits a few minutes after Windows sign-in.
+const selfupdate = require("./selfupdate");
+const lite = require("./lite");
+let updateReady = null, updater = null;
 function setupUpdates() {
   if (!app.isPackaged) return;
   let autoUpdater; try { ({ autoUpdater } = require("electron-updater")); } catch { return; }
-  autoUpdater.autoDownload = true; autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on("update-downloaded", (info) => {
-    updateReady = info.version; refreshTrayMenu(); setJumpList();
-    // if it was started hidden (Start with Windows), restart it ourselves since nobody is looking
-    const n = new Notification({ title: "My Life updated", body: `Version ${info.version} is ready. Click to restart now, or it installs next time My Life starts.`, icon: path.join(__dirname, "build", "icon.png") });
-    n.on("click", () => { quitting = true; autoUpdater.quitAndInstall(true, true); }); n.show();
-    if (win && !win.isVisible()) { quitting = true; setTimeout(() => autoUpdater.quitAndInstall(true, false), 5000); }
+  updater = selfupdate.setup({
+    autoUpdater, dataDir: dataDir(), startedHidden,
+    isWindowHidden: () => !win || !win.isVisible(),
+    onReady: (v) => { updateReady = v; refreshTrayMenu(); setJumpList(); },
+    notify: (v, install) => {
+      const n = new Notification({ title: "My Life updated", body: `Version ${v} is ready. Click to restart now, or it installs next time My Life starts.`, icon: path.join(__dirname, "build", "icon.png") });
+      n.on("click", install); n.show();
+    },
+    markQuitting: () => { quitting = true; },
+    log: (t) => console.log(t),
   });
-  autoUpdater.on("error", (e) => console.log("update check failed:", e?.message || e));
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
-  check(); setInterval(check, 30 * 60e3);
-  app.on("browser-window-focus", () => { if (!updateReady) check(); });
+  app.on("browser-window-focus", () => { if (!updateReady) updater.onFocus(); });
 }
+const installUpdate = () => { if (updater) updater.install(); else { quitting = true; require("electron-updater").autoUpdater.quitAndInstall(true, true); } };
 
 // Windows taskbar/notification identity. The installed app uses a fresh id (the old "com.lostak.mylife" got tied to a
 // pinned bare-Electron icon by an early npm-start copy); npm-start copies use a separate dev id so they never collide.
@@ -32,6 +37,10 @@ app.setAppUserModelId(APP_ID); // must match the installer's shortcuts (build.ap
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const dataDir = () => app.getPath("userData");
+// Started with Windows (--hidden), or coming back from a silent update of a hidden copy: stay in the tray.
+let startedHidden = false;
+// Lite mode (lite.js): auto on every PC but the desktop hub; the tray menu can force it.
+const liteOn = () => lite.decide(state.get().lite || "auto", lite.isHubPC());
 const cfgPath = () => path.join(dataDir(), "config.bin");
 const statePath = () => path.join(dataDir(), "state.json");
 
@@ -60,6 +69,7 @@ let win = null, tray = null, quitting = false;
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 880, minWidth: 380, minHeight: 560, backgroundColor: "#0b1220", title: "My Life", autoHideMenuBar: true,
+    ...(startedHidden && !win ? { show: false } : {}),
     icon: path.join(__dirname, "build", process.platform === "win32" ? "icon.ico" : "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -71,12 +81,22 @@ function createWindow() {
     try { win.setAppDetails({ appId: APP_ID, appIconPath: ico, appIconIndex: 0, relaunchCommand: cmd, relaunchDisplayName: "My Life" }); } catch {}
   }
   loadPage();
+  win.webContents.on("dom-ready", () => {
+    if (!liteOn()) return;
+    win.webContents.insertCSS(lite.CSS).catch(() => {});
+    win.webContents.executeJavaScript(lite.RAF_SCRIPT).catch(() => {});
+  });
+  win.on("closed", () => { win = null; });
   win.webContents.on("did-finish-load", () => { if (pendingOpen) { const w = pendingOpen; pendingOpen = null; setTimeout(() => win.webContents.send("open", w), 1500); } });
   // closing the window quits the app (no hiding in the tray)
   // links inside the page open in the real browser
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("file:")) { e.preventDefault(); shell.openExternal(url); } });
+  // right-click: Cut / Copy / Paste / Select all on a text box or selected text (Electron shows no menu of its own)
+  menus.attachContextMenu(win, { Menu, clipboard });
 }
+// the window's (hidden) menu: Edit keys for every text box, View → Refresh (the page's own data refresh)
+function buildAppMenu() { menus.setAppMenu(() => win, { Menu }); }
 // Taskbar right-click shortcuts (Windows jump list). Each relaunches with --open=<screen>.
 function setJumpList() {
   if (process.platform !== "win32") return;
@@ -97,15 +117,16 @@ const openArg = (argv) => (argv.find(a => a.startsWith("--open=")) || "").slice(
 function openScreen(what) {
   if (!what) return;
   if (what === "update") {
-    if (updateReady) { quitting = true; require("electron-updater").autoUpdater.quitAndInstall(true, true); } else show();
+    if (updateReady) installUpdate(); else show();
     return;
   }
   show();
-  if (!win.webContents.isLoading()) win.webContents.send("open", what); else pendingOpen = what;
+  if (!win.webContents.isLoading() && !pendingFresh) win.webContents.send("open", what); else pendingOpen = what;
 }
 
-function loadPage() { win.loadFile(path.join(__dirname, "renderer", cal.signedIn ? "index.html" : "setup.html")); }
-function show() { if (!win) createWindow(); win.show(); win.focus(); }
+function loadPage() { if (!win) return; win.loadFile(path.join(__dirname, "renderer", cal.signedIn ? "index.html" : "setup.html")); }
+let pendingFresh = false;   // the window was just made: "open" waits for its page
+function show() { if (!win) { createWindow(); pendingFresh = true; win.webContents.once("did-finish-load", () => { pendingFresh = false; }); } win.show(); win.focus(); }
 
 function buildTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "build", "tray.png")));
@@ -122,7 +143,9 @@ function refreshTrayMenu() {
     { label: "Start with Windows", type: "checkbox", checked: app.getLoginItemSettings().openAtLogin, click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked, args: ["--hidden"] }) },
     { label: "Sign out of Google", enabled: cal.signedIn, click: () => { cal.signOut(); loadPage(); refreshTrayMenu(); } },
     { type: "separator" },
-    ...(updateReady ? [{ label: `Restart to update (v${updateReady})`, click: () => { quitting = true; require("electron-updater").autoUpdater.quitAndInstall(true, true); } }] : []),
+    { label: "Lite mode (this PC)", submenu: lite.CHOICES.map((c) => ({ label: { auto: `Auto (${lite.isHubPC() ? "off: this is the desktop hub" : "on: not the desktop hub"})`, on: "On", off: "Off" }[c], type: "radio", checked: (s.lite || "auto") === c, click: () => { state.set({ ...state.get(), lite: c }); refreshTrayMenu(); if (win) win.reload(); } })) },
+    { type: "separator" },
+    ...(updateReady ? [{ label: `Restart to update (v${updateReady})`, click: installUpdate }] : []),
     { label: `Version ${app.getVersion()}`, enabled: false },
     { label: "Quit", click: () => { quitting = true; app.quit(); } },
   ]));
@@ -172,14 +195,17 @@ ipcMain.handle("openClaude", wrap(async (prompt) => {
 ipcMain.handle("setup:get", wrap(async () => { const c = store.get(); return { clientId: c.clientId || "", hasSecret: !!c.clientSecret, skiUrl: c.skiUrl || "", signedIn: cal.signedIn }; }));
 ipcMain.handle("setup:save", wrap(async (v) => { const c = store.get(); store.set({ ...c, clientId: v.clientId?.trim() || c.clientId, clientSecret: v.clientSecret?.trim() || c.clientSecret, skiUrl: (v.skiUrl ?? c.skiUrl ?? "").trim() }); return true; }));
 ipcMain.handle("setup:signin", wrap(async () => { await cal.signIn(); refreshTrayMenu(); await checkAlerts(true); loadPage(); return true; }));
-ipcMain.handle("setup:open", wrap(async () => { win.loadFile(path.join(__dirname, "renderer", "setup.html")); return true; }));
+ipcMain.handle("setup:open", wrap(async () => { if (!win) return true; win.loadFile(path.join(__dirname, "renderer", "setup.html")); return true; }));
 
 app.on("second-instance", (_e, argv) => { const w = openArg(argv); w ? openScreen(w) : show(); });
 app.whenReady().then(() => {
-  createWindow();
-  setJumpList();
+  buildAppMenu();
+  startedHidden = selfupdate.startHidden(process.argv, dataDir());
   pendingOpen = openArg(process.argv); if (pendingOpen === "update") pendingOpen = null;   // a leftover jump-list entry after updating
-  if (process.argv.includes("--hidden") && !pendingOpen) win.hide();
+  // Lite + started hidden: no window (no page running) until My Life is opened from the tray or taskbar.
+  if (!(startedHidden && !pendingOpen && liteOn())) createWindow();
+  setJumpList();
+  if (startedHidden && !pendingOpen && win) win.hide();
   buildTray();
   checkAlerts(true);
   setInterval(() => checkAlerts(false), 15 * 60e3);

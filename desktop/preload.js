@@ -21,4 +21,5 @@ contextBridge.exposeInMainWorld("lifeDesktop", {
   signIn: () => call("setup:signin"),
   openSetup: () => call("setup:open"),
   onOpen: (cb) => ipcRenderer.on("open", (_e, what) => cb(what)),
+  onRefresh: (cb) => ipcRenderer.on("refresh", () => cb()),   // View → Refresh in the window's menu
 });

@@ -27,9 +27,10 @@
   .desc.clip.tall{max-height:36em;-webkit-mask-image:linear-gradient(#000 88%,transparent)}
   .fold.clip{display:none}
   .more{background:none;color:var(--acc);padding:4px 0;font-size:12.5px}
-  .todo{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
+  div.todo{display:flex;gap:10px;align-items:center;height:38px;padding:0;border-top:1px solid var(--line)}
+  div.todo>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .todo:first-of-type{border-top:0}
-  .box{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--acc);background:none;padding:0;margin-top:1px}
+  .box{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--acc);background:none;padding:0}
   .box.on{background:var(--good);border-color:var(--good)}
   .todo.done span{color:var(--mute);text-decoration:line-through}
   .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
@@ -86,21 +87,21 @@
   .tap .go{float:right;color:var(--acc);font-size:13px;font-weight:600}
   .tap button.go{background:none;box-shadow:none;padding:0 0 4px 8px;border-radius:4px;font:inherit;font-size:13px;font-weight:700;color:var(--acc)}
   .soon{padding:4px 14px}
-  .soon>*{border-radius:0;box-shadow:none;font-weight:400;display:flex;gap:10px;align-items:baseline;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:9px 0;min-height:40px}
+  .soon>*{border-radius:0;box-shadow:none;font-weight:400;display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:0;height:44px;overflow:hidden}
   .soon>button{cursor:pointer}
   .soon>*:last-child{border-bottom:0}
-  .soon .d{flex:0 0 3.4em;color:var(--acc);font-weight:600;font-size:13px}
-  .soon .n{flex:1;font-size:14.5px}
-  .soon .k{color:var(--mute);font-size:12px}
+  .soon .d{flex:0 0 3.4em;color:var(--acc);font-weight:600;font-size:13px;white-space:nowrap}
+  .soon .n{flex:1;min-width:0;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soon .k{flex:none;color:var(--mute);font-size:12px;white-space:nowrap}
   .soon.week .d{flex:0 0 4.9em;white-space:nowrap}
   .soon .past{opacity:.55}
   .tonight{padding:4px 14px}
-  .tonight>button{border-radius:0;box-shadow:none;font-weight:400;display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:9px 0;min-height:44px;cursor:pointer}
+  .tonight>button{border-radius:0;box-shadow:none;font-weight:400;display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:0;height:60px;overflow:hidden;cursor:pointer}
   .tonight>button:last-child{border-bottom:0}
   .tonight .ic{flex:0 0 1.7em;font-size:18px;text-align:center}
   .tonight .n{flex:1;min-width:0;font-size:14.5px}
-  .tonight .n b{display:block;font-weight:600}
-  .tonight .n small{display:block;color:var(--mute);font-size:12.5px;overflow-wrap:anywhere}
+  .tonight .n b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tonight .n small{display:block;color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tonight .pill,.tonight .go{flex:none;margin:0;white-space:nowrap}
   .tonight .go{color:var(--acc);font-weight:700;font-size:12.5px}
   .tonight .tn.off .ic{opacity:.55} .tonight .tn.off .n b{color:var(--mute)}
@@ -130,7 +131,14 @@
   .full .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
   .big{font:700 34px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.4px;margin:6px 0}
   .kicker{color:var(--acc);font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
-  .move{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+  .move{display:flex;gap:12px;align-items:center;height:88px;padding:0;border-top:1px solid var(--line);overflow:hidden}
+  .move>div:last-child{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  .move:has(.figwrap)>div:last-child{display:block}
+  .move .x{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .move .h{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  .move.open{height:auto;padding:10px 0}
+  .move.open>div:last-child,.move.open .h{display:block;-webkit-line-clamp:unset}
+  .move.open .x{white-space:normal}
   .move:first-child{border-top:0}
   .move .n{flex:none;width:26px;height:26px;border-radius:99px;background:var(--panel2);color:var(--acc);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
   .move .x{font-weight:600}
@@ -140,7 +148,9 @@
   .phase.rest{color:var(--good)} .phase.work{color:var(--acc)}
   .bar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:16px 0}
   .bar i{display:block;height:100%;background:var(--btn)}
-  .ctr{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+  .ctr{display:flex;align-items:center;justify-content:space-between;gap:10px;height:66px;padding:0;border-top:1px solid var(--line)}
+  .ctr .lbl{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ctr>div:last-child{flex:none}
   .ctr:first-child{border-top:0}
   .ctr .v{font:700 30px/1 "Barlow Condensed";min-width:48px;text-align:center}
   .ctr button{width:46px;height:46px;border-radius:12px;font-size:22px;padding:0}
@@ -152,8 +162,11 @@
   .rich ul{margin:2px 0 8px;padding-left:18px}
   .rich li{margin:3px 0}
   .rich ul.sent{list-style:none;padding-left:0}
-  .rich ul.loglist{list-style:none;padding-left:0;margin:2px 0 0}
-  .loglist li{display:flex;gap:10px;align-items:baseline;padding:5px 0;margin:0;border-top:1px solid var(--line)}
+  .rich ul.loglist,ul.loglist.recent{list-style:none;padding-left:0;margin:2px 0 0}
+  .loglist li{display:flex;gap:10px;align-items:center;height:32px;padding:0;margin:0;border-top:1px solid var(--line);white-space:nowrap;overflow:hidden}
+  .loglist li>span:last-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .loglist li.cut{cursor:pointer}
+  .loglist li.open{height:auto;padding:5px 0;align-items:baseline;white-space:normal}
   .loglist li:first-child{border-top:0}
   .loglist li.old{display:none}
   .loglist.all li.old{display:flex}
@@ -169,7 +182,9 @@
   .rt td{padding:6px;border-top:1px solid var(--line);vertical-align:top}
   .rt td,.rt th{overflow-wrap:normal;word-break:normal}
   .rt td:not(:first-child),.rt th{white-space:nowrap}
-  .rt td:first-child{min-width:130px}
+  .rt td:first-child{min-width:130px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rt tr,.bh-tbl tr{height:32px}
+  .calc-t tr:has(td){height:50px}   /* a calculator's rows hold two lines (a % over its price); one-line rows keep the same height */
   .desc.clip{max-height:14em}
   .svgbox{background:#0e1626;border-radius:14px;padding:8px;margin:8px 0}
   .svgbox svg,.pthumb svg{display:block;width:100%;height:auto}
@@ -223,7 +238,7 @@
   .billmonth summary b,.billmonth summary .k{color:var(--ink);font-weight:700}
   .billmonth summary .ok{color:var(--good);font-weight:600}
   .billmonth ul{list-style:none;margin:8px 0 0;padding:0}
-  .billmonth li{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px}
+  .billmonth li{display:flex;align-items:center;gap:8px;height:36px;padding:0;border-top:1px solid var(--line);font-size:13.5px;white-space:nowrap}
   .billmonth li .d{width:48px;flex:none;color:var(--acc);font-weight:600}
   .billmonth li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .billmonth li .a{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
@@ -248,11 +263,11 @@
   .found-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);padding:2px 2px 2px 4px}
   .found-h button.l{padding:4px 2px;font-size:13px}
   .found-g{font-size:11.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.5px;margin:10px 4px 0}
-  .found .hit{display:flex;gap:10px;align-items:baseline;width:100%;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;color:var(--ink);font:inherit;text-align:left;padding:9px 4px;min-height:44px}
-  .found .hit .d{flex:0 0 3.4em;color:var(--acc);font-weight:700;font-size:13px}
-  .found .hit .n{flex:1;min-width:0;font-size:14.5px;overflow-wrap:anywhere}
-  .found .hit small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
-  .found .hit .k{color:var(--mute);font-size:12px;white-space:nowrap}
+  .found .hit{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;color:var(--ink);font:inherit;text-align:left;padding:0 4px;height:58px;overflow:hidden}
+  .found .hit .d{flex:0 0 3.4em;color:var(--acc);font-weight:700;font-size:13px;white-space:nowrap}
+  .found .hit .n{flex:1;min-width:0;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .found .hit small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+  .found .hit .k{flex:none;color:var(--mute);font-size:12px;white-space:nowrap}
   .found .hit.done .n{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--line)}
   .found .hit[aria-expanded="true"]{border-bottom:0}
   .found mark{background:color-mix(in srgb,var(--gold,var(--warn)) 38%,transparent);color:inherit;border-radius:3px;padding:0 1px}
@@ -1212,7 +1227,7 @@ function renderPool() {
   const P = rot("Personal: pool log", "POOL-DAY:", 6, POOL_NAMES);
   const focus = latest("pool", e => onDay(e, t));
   const nights = line(P.log?.description, "POOL-NIGHTS:") || "any";
-  const recent = logEntries(P.log?.description).slice(0, 5).map(x => `${x.date}: ${x.text}`);   // newest five by date
+  const recent = logEntries(P.log?.description).slice(0, 5);   // newest five by date, one row each (like a log card's)
   $("#tab-pool").innerHTML =
     section("Today's focus", `<div class="card tap" data-open="pool"><button class="go" data-open="pool">Open<span class="sr-only"> the pool session</span> ›</button><div class="t">Focus ${poolNum()} of 6: ${esc(POOL_NAMES[poolNum() - 1])}</div>
       <div class="stat"><div><b>${P.sessions}</b><small>sessions</small></div><div><b style="font-size:17px">${esc(nights)}</b><small>pool nights</small></div></div>
@@ -1222,7 +1237,7 @@ function renderPool() {
     + section("Your progress", practiceCard(practice(P.log?.description, t), { what: "Pool sessions", unit: "session", n: poolNum(), names: POOL_NAMES,
       nums: (({ win, misses, leaves, breaks }) => [{ ...win, label: "games won", pct: true }, { ...misses, label: "misses / session", lower: true }, { ...leaves, label: "leaves / session" }, { ...breaks, label: "breaks made / session" }])(poolNums(P.log?.description)),
       empty: "Log a session with your games and misses and your win rate and trend show up here." }))
-    + section("Recent sessions", recent.length ? `<div class="card"><div class="desc">${fmtDesc(recent.map(l => "- " + l).join("\n"))}</div></div>` : "",
+    + section("Recent sessions", recent.length ? `<div class="card"><ul class="loglist recent">${recent.map(x => `<li><span class="ld">${esc(logDay(x.date))}</span><span>${inline(x.text) || "–"}</span></li>`).join("")}</ul></div>` : "",
       `<button class="l" data-cmd="pooldone" aria-label="Log a pool session">+ Log</button>`,
       emptyMsg("No sessions logged yet. After you play, log your games, misses and notes and your last five sessions show up here.", cmdBtn("pooldone", "Log a session")));
 }
@@ -1811,7 +1826,7 @@ function openBet() {
     <div class="big">${esc(name)}</div>
     <div class="steps"><span class="on">Recall</span><span>Learn</span><span>Try it</span><span>Exercise</span><span>Done</span></div>
     ${P?.recall ? `<div class="card recall"><div class="when">Recall · answer first, then reveal</div><div class="lessonbox">${fmtDesc(P.recall)}</div>
-      <input id="rIn" placeholder="Your answer" value="${esc(st.recall || "")}" style="margin-top:10px">
+      <input id="rIn" data-enter="#rCheck,#rShow" placeholder="Your answer" value="${esc(st.recall || "")}" style="margin-top:10px">
       <div class="acts"><button class="g" id="rShow">Reveal answer</button>${sample ? `<button class="g" id="rCheck">Check my answer</button>` : ""}</div>
       <div class="lessonbox hide" id="rAns" style="margin-top:8px"><b>Answer:</b> ${esc(P.answer || "Not in tonight's lesson.")}</div><div class="lessonbox" id="rFb"></div></div>` : ""}
     ${P ? sec("Why it matters", P.why, "why") + sec("The idea", P.idea) + (P.math ? `<div class="card mono"><div class="when">The math</div><div class="lessonbox">${esc(P.math)}</div></div>` : "") + sec("Real example", P.example)
@@ -1824,7 +1839,7 @@ function openBet() {
       <textarea id="xIn" placeholder="Your numbers and answer" style="margin-top:10px">${esc(st.ex || "")}</textarea>
       ${sample ? `<div class="acts"><button class="g" id="xCheck">Check with Claude</button></div><div class="lessonbox" id="xFb"></div>` : ""}</div>` : ""}
     <div class="card"><div class="when">Quiz me</div><div class="lessonbox" id="qQ">${sample ? "Get a fresh numeric question on this lesson." : "Quizzes need Claude, which isn't available in this view."}</div>
-      ${sample ? `<input id="qIn" class="hide" placeholder="Your answer" style="margin-top:10px"><div class="acts"><button class="g" id="qNew">New question</button><button class="g hide" id="qGo">Grade it</button></div><div class="lessonbox" id="qFb"></div>` : ""}</div>
+      ${sample ? `<input id="qIn" class="hide" data-enter="#qGo" placeholder="Your answer" style="margin-top:10px"><div class="acts"><button class="g" id="qNew">New question</button><button class="g hide" id="qGo">Grade it</button></div><div class="lessonbox" id="qFb"></div>` : ""}</div>
     ${P?.deeper ? `<div class="card deeper"><div class="when">Go deeper</div><div class="lessonbox">${fmtDesc(P.deeper)}</div></div>` : ""}
     <details class="card"><summary class="when">All calculators</summary>${Object.keys(CALCS).filter(k => k !== ck).map(k => calcCard(k)).join("")}</details>
     <div class="acts"><button id="bDone" style="flex:1;padding:14px">Done: log it with my answers</button><button class="g" data-cmd="betrepeat">Repeat this one</button></div>
@@ -2234,9 +2249,69 @@ $("#found").addEventListener("click", (e) => {
 });
 // "/" jumps to the search box (desktop), unless you're already typing somewhere
 document.addEventListener("keydown", (e) => { if (e.key === "/" && !busyTyping() && !e.metaKey && !e.ctrlKey && !fullEl && !$(".sheetbg")) { e.preventDefault(); $("#askIn").focus(); } });
+// ---- standard keys (web and the Windows app), Dec 2026 ----
+// Ctrl+R / F5 refresh your calendar in place: the tab, an open full page and where you'd scrolled to all stay (a
+// browser reload starts the page over, and inside Claude reloads the whole conversation). Ctrl+F goes to the search
+// box (in a full page or a sheet, where it can't be reached, the browser's own find stays). Ctrl+Y redoes in a text
+// box everywhere (Chrome on Windows does that by itself; elsewhere only Ctrl+Shift+Z did). Cut, Copy, Paste, Select
+// all and Undo are the browser's own, in every field and on any selected text, and so is its right-click menu:
+// nothing on this page blocks either (no right-click handler, no text made unselectable). Unlike the one-key
+// shortcuts below, these work while you type: they're the keys every text box has.
+// what a key with Ctrl / Cmd (or F5) does here, or null: "refresh", "find", "redo"
+function stdKey(e) {
+  const mod = e.ctrlKey || e.metaKey;
+  if (e.altKey) return null;
+  if (e.key === "F5") return mod || e.shiftKey ? null : "refresh";   // Ctrl+F5 / Shift+F5: the browser's hard reload stays
+  if (!mod || e.shiftKey) return null;                                   // Ctrl+Shift+R too
+  const k = e.key.length === 1 ? e.key.toLowerCase() : "";
+  return k === "r" ? "refresh" : k === "f" ? "find" : k === "y" && e.ctrlKey && !e.metaKey ? "redo" : null;
+}
+const textBox = (el) => !!el && (el.matches?.("textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=color]):not([type=file])") || el.isContentEditable);
+// a redraw keeps your place: the page's scroll and an open full page's (renderAll swaps every tab's HTML)
+function keepPlace(draw) {
+  const y = scrollY, f = fullEl, fy = f?.scrollTop;
+  draw();
+  if (scrollY !== y) scrollTo(0, y);
+  if (f && f === fullEl && f.scrollTop !== fy) f.scrollTop = fy;
+}
+document.addEventListener("keydown", (e) => {
+  const a = stdKey(e); if (!a || e.defaultPrevented) return;
+  if (a === "redo") { if (!textBox(e.target)) return; e.preventDefault(); document.execCommand("redo"); return; }
+  if (a === "refresh") { e.preventDefault(); if (!e.repeat) reload(true); return; }
+  if (a === "find") { if (dlgOpen().length) return; e.preventDefault(); const i = $("#askIn"); i.focus(); i.select(); }
+});
+window.lifeDesktop?.onRefresh?.(() => reload(true));   // the Windows app's View → Refresh
+// Enter in a one-line box does what the box is for, like a form's own Enter (a <form> already does that by itself):
+// a sheet's main button (confirmSheet has its own), the bet editor's Save, or the button named by data-enter
+// (the lesson's answers, Settings). Not in a textarea, where Enter is a new line.
+function enterButton(el) {
+  if (!textBox(el) || el.matches("textarea") || el.isContentEditable || el.form) return null;
+  const sel = el.dataset.enter, scope = el.closest(".sheet,.bh-ed,.full,.card") || document;
+  const b = sel ? sel.split(",").map(s => scope.querySelector(s) || document.querySelector(s)).find(x => x && !x.disabled && x.getClientRects().length)
+    : el.closest(".bh-ed")?.querySelector("[data-ed-save]") || el.closest(".sheet")?.querySelector(".ok");
+  return b && !b.disabled ? b : null;
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
+  const b = enterButton(e.target); if (!b) return;
+  e.preventDefault(); b.click();
+});
+// ---- one row height per list (Dec 2026: "consistent height between rows – across everything") ----
+// Every row of a list is as tall as the others (the heights are in the CSS of each list): a long name ends in "…"
+// inside its row instead of making that row taller. Pointing at cut-off text shows all of it (desktop), and a log
+// line or a step that's cut off opens to its whole text on a tap (tap again to close it).
+const ROW_TEXT = ".soon .n, .tonight .n b, .tonight .n small, .found .hit .n, .found .hit small, div.todo>span, .loglist li>span:last-child, .billmonth li .n, .move .x, .move .h, .move>div:last-child, .ctr .lbl, .bh-bet, .bh-sub, .bh-mine, .teamrow.line>div:first-child, .teamrow.line2>div:first-child, .teamrow.line2 .when, .rt td:first-child";
+const isCut = (el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+document.addEventListener("mouseover", (e) => { const el = e.target.closest?.(ROW_TEXT); if (el && !el.title && isCut(el)) el.title = el.textContent.replace(/\s+/g, " ").trim(); });
+document.addEventListener("click", (e) => {
+  const r = e.target.closest?.(".loglist li, .move"); if (!r || e.target.closest("button,a,input,label")) return;
+  if (!getSelection().isCollapsed) return;   // selecting text to copy it isn't a tap
+  if (r.classList.contains("open") || [...r.querySelectorAll(ROW_TEXT)].some(isCut)) r.classList.toggle("open");
+});
 // ---- keyboard shortcuts (desktop): 1-6 switch tabs, W your week, R refresh, / search, ? the list, Esc back ----
 // Never while typing, with a sheet open (it has its own Enter / Escape) or with Ctrl / Cmd / Alt held.
-const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["Y", "Your year in review"], ["R", "Refresh"], ["N", "Quick add on Today"], ["/", "Search"], ["Esc", "Back from a full page"], ["?", "This list"]];
+const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["Y", "Your year in review"], ["R, F5, Ctrl+R", "Refresh (you stay where you are)"], ["N", "Quick add on Today"], ["/, Ctrl+F", "Search"],
+  ["Esc", "Close a sheet, back from a full page"], ["Enter", "Send a one-line box"], ["Ctrl+X, C, V", "Cut, copy, paste (right-click too)"], ["Ctrl+A", "Select all"], ["Ctrl+Z, Ctrl+Y", "Undo, redo"], ["?", "This list"]];
 function keyHelp() {
   const bg = document.createElement("div"); bg.className = "sheetbg";
   bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Keyboard shortcuts"><div class="t" style="font-size:17px">Keyboard shortcuts</div>
@@ -2336,10 +2411,12 @@ document.addEventListener("keydown", (e) => {
   const a = document.activeElement, first = all[0], last = all.at(-1);
   if (!top.contains(a) || (e.shiftKey ? a === first : a === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
 });
-// Esc closes the top sheet (the ones without their own Esc: tee-time message, bet slip, golf windows) like tapping outside
+// Esc closes the top sheet (the ones without their own Esc: tee-time message, bet slip, golf windows) like tapping outside;
+// with no sheet, Esc in a box on a full page (a lesson answer, Settings) leaves the page as it does from anywhere else on it
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
   const from = e.target.closest?.(".sheetbg"), top = dlgOpen().filter(x => x.classList.contains("sheetbg")).at(-1);
+  if (!top && fullEl?.contains(e.target) && textBox(e.target)) { e.preventDefault(); closeFull(); return; }
   if (!top || (from && from !== top)) return;   // no sheet, or this one already closed itself
   e.preventDefault(); (top.querySelector(".no,[data-x]") || top).click();
 });
@@ -2467,7 +2544,7 @@ async function reload(refresh = true) {
     const t0 = Date.now();
     await Promise.race([loadAll(refresh), new Promise((_, no) => setTimeout(() => no(new Error("calendar load timed out after 2 min")), LOAD_TIMEOUT))]);
     applyOverlay(t0);   // a Done / tick you just made stays done even if this load began before it was saved
-    lastLoad = Date.now(); loadFail = null; snapAt = 0; $("#setup").classList.add("hide"); renderAll();
+    lastLoad = Date.now(); loadFail = null; snapAt = 0; $("#setup").classList.add("hide"); keepPlace(renderAll);
     setTimeout(() => snapSave(lastLoad), 0);   // after the paint: the next visit opens on this copy
     for (const f of AFTER_RELOAD) { try { await f(); } catch {} }
     // a failed load: the setup card when there is nothing to show, else the strip under the header (netBar) over the copy

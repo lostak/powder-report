@@ -10,7 +10,14 @@
   .bh-chips button{padding:5px 11px;font-size:12.5px;border-radius:99px;background:var(--panel2);color:var(--mute)}
   .bh-chips button.on{background:var(--btn);color:#fff}
   .bh-day{font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--mute);margin:14px 2px 4px}
-  .bh-row{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+  .bh-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;height:76px;padding:0;border-top:1px solid var(--line);overflow:hidden}
+  .bh-row.pk{height:106px}
+  .bh-row:has(.bh-ed){height:auto;padding:9px 0}
+  .bh-row .bh-bet,.bh-row .bh-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bh-row .bh-thumb{width:16px;height:21px;margin:-4px 0 -4px 6px}
+  .bh-row .bh-pbox{flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+  .bh-row .bh-pbox .bh-mine{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .bh-row .bh-pbox label.bh-no{margin-left:4px}
   .bh-row:first-child{border-top:0}
   .bh-res{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font:700 15px/1 "Barlow Condensed";background:var(--panel2);color:var(--mute)}
   .bh-res.W{background:rgba(94,224,160,.15);color:var(--good)} .bh-res.L{background:rgba(255,123,123,.15);color:var(--bad)} .bh-res.P{color:var(--warn)}
@@ -33,11 +40,12 @@
   .bh-ed input{width:78px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:14px}
   .bh-ed button{padding:6px 12px;font-size:12.5px;border-radius:99px}
   .bh-grp{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mute);margin:12px 0 0}
-  .bh-trow{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+  .bh-trow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;height:54px;padding:0;border-top:1px solid var(--line);overflow:hidden}
+  .bh-trow .bh-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bh-grp+.bh-trow{border-top:0}
   .bh-trow .bh-res{width:30px;height:30px;font-size:13px}
   .bh-res.live{background:transparent;box-shadow:inset 0 0 0 2px var(--warn);color:var(--warn)}
-  .bh-trow .bh-bet{font-size:13.5px;overflow-wrap:anywhere}
+  .bh-trow .bh-bet{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bh-trow .bh-pl{font-size:15px;white-space:nowrap}
   .bh-trow .bh-pl.live{color:var(--warn);font:700 12px/1.2 Inter,sans-serif}
   .bh-trow .bh-pl.later{color:var(--mute);font:600 12.5px/1.2 Inter,sans-serif}
@@ -148,7 +156,7 @@ function bhSummaryCard() {
 }
 function bhRowHTML(r) {
   const sl = bhSlipFor(r), pl = r.status === "pending" ? "" : r.units !== null ? fmtU(r.units) : "";
-  return `<div class="bh-row"><div class="bh-res ${r.status}">${r.status === "pending" ? "…" : r.status}</div>
+  return `<div class="bh-row${BH.view === "picks" ? " pk" : ""}"><div class="bh-res ${r.status}">${r.status === "pending" ? "…" : r.status}</div>
     <div><div class="bh-bet">${r.parlay ? "🔗 Parlay: " : ""}${esc(r.bet)}${sl ? `<img class="bh-thumb" src="${esc(bhSlipUrl(sl))}" data-slip="${esc(sl.assetId)}" alt="slip">` : ""}</div>
       <div class="bh-sub">${esc([r.slip ? "from your slip" : "", r.price, r.book, r.slip ? (r.stake$ ? `$${r.stake$.toFixed(2)} stake` : "") : r.stakeU ? r.stakeU + "u" + (r.stake$ && bhMine(r) ? ` ($${r.stake$})` : "") : "", r.conf].filter(Boolean).join(" · "))}${BH.view === "picks" && r.slip && bhPlacedLabel(r) ? " · " + bhPlacedLabel(r) : ""}${r.clv === true ? ' · <span class="pill good">beat close</span>' : r.clv === false ? ' · <span class="pill bad">missed close</span>' : ""}</div>
       ${r.result && r.status !== "pending" && !r.slip ? `<div class="bh-sub">${esc(r.result.replace(/\s*[+-]\d+(\.\d+)?u.*$/, ""))}</div>` : ""}
@@ -321,7 +329,11 @@ const bhAttrs = (r) => `data-pl-date="${esc(r.date)}" data-pl-bet="${esc(r.bet)}
 function bhPlaceBox(r) {
   if (r.placed === "slip") return `<div class="bh-pbox"><label><input type="checkbox" checked disabled> Placed</label><span class="bh-mine">from your slip</span></div>`;
   const on = r.placed === "yes", terms = [r.yOdds ? r.yOdds : "", r.yLine ? "line " + r.yLine : "", r.yStake ? "$" + r.yStake : ""].filter(Boolean).join(", ");
-  return `<div class="bh-pbox" ${bhAttrs(r)}><label><input type="checkbox" data-pl-box ${on ? "checked" : ""}> Placed</label><label class="bh-no"><input type="checkbox" data-pl-no ${r.placed === "no" ? "checked" : ""}> Did not place</label>${on ? `<span class="bh-mine">${terms ? "at " + esc(terms) : "at " + esc(r.price)}</span><button class="g" data-pl-edit>Edit odds${r.line ? "/line" : ""}/size</button>` : ""}</div>`;
+  // one line in a row of fixed height: a placed pick shows its terms and Edit (untick Placed to mark it not placed);
+  // otherwise Placed and Did not place
+  const what = `Edit odds${r.line ? "/line" : ""}/size`;
+  return `<div class="bh-pbox" ${bhAttrs(r)}><label><input type="checkbox" data-pl-box ${on ? "checked" : ""}> Placed</label>${on ? `<span class="bh-mine">${terms ? "at " + esc(terms) : "at " + esc(r.price)}</span><button class="g" data-pl-edit aria-label="${what}" title="${what}">Edit</button>`
+    : `<label class="bh-no"><input type="checkbox" data-pl-no ${r.placed === "no" ? "checked" : ""}> Did not place</label>`}</div>`;
 }
 function bhEditor(box, checking) {
   box.parentElement.querySelector(".bh-ed")?.remove();
