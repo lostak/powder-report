@@ -48,3 +48,13 @@ test("main.js: lite + started hidden loads no page; lite CSS and the frame cap g
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
   for (const f of ["lite.js", "selfupdate.js"]) assert.ok(pkg.build.files.includes(f), f + " is packaged");
 });
+
+test("lite runs without a separate graphics process, switched on before the app is ready", () => {
+  const calls = [];
+  lite.lowMemory({ disableHardwareAcceleration: () => calls.push("disable"), commandLine: { appendSwitch: (s) => calls.push(s) } });
+  assert.deepStrictEqual(calls, ["disable", "in-process-gpu"]);
+  const main = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8");
+  const at = main.indexOf("if (liteOn()) lite.lowMemory(app);");
+  assert.ok(at > 0 && at < main.indexOf("app.whenReady()"), "main.js applies it in lite, before ready");
+  assert.ok(at > main.indexOf("const state = {"), "after the saved tray choice can be read");
+});

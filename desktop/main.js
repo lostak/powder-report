@@ -63,6 +63,9 @@ const state = {
   set(s) { fs.mkdirSync(dataDir(), { recursive: true }); fs.writeFileSync(statePath(), JSON.stringify(s)); },
 };
 
+// Lite: no separate graphics process (lite.js lowMemory); decided at start, before the app is ready.
+if (liteOn()) lite.lowMemory(app);
+
 const cal = new Calendar(store, (u) => shell.openExternal(u));
 let win = null, tray = null, quitting = false;
 

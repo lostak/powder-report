@@ -47,4 +47,14 @@ const RAF_SCRIPT = `(() => {
   return true;
 })()`;
 
-module.exports = { decide, isHubPC, CSS, RAF_SCRIPT, CHOICES, FPS, HUB_MARKER };
+// Lite also runs without a separate graphics process. Measured on the laptop (Dec 18 2026): each of our apps' GPU
+// process held 60-150 MB of private memory, and the laptop has under 1 GB free. With hardware acceleration off and
+// the GPU work kept in the main process, Roost in the tray went from 99 to 42 MB private. Lite pages have no moving
+// effects, so the processor draws them as easily. Must run before the app is ready (a tray change applies next start).
+const LOW_MEMORY_SWITCHES = ["in-process-gpu"];
+function lowMemory(app) {
+  app.disableHardwareAcceleration();
+  for (const s of LOW_MEMORY_SWITCHES) app.commandLine.appendSwitch(s);
+}
+
+module.exports = { decide, isHubPC, CSS, RAF_SCRIPT, CHOICES, FPS, HUB_MARKER, LOW_MEMORY_SWITCHES, lowMemory };
