@@ -1911,8 +1911,9 @@ function parseQuick(text, now) {
     || cut(R("\\s(?:in\\s+the|this)\\s+(morning|afternoon|evening)" + QA_END), (m) => { time = { morning: "09:00", afternoon: "14:00", evening: "19:00" }[m[1].toLowerCase()]; });
   // ---- the day ----
   const n = (w) => /^\d+$/.test(w) ? +w : QA_WORDS[w.toLowerCase()] || 0;
-  const monthDay = (mo, d, y) => { if (!(mo >= 1 && mo <= 12)) return; y = y ? (+y < 100 ? 2000 + +y : +y) : 0; let x = ymd(y || Y, mo, +d);
-    if (x && !y && x < t) x = ymd(Y + 1, mo, +d); if (x) day = x; };
+  // no year: the next one on or after today (Feb 29 in a non-leap year is the next leap year's)
+  const monthDay = (mo, d, y) => { if (!(mo >= 1 && mo <= 12)) return; y = y ? (+y < 100 ? 2000 + +y : +y) : 0; let x = y ? ymd(y, mo, +d) : null;
+    for (let k = 0; !y && !x && k <= 8; k++) { const c = ymd(Y + k, mo, +d); if (c && c >= t) x = c; } if (x) day = x; };
   cut(R("\\sin\\s+(\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(minutes?|mins?|hours?|hrs?)" + QA_END), (m) => {
     const k = n(m[1]) * (/^h/i.test(m[2]) ? 60 : 1), at = Math.ceil((+now.hm.slice(0, 2) * 60 + +now.hm.slice(3, 5) + k) / 5) * 5;
     day = add(t, Math.floor(at / 1440)); time = pad(Math.floor(at % 1440 / 60)) + ":" + pad(at % 60); })
