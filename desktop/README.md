@@ -34,7 +34,7 @@ After installing, open **My Life** from the Start menu, then right-click its ico
 
 Right-click the pinned icon for shortcuts that jump straight in: **Start ski workout**, **Start pool session**, **Tonight's betting lesson**, and **Today**.
 
-Keyboard shortcuts inside the app (press **?** to see them): **1–6** switch tabs (Today, Ski, Sports, Pool, Golf, Admin), **W** opens Your week, **Y** opens your year in review, **R** refreshes, **/** jumps to search, **Esc** goes back from a full page.
+Keyboard shortcuts inside the app (press **?** to see them): **1–6** switch tabs (Today, Ski, Sports, Pool, Golf, Admin), **W** opens Your week, **Y** opens your year in review, **T** opens your trip, **R** refreshes, **/** jumps to search, **Esc** goes back from a full page.
 
 ## Updates
 Installed copies update themselves: every 30 minutes they check https://github.com/lostak/powder-report/releases/download/my-life-desktop, download only what changed, and install on restart. A notification offers to restart now, and the tray menu has "Restart to update". To ship a change, run `scripts/publish-update.sh`: it pushes this folder to the powder-report `my-life-desktop` branch, whose Actions build the installer and update feed.

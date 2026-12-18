@@ -45,6 +45,14 @@ const cal = new Calendar({ get: () => ({ ...cfg }), set: (o) => { cfg = o; } }, 
   const q = JSON.parse(calls.filter(c => c[0] === "POST" && c[1].includes("/events?"))[1][2]);
   assert.deepEqual([q.start, q.end, q.recurrence], [{ date: "2027-01-01" }, { date: "2027-01-02" }, ["RRULE:FREQ=MONTHLY"]]);
   assert.equal(q.reminders, undefined, "the calendar's own reminders");
+  // fall-back night: the page sends the second 1:00 AM with its offset (a bare 1:00 AM is the first); it goes as sent
+  await cal.create_event({ summary: "Personal: flight", startTime: "2027-11-07T01:30:00", endTime: "2027-11-07T01:00:00-07:00" });
+  const fb = JSON.parse(calls.filter(c => c[0] === "POST" && c[1].includes("/events?"))[2][2]);
+  assert.deepEqual([fb.start, fb.end], [{ dateTime: "2027-11-07T01:30:00", timeZone: "America/Denver" }, { dateTime: "2027-11-07T01:00:00-07:00", timeZone: "America/Denver" }]);
+  assert.equal(Date.parse(rfc(fb.end.dateTime)) - Date.parse(rfc(fb.start.dateTime)), 30 * 60e3, "30 minutes, not an end before the start");
+  await cal.update_event({ eventId: "m3", startTime: "2027-11-07T01:30:00-07:00", endTime: "2027-11-07T02:00:00" });
+  const m3 = JSON.parse(calls.filter(c => c[0] === "PATCH" && c[1].includes("/events/m3"))[0][2]);
+  assert.equal(m3.start.dateTime, "2027-11-07T01:30:00-07:00", "a move onto the second 1:30 AM keeps its offset");
   assert.deepEqual(await cal.delete_event({ eventId: "q1" }), { deleted: "q1" });
   assert.ok(calls.some(c => c[0] === "DELETE" && c[1].includes("/events/q1")));
   assert.equal(calls.filter(c => c[1].includes("token")).length, 1, "token cached");

@@ -109,6 +109,23 @@
   h2 .tn-sum{font:600 12.5px var(--body,Inter),sans-serif;text-transform:none;letter-spacing:0;color:var(--mute)}
   h2 .tn-sum.ok{color:var(--good)}
   .wk-sum{margin:2px 0 4px}
+  .trip-cta{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:8px 0;padding:11px 14px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--acc);font-weight:400}
+  .trip-cta .ic{flex:none;font-size:22px} .trip-cta .n{flex:1;min-width:0}
+  .trip-cta b{display:block;font:800 19px/1.15 var(--disp,"Barlow Condensed"),sans-serif;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .trip-cta small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px} .trip-cta .tp-clk{color:var(--acc);font-weight:600}
+  .trip-cta .go{color:var(--acc);font-size:22px;font-weight:700} .trip-cta.tp-back{border-left-color:var(--good)}
+  .trip-now b{font-size:15.5px}
+  .trip-clk2 div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--panel2);border-radius:10px;padding:10px 2px 9px}
+  .trip-clk2 b{font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums} .trip-clk2 small{font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap}
+  .tp-off{margin:0 4px 4px}
+  .trip-tl{padding:4px 14px}
+  .trip-tl>div{display:flex;align-items:center;height:54px;border-bottom:1px solid var(--line);overflow:hidden}
+  .trip-tl>div:last-child{border-bottom:0} .trip-tl .n{flex:1;min-width:0}
+  .trip-tl b,.trip-tl small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .trip-tl b{font-weight:600;font-size:14.5px}
+  .trip-tl small{color:var(--mute);font-size:12.5px} .trip-tl .land b{font-weight:400} .trip-tl .past{opacity:.55}
+  .tp-asum{margin:0 4px 2px}
+  .trip-pack{padding:4px 14px} .trip-pack .tp-del{flex:none;padding:4px 8px;color:var(--mute)}
+  .tp-pkh{display:flex;align-items:center;gap:8px}
   .yr-cta{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--gold,var(--acc))}
   .yr-cta .n{flex:1;min-width:0} .yr-cta b{display:block;font:800 19px/1.1 var(--disp,"Barlow Condensed"),sans-serif;text-transform:uppercase;letter-spacing:.4px}
   .yr-cta small{display:block;color:var(--mute);font-size:12.5px;font-weight:400;margin-top:2px} .yr-cta .go{color:var(--acc);font-size:22px;font-weight:700}
@@ -624,7 +641,7 @@ const remindersArgs = (r) => !r ? {} : r.useDefault ? { useDefaultReminders: tru
 function calArgs(f) {
   const { start, end, ...rest } = f; if (!start) return rest;
   if (start.date) return { ...rest, allDay: true, startTime: start.date + "T00:00:00", endTime: (end?.date || plusDay(start.date)) + "T00:00:00" };
-  return { ...rest, startTime: localISO(new Date(start.dateTime)), endTime: localISO(new Date(end?.dateTime || start.dateTime)) };
+  return { ...rest, startTime: calTime(new Date(start.dateTime)), endTime: calTime(new Date(end?.dateTime || start.dateTime)) };
 }
 // extra: fields sent to the calendar only (reminders). An action that changes reminders gets them back on Undo exactly
 // as they were: defaults, custom ones (a 2-hour popup, an email the day before) or none.
@@ -681,6 +698,12 @@ const plusDay = (ymd, n = 1) => { const d = new Date(ymd + "T12:00:00Z"); d.setU
 const denverAt = (local) => { const want = Date.parse(local + "Z"), wall = new Date(want).toISOString().slice(0, 19);
   const off = (t) => Date.parse(localISO(new Date(t)) + "Z") - t, before = want - off(want - 864e5), after = want - off(want + 864e5);
   return new Date(localISO(new Date(before)) === wall || localISO(new Date(after)) !== wall ? before : after); };
+// Denver's UTC offset at an instant: "-06:00" (MDT) or "-07:00" (MST)
+const offOf = (at) => { const m = Math.round((Date.parse(localISO(at) + "Z") - +at) / 60e3), a = Math.abs(m);
+  return (m < 0 ? "-" : "+") + String(Math.floor(a / 60)).padStart(2, "0") + ":" + String(a % 60).padStart(2, "0"); };
+// an instant as the calendar tools take it: the Denver wall time, plus its offset only when the wall time alone would
+// mean another instant (the second 1:00–2:00 AM on fall-back night; a bare one is read as the first)
+const calTime = (at) => { const w = localISO(at); return +denverAt(w) === +at ? w : w + offOf(at); };
 // the event's new start/end n days from TODAY (an item from last Tuesday lands tomorrow, not last Wednesday)
 function snoozeTimes(e, n = 1) {
   const day = plusDay(today(), n);
@@ -762,7 +785,8 @@ function card(e, { acts = [], clip = true, todo = false, pills = "" } = {}) {
     body = d && d !== '<div class="rich"></div>' ? `<div class="desc ${big ? (clip === "tall" ? "clip tall" : "clip") : ""}" id="${id}">${d}</div>${big ? `<button class="more" data-more="${id}">Show all</button>` : ""}` : "";
   }
   REG[e.id] = e;
-  return `<div class="card" data-ev="${esc(e.id)}">${pills}<div class="t">${esc(nice(e))}</div><div class="when">${esc(fmtWhen(e))}</div>${body}
+  const there = awayAt(e);   // away on a trip: the time there too
+  return `<div class="card" data-ev="${esc(e.id)}">${pills}<div class="t">${esc(nice(e))}</div><div class="when">${esc(fmtWhen(e) + (there ? " · " + there : ""))}</div>${body}
     ${acts.length ? `<div class="acts">${acts.map(a => `<button class="${a.cls || "g"}" data-act="${a.act}" data-id="${e.id}" ${a.arg ? `data-arg="${esc(a.arg)}"` : ""}${a.aria ? ` aria-label="${esc(a.aria)}"` : ""}>${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`;
 }
 const REG = {};
@@ -863,7 +887,7 @@ const untilText = (ms) => { const m = Math.round(ms / 60e3); if (m <= 0) return 
 // the line under the tiles: the next timed thing today and how long until it; a tap lands on its card
 function nextUpLine(list, now = Date.now()) {
   const e = list.find(x => ahead(x, now)); if (!e) return "";
-  return `<button class="nextup go" data-land="${esc(e.id)}" data-at="${+evStart(e)}" >Next up: <b>${esc(nice(e))}</b> · ${esc(WHEN_TIME.format(evStart(e)))} · <span class="until">${esc(untilText(+evStart(e) - now))}</span></button>`;
+  return `<button class="nextup go" data-land="${esc(e.id)}" data-at="${+evStart(e)}" >Next up: <b>${esc(nice(e))}</b> · ${esc(WHEN_TIME.format(evStart(e)) + (awayAt(e) ? ` (${awayAt(e)})` : ""))} · <span class="until">${esc(untilText(+evStart(e) - now))}</span></button>`;
 }
 // today's cards with a "Now" line between what's past and what's still ahead (only when something timed is behind you)
 function todayCards(list, now = Date.now()) {
@@ -876,6 +900,9 @@ function todayCards(list, now = Date.now()) {
 function tickNow(now = Date.now()) {
   document.querySelectorAll("#tab-today .nextup[data-at] .until").forEach(s => { s.textContent = untilText(+s.parentNode.dataset.at - now); });
   document.querySelectorAll("#tab-today .nowline span").forEach(s => { s.textContent = "Now · " + WHEN_TIME.format(now); });
+  // a trip: the clocks there and at home
+  if (TRIP) document.querySelectorAll("#tab-today .tp-clk").forEach(s => { s.textContent = tripClock(TRIP, now); });
+  document.querySelectorAll(".full .tp-t[data-z]").forEach(b => { b.textContent = tpTime(now, b.dataset.z); });
 }
 
 // ---- Tonight (Today tab): the evening routine in one card: ski workout, pool on a pool night, betting lesson ----
@@ -919,15 +946,25 @@ const isTee = (e) => /^Personal: ⛳ tee time/.test(title(e));
 const soonName = (e) => nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, "");
 // a Week row's name: a tee time is "⛳ Course" (the row already shows its time)
 const weekName = (e) => isTee(e) ? title(e).replace(/^Personal: ⛳ tee time\s*[–-]\s*/, "⛳ ").replace(/\s+\d{1,2}:\d{2}\s*[AP]M$/i, "") : soonName(e);
+// an event's last Denver day: all day, the day before its end date (the calendar's end is the day after); timed, the day
+// of the last minute before its end (11 PM-1 AM reaches the next day, 10 PM-midnight doesn't); no end or end <= start: its first day
+const evLastDay = (e) => { const d = evDate(e);
+  const last = e.start?.date ? (e.end?.date ? plusDay(e.end.date, -1) : d)
+    : e.end?.dateTime && Date.parse(e.end.dateTime) > Date.parse(e.start.dateTime) ? evDate({ start: { dateTime: new Date(Date.parse(e.end.dateTime) - 1).toISOString() } }) : d;
+  return last > d ? last : d; };
+// is it on day d? A multi-day event is on every day it covers (a 3-day trip, an overnight shift), not just its first
+const coversDay = (e, d) => { const f = evDate(e); return f === d || (f < d && evLastDay(e) >= d); };
+// Today's list for day t: not done, no briefs or fresh alerts, every event on that day, all-day first, then by time
+const todayList = (events, t, alerts = []) => events.filter(e => !BRIEFS.includes(kindOf(e)) && !alerts.includes(e) && !isDone(e) && coversDay(e, t)).sort(dayOrder);
 // [{ d: "YYYY-MM-DD", list }] from day t on: what's not done on each day (no briefs, logs or alerts), all-day first, then by time
 function weekDays(events, t = today(), n = 7) {
   const items = events.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)));
-  return Array.from({ length: n }, (_, i) => { const d = plusDay(t, i); return { d, list: items.filter(e => evDate(e) === d).sort(dayOrder) }; });
+  return Array.from({ length: n }, (_, i) => { const d = plusDay(t, i); return { d, list: items.filter(e => coversDay(e, d)).sort(dayOrder) }; });
 }
 const plural = (k, one, many = one + "s") => `${k} ${k === 1 ? one : many}`;
 // "9 things · 2 bills, $129 · 1 tee time · 2 free days"
 function weekSummary(days) {
-  const all = days.flatMap(x => x.list), bills = all.filter(e => kindOf(e) === "pay"), total = bills.reduce((s, e) => s + billAmt(e), 0);
+  const all = [...new Set(days.flatMap(x => x.list))], bills = all.filter(e => kindOf(e) === "pay"), total = bills.reduce((s, e) => s + billAmt(e), 0);
   const tees = all.filter(isTee).length, free = days.filter(x => !x.list.length).length;
   if (!all.length) return `Nothing on the calendar for the next ${days.length} days.`;
   return [plural(all.length, "thing"), bills.length ? plural(bills.length, "bill") + (total ? ", " + money(total) : "") : "",
@@ -939,14 +976,239 @@ function openWeek() {
   const t = today(), now = Date.now(), days = weekDays(EV, t);
   // a row whose card is on a tab (Today, Golf, Admin…) lands on it; anything else just shows here
   const tabOf = (id) => Object.keys(TABS).find(k => [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].some(c => c.dataset.ev === id));
-  const row = (e) => { const k = tabOf(e.id) || (isTee(e) ? "golf" : null), lab = isTee(e) ? "tee time" : SOON_LABEL[kindOf(e)] || "", past = !!e.start?.dateTime && +evStart(e) < now - 10 * 60e3;
-    // a row's spoken name is what it shows: "7:00 PM Water the plants bill"
-    const inner = `<span class="d">${e.start?.date ? "All day" : esc(WHEN_TIME.format(evStart(e)))}</span> <span class="n">${esc(weekName(e))}</span>${lab || k ? ` <span class="k">${esc(lab)}${k ? `<span aria-hidden="true"> ›</span>` : ""}</span>` : ""}`;
+  const row = (e, d) => { const k = tabOf(e.id) || (isTee(e) ? "golf" : null), lab = isTee(e) ? "tee time" : SOON_LABEL[kindOf(e)] || "", past = !!e.start?.dateTime && +evStart(e) < now - 10 * 60e3;
+    // a row's spoken name is what it shows: "7:00 PM Water the plants bill"; a timed one that began on an earlier day: "Until 1:00 AM"
+    const inner = `<span class="d">${e.start?.date ? "All day" : evDate(e) < d ? "Until " + esc(WHEN_TIME.format(new Date(e.end.dateTime))) : esc(WHEN_TIME.format(evStart(e)))}</span> <span class="n">${esc(weekName(e))}</span>${lab || k ? ` <span class="k">${esc(lab)}${k ? `<span aria-hidden="true"> ›</span>` : ""}</span>` : ""}`;
     return k ? `<button class="${past ? "past" : ""}" data-wk="${k}" data-ev="${esc(e.id)}">${inner}</button>` : `<div class="${past ? "past" : ""}">${inner}</div>`; };
   openFull(`<div class="kicker">Next 7 days</div><div class="big">Your week</div><div class="when wk-sum">${esc(weekSummary(days))}</div>`
     + days.map(x => `<h2 class="wk-h${x.list.length ? "" : " free"}"><span>${esc(weekDayName(x.d, t))}</span>${x.list.length ? `<small>${x.list.length}</small>` : ""}</h2>`
-      + (x.list.length ? `<div class="card soon week">${x.list.map(row).join("")}</div>` : `<div class="empty wk-free">Nothing on. A free day.</div>`)).join("")
+      + (x.list.length ? `<div class="card soon week">${x.list.map(e => row(e, x.d)).join("")}</div>` : `<div class="empty wk-free">Nothing on. A free day.</div>`)).join("")
     + `<div class="acts" style="margin-top:14px">${askBtn("Look at my calendar for the next 7 days: how does my week look, what should I get ahead of, and which day is best for a round of golf?", "Ask Claude about my week")}<button class="g" data-cmd="task">+ Add a reminder</button></div>`);
+}
+
+// ---- Trip: the flights on your calendar make a trip (out of Denver, back into Denver). Today gets a card: the countdown
+// before you go; the time there and at home, the day of the trip and the flight home while you're away; a welcome-home
+// line after. The card (or T) opens the Trip page: flights and check-ins in both time zones, the forecast there, what's
+// due at home while you're away (bills to pay ahead, return windows, appointments), your first days back and a packing
+// list. Timed cards say the time there too while you're away. Same rules as Android's Trip.kt; both are held to the
+// same answers by appcheck/fixtures/trip-cases.json.
+const HOME_AP = "DEN", HOME_CITY = "Denver";
+// [city, time zone] by airport; a flight's own arrival time zone (the calendar keeps it) wins over this
+const AIRPORTS = {
+  VIE: ["Vienna", "Europe/Vienna"], SZG: ["Salzburg", "Europe/Vienna"], INN: ["Innsbruck", "Europe/Vienna"], GRZ: ["Graz", "Europe/Vienna"],
+  MUC: ["Munich", "Europe/Berlin"], FRA: ["Frankfurt", "Europe/Berlin"], BER: ["Berlin", "Europe/Berlin"], ZRH: ["Zurich", "Europe/Zurich"],
+  GVA: ["Geneva", "Europe/Zurich"], LHR: ["London", "Europe/London"], LGW: ["London", "Europe/London"], DUB: ["Dublin", "Europe/Dublin"],
+  CDG: ["Paris", "Europe/Paris"], AMS: ["Amsterdam", "Europe/Amsterdam"], FCO: ["Rome", "Europe/Rome"], MXP: ["Milan", "Europe/Rome"],
+  VCE: ["Venice", "Europe/Rome"], BCN: ["Barcelona", "Europe/Madrid"], MAD: ["Madrid", "Europe/Madrid"], LIS: ["Lisbon", "Europe/Lisbon"],
+  CPH: ["Copenhagen", "Europe/Copenhagen"], PRG: ["Prague", "Europe/Prague"], BUD: ["Budapest", "Europe/Budapest"], ATH: ["Athens", "Europe/Athens"],
+  IST: ["Istanbul", "Europe/Istanbul"], KEF: ["Reykjavik", "Atlantic/Reykjavik"], NRT: ["Tokyo", "Asia/Tokyo"], HND: ["Tokyo", "Asia/Tokyo"],
+  CUN: ["Cancún", "America/Cancun"], SJD: ["Los Cabos", "America/Mazatlan"], PVR: ["Puerto Vallarta", "America/Mexico_City"], MEX: ["Mexico City", "America/Mexico_City"],
+  YVR: ["Vancouver", "America/Vancouver"], YYC: ["Calgary", "America/Edmonton"], YYZ: ["Toronto", "America/Toronto"], NAS: ["Nassau", "America/Nassau"],
+  SJU: ["San Juan", "America/Puerto_Rico"], HNL: ["Honolulu", "Pacific/Honolulu"], OGG: ["Maui", "Pacific/Honolulu"], LAX: ["Los Angeles", "America/Los_Angeles"],
+  SFO: ["San Francisco", "America/Los_Angeles"], SAN: ["San Diego", "America/Los_Angeles"], SEA: ["Seattle", "America/Los_Angeles"], PDX: ["Portland", "America/Los_Angeles"],
+  LAS: ["Las Vegas", "America/Los_Angeles"], PHX: ["Phoenix", "America/Phoenix"], SLC: ["Salt Lake City", "America/Denver"], DFW: ["Dallas", "America/Chicago"],
+  AUS: ["Austin", "America/Chicago"], ORD: ["Chicago", "America/Chicago"], MSP: ["Minneapolis", "America/Chicago"], MSY: ["New Orleans", "America/Chicago"],
+  ATL: ["Atlanta", "America/New_York"], JFK: ["New York", "America/New_York"], LGA: ["New York", "America/New_York"], EWR: ["New York", "America/New_York"],
+  BOS: ["Boston", "America/New_York"], DCA: ["Washington", "America/New_York"], IAD: ["Washington", "America/New_York"], MCO: ["Orlando", "America/New_York"],
+  MIA: ["Miami", "America/New_York"], TPA: ["Tampa", "America/New_York"],
+};
+// time zones where a US passport stays home (the packing list asks for one everywhere else)
+const DOMESTIC_TZ = /^(America\/(New_York|Chicago|Denver|Phoenix|Los_Angeles|Anchorage|Detroit|Boise|Puerto_Rico|Indiana\/|Kentucky\/)|Pacific\/Honolulu)/;
+const TRIP_SOON_MS = 21 * 864e5, TRIP_BACK_MS = 36 * 3600e3;
+// "Personal: ✈ Austrian Airlines  DEN→VIE" → { airline, from, to, dep, arr, zone (where it lands) }
+const FLIGHT_RE = /^Personal: ✈\s*(.*?)\s*\b([A-Z]{3})\s*(?:→|->)\s*([A-Z]{3})\b/;
+function flightOf(e) {
+  const m = title(e).match(FLIGHT_RE); if (!m || !e.start?.dateTime) return null;
+  const dep = +new Date(e.start.dateTime), arr = e.end?.dateTime ? +new Date(e.end.dateTime) : dep;
+  return { e, airline: m[1].trim(), from: m[2], to: m[3], dep, arr: Math.max(dep, arr), zone: e.end?.timeZone || "", zoneFrom: e.start?.timeZone || "" };
+}
+// ---- time-zone helpers (one formatter per zone and style; en-US with plain spaces, as Android's Locale.US prints them) ----
+const TP_FMT = new Map();
+const tpFmt = (zone, o) => { const k = zone + JSON.stringify(o); let f = TP_FMT.get(k); if (!f) TP_FMT.set(k, f = new Intl.DateTimeFormat("en-US", { timeZone: zone, ...o })); return f; };
+const tpTime = (ms, zone) => tpFmt(zone, { hour: "numeric", minute: "2-digit" }).format(ms).replace(/\s/g, " ");    // "3:55 PM"
+const tpDay = (ms, zone) => tpFmt(zone, { weekday: "short", month: "short", day: "numeric" }).format(ms);              // "Sat, Dec 19"
+const tpWd = (ms, zone) => tpFmt(zone, { weekday: "short" }).format(ms);                                               // "Sat"
+const tpParts = (ms, zone) => Object.fromEntries(tpFmt(zone, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(ms).map(p => [p.type, p.value]));
+const tpYmd = (ms, zone) => { const p = tpParts(ms, zone); return `${p.year}-${p.month}-${p.day}`; };
+// minutes the zone's clock is ahead of UTC at that moment
+const tpOffset = (ms, zone) => { const p = tpParts(ms, zone); return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - Math.floor(ms / 60e3) * 60e3) / 60e3); };
+const ymdDiff = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5);
+// "Vienna is 8 h ahead of Denver", "… 1 h behind …", "… 5 h 30 min ahead …", "Same time as Denver"
+function offText(city, mins) {
+  if (!mins) return `Same time as ${HOME_CITY}`;
+  const a = Math.abs(mins), h = Math.floor(a / 60), m = a % 60;
+  return `${city} is ${h ? h + " h" : ""}${h && m ? " " : ""}${m ? m + " min" : ""} ${mins > 0 ? "ahead of" : "behind"} ${HOME_CITY}`;
+}
+// every trip on the calendar: legs out of Denver up to the first leg back into Denver
+function tripsOf(events) {
+  const seen = new Set(), legs = events.filter(e => kindOf(e) === "travel").map(flightOf).filter(Boolean)
+    .filter(l => { const k = l.from + l.to + l.dep; return !seen.has(k) && seen.add(k); }).sort((a, b) => a.dep - b.dep);
+  const trips = []; let cur = null;
+  for (const l of legs) {
+    if (l.from === HOME_AP || !cur) { if (cur) trips.push(cur); cur = { legs: [], fromHome: l.from === HOME_AP }; }
+    cur.legs.push(l);
+    if (l.to === HOME_AP) { trips.push(cur); cur = null; }
+  }
+  if (cur) trips.push(cur);
+  return trips.filter(t => t.fromHome || t.legs.at(-1).to === HOME_AP).map(tripShape);
+}
+// where the trip goes: the stop with the longest time on the ground (DEN→FRA→VIE … VIE→DEN is Vienna); the flight
+// home is the first leg out of it. Only the way home on the calendar (you left more than 2 weeks ago): where it leaves.
+function tripShape({ legs, fromHome }) {
+  const last = legs.at(-1), back = last.to === HOME_AP ? last : null;
+  let i = legs.length - 1;
+  if (back && fromHome && legs.length > 1) { let best = -Infinity; for (let k = 0; k < legs.length - 1; k++) { const g = legs[k + 1].dep - legs[k].arr; if (g > best) { best = g; i = k; } } }
+  const atStart = !fromHome, code = atStart ? legs[0].from : legs[i].to;
+  const zone = (atStart ? legs[0].zoneFrom : legs[i].zone) || AIRPORTS[code]?.[1] || TZ;
+  const wx = legs.map(l => String(l.e.description || "").match(/^WEATHER:\s*([^:\n]{2,40}):/m)?.[1]?.trim()).find(Boolean);
+  const out = fromHome ? legs[0] : null, homeLeg = atStart ? legs[0] : back && legs.length > 1 ? legs[i + 1] : back;
+  return { key: (out || legs[0]).e.id, code, city: wx || AIRPORTS[code]?.[0] || code, zone, legs, out, homeLeg: back ? homeLeg : null, back,
+    leave: out ? out.dep : null, home: back ? back.arr : null };
+}
+// the trip to show now: from 3 weeks before you leave until a day and a half after you land
+const tripNow = (events, now = Date.now()) => tripsOf(events).find(T => (T.home === null || now < T.home + TRIP_BACK_MS) && (T.leave === null || T.leave - now <= TRIP_SOON_MS)) || null;
+// phase ("soon" / "away" / "back"), the days (departure and landing days in Denver), day k of n by the clock there
+function tripState(T, now = Date.now()) {
+  const depDay = T.leave !== null ? tpYmd(T.leave, TZ) : null, homeDay = T.home !== null ? tpYmd(T.home, TZ) : null;
+  const total = depDay && homeDay ? ymdDiff(depDay, homeDay) + 1 : null, there = tpYmd(now, T.zone);
+  return { phase: T.leave !== null && now < T.leave ? "soon" : T.home !== null && now >= T.home ? "back" : "away", depDay, homeDay, total,
+    day: depDay ? Math.max(1, Math.min(total ?? Infinity, ymdDiff(depDay, there) + 1)) : null,
+    left: homeDay ? Math.max(0, ymdDiff(there, homeDay)) : null, toGo: depDay ? ymdDiff(tpYmd(now, TZ), depDay) : null };
+}
+// at home while you're away: not done, not a brief, log, alert or the trip's own travel items, from the day you leave
+// to the day you land (the month after you leave when the flight home isn't on the calendar)
+// when it starts, an all-day item at noon in Denver wherever this runs (a laptop in Vienna too), as on Android
+const tpStart = (e) => e.start?.dateTime ? +new Date(e.start.dateTime) : +denverAt(e.start.date + "T12:00:00");
+const tripKeep = (e) => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)) && kindOf(e) !== "travel";
+function tripAway(events, T, S = tripState(T)) {
+  const a = S.depDay || today(), b = S.homeDay || plusDay(a, 30);
+  return events.filter(e => tripKeep(e) && evDate(e) >= a && evDate(e) <= b).sort((x, y) => tpStart(x) - tpStart(y));
+}
+// your first days back: the two days after you land, and anything timed later on the day you land
+function tripBack(events, T, S = tripState(T)) {
+  if (!S.homeDay) return [];
+  return events.filter(e => tripKeep(e) && ((evDate(e) > S.homeDay && evDate(e) <= plusDay(S.homeDay, 2)) || (evDate(e) === S.homeDay && !!e.start?.dateTime && +evStart(e) > T.home)))
+    .sort((x, y) => tpStart(x) - tpStart(y));
+}
+// "2 bills ($129), 1 return window, 3 other things"
+function awaySummary(list) {
+  const bills = list.filter(e => kindOf(e) === "pay"), rets = list.filter(e => kindOf(e) === "ret"), sum = bills.reduce((s, e) => s + billAmt(e), 0), other = list.length - bills.length - rets.length;
+  return [bills.length ? plural(bills.length, "bill") + (sum ? ` (${money(sum)})` : "") : "", rets.length ? plural(rets.length, "return window") : "",
+    other ? plural(other, bills.length || rets.length ? "other thing" : "thing") : ""].filter(Boolean).join(", ");
+}
+// the Today card's words (and the top of the Trip page): { title, lines }
+function tripLines(T, events, now = Date.now()) {
+  const S = tripState(T, now), city = T.city;
+  if (S.phase === "soon") {
+    const away = awaySummary(tripAway(events, T, S));
+    const first = S.toGo === 0 ? `Leaves today, ${tpTime(T.leave, TZ)} · ${untilText(T.leave - now)}` : `Leaves ${tpDay(T.leave, TZ)}, ${tpTime(T.leave, TZ)}`;
+    return { title: `${city} ${S.toGo === 0 ? "today" : S.toGo === 1 ? "tomorrow" : `in ${S.toGo} days`}`,
+      lines: [[first, ...(T.home !== null ? [`home ${tpDay(T.home, TZ)}`, plural(S.total, "day")] : [])].join(" · "),
+        away ? `While you're away: ${away}` : "Nothing due at home while you're away"] };
+  }
+  if (S.phase === "back") {
+    const k = tripAway(events, T, S).length;
+    return { title: `Welcome home from ${city}`, lines: [`Landed ${tpDay(T.home, TZ)}, ${tpTime(T.home, TZ)}`,
+      k ? `${plural(k, "thing")} from while you were away still open` : "Nothing left over from the trip ✓"] };
+  }
+  const H = T.homeLeg;
+  return { title: S.total ? `${city} · day ${S.day} of ${S.total}` : S.day ? `${city} · day ${S.day}` : city, lines: [tripClock(T, now),
+    !H ? "Your flight home isn't on the calendar yet"
+      : now >= H.dep ? `On the way home · lands ${tpTime(T.home, TZ)} ${HOME_CITY} time`
+      : S.left === 0 ? `Flight home today, ${tpTime(H.dep, T.zone)} ${city} time`
+      : `Flight home ${tpDay(H.dep, T.zone)}, ${tpTime(H.dep, T.zone)} ${city} time · ${plural(S.left, "day")} left`] };
+}
+// "9:41 PM in Vienna · 1:41 PM at home" (one zone: "Same time as Denver · 1:41 PM")
+const tripClock = (T, now = Date.now()) => tpOffset(now, T.zone) === tpOffset(now, TZ) ? `Same time as ${HOME_CITY} · ${tpTime(now, TZ)}`
+  : `${tpTime(now, T.zone)} in ${T.city} · ${tpTime(now, TZ)} at home`;
+// a time there, after a Denver time: "11:55 PM Vienna", or "Sun 5:00 AM Vienna" when it's another day there
+const thereAt = (ms, T) => `${tpYmd(ms, T.zone) !== tpYmd(ms, TZ) ? tpWd(ms, T.zone) + " " : ""}${tpTime(ms, T.zone)} ${T.city}`;
+// the trip's flights, landings, check-ins, leave-by and hotel items, in order: { at, name, sub, e, done, past, land }
+function tripTimeline(events, T, S = tripState(T), now = Date.now()) {
+  const from = plusDay(S.depDay || tpYmd(T.legs[0].dep, TZ), -3), to = S.homeDay || plusDay(from, 33), rows = [];
+  const sub = (ms, allDay) => allDay ? `${tpDay(ms, TZ)} · all day` : `${tpDay(ms, TZ)} · ${tpTime(ms, TZ)} ${HOME_CITY}${T.zone !== TZ && tpOffset(ms, T.zone) !== tpOffset(ms, TZ) ? " · " + thereAt(ms, T) : ""}`;
+  for (const e of events.filter(e => kindOf(e) === "travel" && evDate(e) >= from && evDate(e) <= to)) {
+    const l = flightOf(e), at = tpStart(e);
+    rows.push({ at, e, done: isDone(e), past: at < now, name: l ? `✈ ${l.airline ? l.airline + " " : ""}${l.from} → ${l.to}` : nice(e).trim(), sub: sub(at, !e.start?.dateTime) });
+    if (l && l.arr > l.dep) rows.push({ at: l.arr, e, done: false, past: l.arr < now, land: true, name: `Land in ${l.to === HOME_AP ? HOME_CITY : l.to === T.code ? T.city : AIRPORTS[l.to]?.[0] || l.to}`, sub: sub(l.arr, false) });
+  }
+  return rows.sort((a, b) => a.at - b.at);
+}
+// "WEATHER: Vienna: Dec 19 54°/41° 0.0in (20%) · Dec 20 57°/38° dry" → [{ d: "Dec 19", hl: "54° / 41°", wet: "0.0 in · 20%" }, …]
+function tripWeather(T) {
+  const l = T.legs.map(x => String(x.e.description || "").match(/^WEATHER:\s*[^:\n]{2,40}:\s*(.+)$/m)?.[1]).find(Boolean); if (!l) return [];
+  return l.split(/\s+·\s+/).map(x => x.match(/^([A-Z][a-z]{2} \d{1,2})\s+(-?\d+°)\/(-?\d+°)\s*(.*)$/)).filter(Boolean)
+    .map(([, d, hi, lo, rest]) => { const w = rest.trim().match(/^([\d.]+)\s*in\s*\((\d+%)\)$/); return { d, hl: `${hi} / ${lo}`, wet: w ? `${w[1]} in · ${w[2]}` : rest.trim() || "–" }; });
+}
+// the packing list's own items for this trip (you add your own; ticks stay on this device)
+function packDefaults(T, S = tripState(T)) {
+  const intl = !DOMESTIC_TZ.test(T.zone), eu = /^Europe\//.test(T.zone), m = +(S.depDay || today()).slice(5, 7);
+  return [intl ? "Passport and boarding passes" : "ID and boarding passes", "Phone, charger and a power bank",
+    ...(intl ? [eu ? "Plug adapter (type C/F)" : "Plug adapter", "Phone plan: international pass or eSIM", "A card with no foreign transaction fee, and a little cash"] : []),
+    "Meds, glasses or contacts", S.total ? `Clothes for ${S.total} days` : "Clothes", "Headphones", "Hold the mail and packages",
+    "Thermostat down, water heater on vacation", "Trash out, fridge cleared of anything that spoils",
+    ...(m >= 11 || m <= 3 ? ["Someone lined up to shovel the walk"] : [])];
+}
+const PACK_KEY = (T) => "life.trip." + T.key;
+const packState = (T) => { try { const s = JSON.parse(localStorage.getItem(PACK_KEY(T)) || "{}"); return { on: s.on || [], add: s.add || [] }; } catch { return { on: [], add: [] }; } };
+const packSave = (T, s) => { try { localStorage.setItem(PACK_KEY(T), JSON.stringify(s)); } catch {} };
+const packList = (T, S) => { const s = packState(T), all = [...packDefaults(T, S), ...s.add]; return { all, own: s.add, on: all.filter(x => s.on.includes(x)) }; };
+let TRIP = null, AWAY = null;   // the trip on Today, and the same while you're away (timed cards add the time there)
+// a timed card's time there while you're away ("11:55 PM Vienna", after its Denver time), else ""
+const awayAt = (e) => AWAY && e?.start?.dateTime && tpOffset(+evStart(e), AWAY.zone) !== tpOffset(+evStart(e), TZ) ? thereAt(+evStart(e), AWAY) : "";
+function tripCard(T, now = Date.now()) {
+  if (!T) return "";
+  const L = tripLines(T, EV, now), S = tripState(T, now), P = S.phase === "soon" ? packList(T, S) : null;
+  const clock = S.phase === "away" ? ` class="tp-clk"` : "";
+  return `<button class="trip-cta tp-${S.phase}" data-open="trip"><span class="ic" aria-hidden="true">${S.phase === "back" ? "🏠" : "✈"}</span><span class="n"><b>${esc(L.title)}</b>`
+    + `<small${clock}>${esc(L.lines[0])}</small><small>${esc(L.lines[1])}${P ? ` · <span class="tp-pk">packed ${P.on.length} of ${P.all.length}</span>` : ""}</small></span><span class="go" aria-hidden="true">›</span></button>`;
+}
+// a "While you're away" / "First days back" row: its day, name and kind; a row whose card is on a tab lands on it
+function tripRow(e, tabOf) {
+  const k = tabOf(e.id) || (isTee(e) ? "golf" : null), b = kindOf(e) === "pay" ? billAmt(e) : 0, lab = isTee(e) ? "tee time" : b ? cents(b) : SOON_LABEL[kindOf(e)] || "";
+  const inner = `<span class="d">${esc(new Date(evDate(e) + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }))}</span> <span class="n">${esc(b ? billName(e) : weekName(e))}</span>${lab || k ? ` <span class="k">${esc(lab)}${k ? `<span aria-hidden="true"> ›</span>` : ""}</span>` : ""}`;
+  return k ? `<button data-wk="${k}" data-ev="${esc(e.id)}">${inner}</button>` : `<div>${inner}</div>`;
+}
+function openTrip() {
+  const now = Date.now(), T = tripNow(EV, now);
+  if (!T) return openFull(`<div class="kicker">Trip</div><div class="big">No trip coming up</div>`
+    + emptyMsg("When a flight out of Denver is on your calendar, your trip shows up here three weeks before you leave: the countdown, the time there and at home, what's due at home while you're away and a packing list."));
+  const S = tripState(T, now), L = tripLines(T, EV, now), away = tripAway(EV, T, S), back = tripBack(EV, T, S), wx = tripWeather(T), tl = tripTimeline(EV, T, S, now);
+  const tabOf = (id) => Object.keys(TABS).find(k => [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].some(c => c.dataset.ev === id));
+  const path = [T.legs[0].from, ...T.legs.map(l => l.to)].join(" → "), two = tpOffset(now, T.zone) !== tpOffset(now, TZ);
+  const bills = away.filter(e => kindOf(e) === "pay");
+  const f = openFull(`<div class="kicker">Trip · ${esc(path)}</div><div class="big">${esc(T.city)}</div>`
+    + `<div class="when trip-sum">${esc([S.depDay && tpDay(T.leave, TZ), S.homeDay && tpDay(T.home, TZ)].filter(Boolean).join(" – ") + (S.total ? ` · ${plural(S.total, "day")}` : ""))}</div>`
+    + `<div class="card trip-now"><b>${esc(L.title)}</b><div class="when">${esc(L.lines[0])}</div><div class="when">${esc(L.lines[1])}</div></div>`
+    + (two ? `<div class="card glance trip-clk2" role="group" aria-label="Clocks"><div><b class="tp-t" data-z="${esc(T.zone)}">${esc(tpTime(now, T.zone))}</b><small>${esc(T.city)} · ${esc(tpWd(now, T.zone))}</small></div>`
+      + `<div><b class="tp-t" data-z="${esc(TZ)}">${esc(tpTime(now, TZ))}</b><small>${esc(HOME_CITY)} · ${esc(tpWd(now, TZ))}</small></div></div><div class="when tp-off">${esc(offText(T.city, tpOffset(now, T.zone) - tpOffset(now, TZ)))}</div>` : "")
+    + section("Flights & check-in", `<div class="card trip-tl">${tl.map(r => `<div class="${[r.done || r.past ? "past" : "", r.land ? "land" : ""].join(" ").trim()}"><span class="n"><b>${esc((r.done && !r.land ? "✓ " : "") + r.name)}</b><small>${esc(r.sub)}</small></span></div>`).join("")}</div>`)
+    + section("While you're away", away.length ? `<div class="when tp-asum">${esc(awaySummary(away))}${S.phase === "soon" && bills.length ? ` · pay ${bills.length === 1 ? "it" : "them"} before you leave, or check ${bills.length === 1 ? "it's" : "they're"} on autopay` : ""}</div><div class="card soon week trip-away">${away.map(e => tripRow(e, tabOf)).join("")}</div>` : "",
+      "", emptyMsg("Nothing on your calendar at home while you're away: no bills, return windows or appointments."))
+    + (wx.length ? section(`Weather in ${T.city}`, `<div class="card soon week trip-wx">${wx.map(w => `<div><span class="d">${esc(w.d)}</span> <span class="n">${esc(w.hl)}</span> <span class="k">${esc(w.wet)}</span></div>`).join("")}</div>`) : "")
+    + `<div id="tpPack"></div>`
+    + section("First days back", back.length ? `<div class="card soon week trip-back">${back.map(e => tripRow(e, tabOf)).join("")}</div>` : "", "",
+      emptyMsg(S.homeDay ? "Nothing on the calendar for your first days back." : "Your flight home isn't on the calendar yet."))
+    + `<div class="acts" style="margin-top:14px">${askBtn(`I'm travelling to ${T.city}${S.depDay ? ` from ${tpDay(T.leave, TZ)}` : ""}${S.homeDay ? ` to ${tpDay(T.home, TZ)}` : ""}. Look at my Google Calendar's Personal events: what do I need to handle before I leave and while I'm away (bills, returns, appointments), and what's waiting when I get back?`, "Ask Claude about my trip")}<button class="g" data-cmd="task">+ Add a reminder</button></div>`);
+  const drawPack = () => {
+    const P = packList(T, S), box = f.querySelector("#tpPack");
+    box.innerHTML = section("Packing list", `<div class="card trip-pack">${P.all.map((x, i) => { const on = P.on.includes(x), own = P.own.includes(x);
+      return `<div class="todo ${on ? "done" : ""}"><button class="box ${on ? "on" : ""}" data-pack="${i}" role="checkbox" aria-checked="${on}" aria-label="${esc(x)}"></button><span title="${esc(x)}">${esc(x)}</span>${own ? `<button class="l tp-del" data-packdel="${i}" aria-label="Remove ${esc(x)}">✕</button>` : ""}</div>`; }).join("")}</div>`,
+      `<span class="tp-pkh"><span class="tn-sum${P.on.length === P.all.length ? " ok" : ""}">${P.on.length} of ${P.all.length}</span><button class="l" data-packadd="1" aria-label="Add something to pack">+ Add</button></span>`);
+  };
+  drawPack();
+  f.addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button"); if (!b || !f.querySelector("#tpPack").contains(b)) return;
+    const P = packList(T, S), s = packState(T);
+    if (b.dataset.pack) { const x = P.all[+b.dataset.pack]; s.on = s.on.includes(x) ? s.on.filter(y => y !== x) : [...s.on, x]; }
+    else if (b.dataset.packdel) { const x = P.all[+b.dataset.packdel]; s.add = s.add.filter(y => y !== x); s.on = s.on.filter(y => y !== x); }
+    else if (b.dataset.packadd) { const v = await confirmSheet({ heading: "Add to your packing list", fields: [{ label: "What to pack or do", required: true, ph: "ski gloves" }], ok: "Add" });
+      const x = v?.[0]?.trim(); if (!x || P.all.includes(x)) return; s.add = [...s.add, x]; }
+    else return;
+    packSave(T, s); const i = b.dataset.pack; drawPack(); if (i) f.querySelector(`#tpPack [data-pack="${i}"]`)?.focus();
+    if (tab === "today") renderToday();
+  });
+  return f;
 }
 
 // ---- "Your 2026": the year in review – golf, skiing, pool, bets and bills. Same rules as Android's Recap.kt ----
@@ -1066,12 +1328,13 @@ const resetShown = (e, t) => !!e && (evDate(e) >= plusDay(t, -1) || (evDate(e) >
 const yearCta = (t) => { const Y = recapYear(t); return Y === null ? "" : `<button class="yr-cta" data-open="year"><span class="n"><b>Your ${Y}</b><small>${t.slice(0, 4) > Y ? "Last year" : "The year"} in golf, skiing, pool, bets and bills</small></span><span class="go" aria-hidden="true">›</span></button>`; };
 function renderToday() {
   const t = today();
+  TRIP = tripNow(EV); AWAY = TRIP && tripState(TRIP).phase === "away" && TRIP.zone !== TZ ? TRIP : null;
   const brief = latest("brief", e => onDay(e, t));
   const todos = of("todo").filter(e => !isDone(e) && /☐/.test(e.description || "") && evDate(e) <= localDate(addDays(1)));
   const ALERTK = ["alert", "powder", "tickets", "prices", "shows"];
   const alerts = EV.filter(e => ALERTK.includes(kindOf(e)) && !isDone(e) && Date.now() - new Date(e.created || evStart(e)) < 48 * 3600e3);
-  const reminders = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !alerts.includes(e) && !isDone(e) && onDay(e, t)).sort(dayOrder);
-  const overdueAll = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && !isDone(e) && evDate(e) < t && kindOf(e) !== "yearly").sort((a, b) => evStart(a) - evStart(b));
+  const reminders = todayList(EV, t, alerts);   // a trip or overnight event that's still on today is here, not overdue
+  const overdueAll = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && !isDone(e) && evDate(e) < t && !coversDay(e, t) && kindOf(e) !== "yearly").sort((a, b) => evStart(a) - evStart(b));
   // read-once notices (picks reviews, weekly recaps) older than yesterday fold into one card instead of a wall of "overdue"
   const yest = localDate(addDays(-1));
   OLD_NOTICES = overdueAll.filter(e => NOTICE_RE.test(e.summary || "") && evDate(e) < yest);
@@ -1093,6 +1356,7 @@ function renderToday() {
   $("#tab-today").innerHTML =
     glance({ alerts: alerts.length, today: reminders.length, todos: todos.reduce((k, e) => k + (String(e.description || "").match(/☐/g) || []).length, 0), overdue: overdue.length, soon: soon.length }) + nextUpLine(reminders)
     + quickBar()
+    + tripCard(TRIP)
     + yearCta(t)
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", foldCards(alerts.map(e => card(e, { acts: doneActs })), ALERTS_SHOW, "alert")) : "")
@@ -1886,7 +2150,7 @@ function openBetTools() {
   const f = openFull(`<div class="kicker">Bet math</div><div class="big">Calculators</div>${Object.keys(CALCS).map(k => calcCard(k)).join("")}`);
   wireCalcs(f);
 }
-const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear() };
+const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip };
 
 // ============ quick add: "dentist tue 3pm", "pay rent $1850 on the 1st" → the right calendar event ============
 // The words are read here, on the page: a day and a time put it straight on your calendar (no wait for the Pocket
@@ -1915,10 +2179,15 @@ function parseQuick(text, now) {
   const cut = (re, f) => { const m = s.match(re); if (!m) return false; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); f(m); return true; };
   const R = (src) => new RegExp(src, "i");
   // bad: it names a day or time that can't be (feb 30, 13/1, 7:60, 13pm): then nothing is guessed – a to-do with every word kept
-  let day = null, time = null, repeat = "", tonight = false, bad = false;
+  // lastWd: "last fri" said ("FR"), for a monthly repeat; off: the offset of a time the clocks show twice when the words
+  // meant the second one ("in 1 hr" at 1:30 AM on fall-back night)
+  let day = null, time = null, repeat = "", tonight = false, bad = false, lastWd = "", off = "";
   const h12 = (h, mi, ap) => { h = +h; mi = +(mi || 0); if (h < 1 || h > 12 || mi > 59) return (bad = true, null); if (ap) h = h % 12 + (/p/i.test(ap) ? 12 : 0); else if (h <= 6 || h === 12) h = h === 12 ? 12 : h + 12; return pad(h) + ":" + pad(mi); };
   // ---- how often ----
-  cut(R("\\s(?:every\\s+day|daily)" + QA_END), () => { repeat = "RRULE:FREQ=DAILY"; })
+  // "every last fri (of the month)", "last friday of every month": monthly on that day (the day itself is read below)
+  cut(R("\\s(?:(?:every|each)\\s+(?:the\\s+)?last\\s+" + QA_WD + "(?:\\s+(?:of|in)\\s+(?:the|each|every)\\s+month)?|(?:on\\s+)?(?:the\\s+)?last\\s+" + QA_WD + "\\s+(?:of|in)\\s+(?:each|every)\\s+month)" + QA_END),
+    (m) => { repeat = "RRULE:FREQ=MONTHLY"; s = s + " last " + (m[1] || m[2]) + " "; })
+    || cut(R("\\s(?:every\\s+day|daily)" + QA_END), () => { repeat = "RRULE:FREQ=DAILY"; })
     || cut(R("\\s(?:every\\s+week|weekly)" + QA_END), () => { repeat = "RRULE:FREQ=WEEKLY"; })
     || cut(R("\\s(?:every\\s+month|monthly)" + QA_END), () => { repeat = "RRULE:FREQ=MONTHLY"; })
     || cut(R("\\s(?:every\\s+year|yearly|annually)" + QA_END), () => { repeat = "RRULE:FREQ=YEARLY"; })
@@ -1936,8 +2205,9 @@ function parseQuick(text, now) {
   const monthDay = (mo, d, y) => { if (!(mo >= 1 && mo <= 12)) return void (bad = true); y = y ? (+y < 100 ? 2000 + +y : +y) : 0; let x = y ? ymd(y, mo, +d) : null;
     for (let k = 0; !y && !x && k <= 8; k++) { const c = ymd(Y + k, mo, +d); if (c && c >= t) x = c; } if (x) day = x; else bad = true; };
   cut(R("\\sin\\s+(\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(minutes?|mins?|hours?|hrs?)" + QA_END), (m) => {
-    const k = n(m[1]) * (/^h/i.test(m[2]) ? 60 : 1), at = Math.ceil((+now.hm.slice(0, 2) * 60 + +now.hm.slice(3, 5) + k) / 5) * 5;
-    day = add(t, Math.floor(at / 1440)); time = pad(Math.floor(at % 1440 / 60)) + ":" + pad(at % 60); })
+    // real minutes from now (an hour more or less on the nights the clocks change), up to the next 5-minute mark
+    const k = n(m[1]) * (/^h/i.test(m[2]) ? 60 : 1), at = new Date(Math.ceil((+denverAt(`${t}T${now.hm}:00`) + k * 60e3) / 3e5) * 3e5), w = localISO(at);
+    day = w.slice(0, 10); time = w.slice(11, 16); if (+denverAt(w) !== +at) off = offOf(at); })
     || cut(R("\\sin\\s+(\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(days?|weeks?|months?)" + QA_END), (m) => {
       const k = n(m[1]); if (/^m/i.test(m[2])) { const mm = M - 1 + k; let x = null; for (let dd = D; !x && dd > 0; dd--) x = ymd(Y + Math.floor(mm / 12), mm % 12 + 1, dd); day = x; } else day = add(t, /^w/i.test(m[2]) ? 7 * k : k); })
     || cut(R("\\s(?:the\\s+)?day\\s+after\\s+(?:tomorrow|tmrw)" + QA_END), () => { day = add(t, 2); })
@@ -1951,17 +2221,28 @@ function parseQuick(text, now) {
     || cut(R("\\s(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2}|\\d{4}))?" + QA_END), (m) => monthDay(+m[1], m[2], m[3]))
     || cut(R("\\s(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)(?:\\s+of\\s+(?:the|this)\\s+month)?" + QA_END), (m) => {
       const d = +m[1]; if (d < 1 || d > 31) return void (bad = true); for (let i = d >= D ? 0 : 1; i < 14 && !day; i++) { const mm = M - 1 + i; day = ymd(Y + Math.floor(mm / 12), mm % 12 + 1, d); } })
+    // "last fri (of the month)": this month's while it's still ahead (on the day: as a weekday is), else next month's
+    || cut(R("\\s(?:on\\s+)?(?:the\\s+)?last\\s+" + QA_WD + "(?:\\s+(?:of|in)\\s+(?:the|this)\\s+month)?" + QA_END), (m) => {
+      const want = QA_DAYS[m[1].slice(0, 3).toLowerCase()];
+      for (let i = 0; i < 2 && !day; i++) { const mm = M - 1 + i, L = ymd(Y + Math.floor(mm / 12), mm % 12 + 1, 1), end = add(add(L, 31).slice(0, 8) + "01", -1);
+        const d = add(end, -((wdOf(end) - want + 7) % 7)); if (d > t || (d === t && !(time && time <= now.hm))) day = d; }
+      lastWd = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][want]; })
     || cut(R("\\s(?:(on|this|next)\\s+)?" + QA_WD + QA_END), (m) => {
       const want = QA_DAYS[m[2].slice(0, 3).toLowerCase()], w = wdOf(t);
       if (/next/i.test(m[1] || "")) day = add(t, 7 - (w + 6) % 7 + (want + 6) % 7);   // in next week (Mon–Sun)
       else { const k = (want - w + 7) % 7; day = add(t, k === 0 && time && time <= now.hm ? 7 : k); } });
-  if (bad) { s = said; day = time = null; tonight = false; }
+  if (bad) { s = said; day = time = null; tonight = false; off = ""; }
   if (tonight && !time && now.hm < "19:00") time = "19:00";
   if (time && !day) day = time > now.hm ? t : add(t, 1);
   // what's left is the name: no dangling "on", "at", "by", "due", commas or a "!" left alone ("dentist fri 3pm!")
   let what = s.replace(/\s+/g, " ").trim();
   for (let i = 0; i < 4; i++) what = what.replace(/^(?:on|at|by|for|this|next|the|of|in|@)\s+/i, "").replace(/\s+[.!?]+$/, "").replace(/[\s,;:@–-]+$/, "").replace(/\s+(?:on|at|by|due|for|this|next|the|of|in|from|every)$/i, "").trim();
-  return { what, day, time, bill: /^pay\s/i.test(what), repeat: day ? repeat : "" };
+  // monthly on the last <weekday>; from the 29th–31st, on that day or the month's last day when it has none (a plain
+  // monthly rule from the 31st is skipped in 30-day months and February)
+  const md = day ? +day.slice(8, 10) : 0;
+  if (repeat === "RRULE:FREQ=MONTHLY" && lastWd) repeat += ";BYDAY=-1" + lastWd;
+  else if (repeat === "RRULE:FREQ=MONTHLY" && md >= 29) repeat += md === 31 ? ";BYMONTHDAY=-1" : ";BYMONTHDAY=" + (md === 29 ? "28,29" : "28,29,30") + ";BYSETPOS=-1";
+  return { what, day, time, bill: /^pay\s/i.test(what), repeat: day ? repeat : "", ...(off && day && time ? { off } : {}) };
 }
 // "Tue, Dec 22" (with the year when it isn't this year); "Today" / "Tomorrow" for those
 function qaDay(day, t) {
@@ -1970,25 +2251,31 @@ function qaDay(day, t) {
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) + (day.slice(0, 4) !== t.slice(0, 4) ? ", " + day.slice(0, 4) : "");
 }
 const qaCap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const qaTime = (hm) => { const h = +hm.slice(0, 2); return `${h % 12 || 12}:${hm.slice(3)} ${h < 12 ? "AM" : "PM"}`; };
+// "3:00 PM"; with q.off (the second 1:30 AM on fall-back night): "1:30 AM MST"
+const qaTime = (hm, off = "") => { const h = +hm.slice(0, 2); return `${h % 12 || 12}:${hm.slice(3)} ${h < 12 ? "AM" : "PM"}` + (off ? " " + ({ "-07:00": "MST", "-06:00": "MDT" }[off] || off) : ""); };
 const QA_REPEAT = { "RRULE:FREQ=DAILY": "every day", "RRULE:FREQ=WEEKLY": "every week", "RRULE:FREQ=MONTHLY": "every month", "RRULE:FREQ=YEARLY": "every year" };
+const QA_WD_NAME = { SU: "Sun", MO: "Mon", TU: "Tue", WE: "Wed", TH: "Thu", FR: "Fri", SA: "Sat" };
+// a repeat in words: "every month", "every month on the last day", "every month on the last Fri"
+const qaRepeat = (r) => QA_REPEAT[r] || (/;BYDAY=-1(\w\w)$/.test(r) ? "every month on the last " + QA_WD_NAME[r.slice(-2)]
+  : /;BYMONTHDAY=-1$/.test(r) ? "every month on the last day" : /;BYSETPOS=-1$/.test(r) ? "every month (the last day in shorter months)" : "");
 // the line under the box: what it will add, before you add it
 function qaPreview(q, t) {
   if (!q) return "";
   if (!q.what) return "Say what it is, too.";
   if (!q.day) return `To-do: “${qaCap(q.what)}” – no day, so it goes to your Pocket processor`;
-  return [`${q.bill ? "Bill" : "Reminder"}: “${qaCap(q.what)}”`, qaDay(q.day, t), q.time ? qaTime(q.time) : "all day", QA_REPEAT[q.repeat] || ""].filter(Boolean).join(" · ");
+  return [`${q.bill ? "Bill" : "Reminder"}: “${qaCap(q.what)}”`, qaDay(q.day, t), q.time ? qaTime(q.time, q.off) : "all day", qaRepeat(q.repeat)].filter(Boolean).join(" · ");
 }
 // ---- quick add: write ----
 const qaNow = () => ({ day: today(), hm: localISO(new Date()).slice(11, 16) });
 // what the words mean; a "When" chip counts only when the words name no day ("dentist 3pm" + Tomorrow = tomorrow 3 PM)
 const qaRead = (what, chip = "") => { const q = parseQuick(what, qaNow()); return q && !q.day && chip ? parseQuick(taskText(what, chip), qaNow()) : q; };
-// the new event as create_event takes it: at its time for 30 minutes (Denver wall times; a time the clocks skip, 2:30 AM on
-// spring-forward night, is written as 3:30 AM, as Android's quickBody does) or all day; its repeat. Same event as QuickAdd.kt.
+// the new event as create_event takes it: at its time for 30 real minutes (Denver wall times; a time the clocks skip, 2:30 AM
+// on spring-forward night, is written as 3:30 AM, as Android's quickBody does; one the clocks show twice is the first, unless
+// the words meant the second (q.off), and the second one goes with its offset: calTime) or all day; its repeat. Same event as QuickAdd.kt.
 function qaEvent(q) {
-  const at = q.time && denverAt(`${q.day}T${q.time}:00`);
+  const at = q.time && (q.off ? new Date(`${q.day}T${q.time}:00${q.off}`) : denverAt(`${q.day}T${q.time}:00`));
   return { summary: "Personal: " + q.what, description: "Added in the My Life app.", notificationLevel: "NONE",
-    ...(at ? { startTime: localISO(at), endTime: localISO(new Date(+at + 30 * 60e3)) } : { allDay: true, startTime: q.day + "T00:00:00", endTime: plusDay(q.day) + "T00:00:00" }),
+    ...(at ? { startTime: calTime(at), endTime: calTime(new Date(+at + 30 * 60e3)) } : { allDay: true, startTime: q.day + "T00:00:00", endTime: plusDay(q.day) + "T00:00:00" }),
     ...(q.repeat ? { recurrenceData: [q.repeat] } : {}) };
 }
 // Put it on the calendar: at its time (30 minutes, the calendar's own reminders) or all day, repeating when you said so.
@@ -2000,7 +2287,7 @@ async function addQuick(q) {
   let made;
   try { made = await payload(mcp.callTool(CAL, "create_event", args)); } catch (e) { toast(writeErr(e)); return false; }
   const id = (made?.event || made)?.id;
-  const when = [qaDay(q.day, today()).replace(/^To(day|morrow)$/, "to$1"), q.time ? qaTime(q.time) : "", QA_REPEAT[q.repeat] || ""].filter(Boolean).join(", ");
+  const when = [qaDay(q.day, today()).replace(/^To(day|morrow)$/, "to$1"), q.time ? qaTime(q.time, q.off) : "", qaRepeat(q.repeat)].filter(Boolean).join(", ");
   toast(`Added “${short(qaCap(q.what))}” – ${when}.`, id ? { label: "Undo", fn: () => unAdd(id, args) } : null);
   await mcp.invalidate(CAL).catch(() => {}); reload(true);
   return true;
@@ -2322,7 +2609,7 @@ document.addEventListener("click", (e) => {
 });
 // ---- keyboard shortcuts (desktop): 1-6 switch tabs, W your week, R refresh, / search, ? the list, Esc back ----
 // Never while typing, with a sheet open (it has its own Enter / Escape) or with Ctrl / Cmd / Alt held.
-const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["Y", "Your year in review"], ["R, F5, Ctrl+R", "Refresh (you stay where you are)"], ["N", "Quick add on Today"], ["/, Ctrl+F", "Search"],
+const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["Y", "Your year in review"], ["T", "Your trip"], ["R, F5, Ctrl+R", "Refresh (you stay where you are)"], ["N", "Quick add on Today"], ["/, Ctrl+F", "Search"],
   ["Esc", "Close a sheet, back from a full page"], ["Enter", "Send a one-line box"], ["Ctrl+X, C, V", "Cut, copy, paste (right-click too)"], ["Ctrl+A", "Select all"], ["Ctrl+Z, Ctrl+Y", "Undo, redo"], ["?", "This list"]];
 function keyHelp() {
   const bg = document.createElement("div"); bg.className = "sheetbg";
@@ -2335,7 +2622,7 @@ function keyHelp() {
   bg.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "?" || e.key === "Enter") { e.preventDefault(); close(); } });
   bg.querySelector(".ok").focus();
 }
-// what a key does here, or null: "tab:<n>", "week", "year", "refresh", "add" (quick add), "help", "back"
+// what a key does here, or null: "tab:<n>", "week", "year", "trip", "refresh", "add" (quick add), "help", "back"
 function keyAction(key, { full = false } = {}) {
   if (key === "Escape") return full ? "back" : null;
   if (/^[1-9]$/.test(key)) return "tab:" + key;
@@ -2345,6 +2632,7 @@ function keyAction(key, { full = false } = {}) {
   if (k === "n") return full ? null : "add";
   if (k === "w") return full ? null : "week";   // not over a workout or pool session (opening the week would end it)
   if (k === "y") return full ? null : "year";
+  if (k === "t") return full ? null : "trip";
   return null;
 }
 document.addEventListener("keydown", (e) => {
@@ -2353,6 +2641,7 @@ document.addEventListener("keydown", (e) => {
   if (a.startsWith("tab:")) { const b = document.querySelectorAll("nav button[data-tab]")[+a.slice(4) - 1]; if (!b) return; b.click(); scrollTo(0, 0); }
   else if (a === "week") OPEN.week();
   else if (a === "year") OPEN.year();
+  else if (a === "trip") OPEN.trip();
   else if (a === "refresh") reload(true);
   else if (a === "add") { if (tab !== "today") document.querySelector('nav button[data-tab="today"]').click(); $("#qaIn")?.focus(); }
   else if (a === "help") keyHelp();
