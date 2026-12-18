@@ -11,6 +11,7 @@ const menus = require("./menus");
 // if it was hidden). The first check waits a few minutes after Windows sign-in.
 const selfupdate = require("./selfupdate");
 const lite = require("./lite");
+const glance = require("./glance");
 let updateReady = null, updater = null;
 function setupUpdates() {
   if (!app.isPackaged) return;
@@ -137,9 +138,22 @@ function buildTray() {
   tray.on("click", show);
   refreshTrayMenu();
 }
+// Up next (glance.js): the tooltip and the top of the menu say what's next today, from the calendar the tray reads
+// every 15 minutes; both move on every minute. A row opens My Life on its card.
+let glanceEvents = [], glanceKey = "";
+function refreshGlance(force = false) {
+  if (!tray) return;
+  const list = glance.upNext(glanceEvents);
+  tray.setToolTip(glance.tip(list));
+  const key = JSON.stringify(glance.menuItems(list, () => {}).map(i => i.label));
+  if (force || key !== glanceKey) { glanceKey = key; refreshTrayMenu(); }
+}
 function refreshTrayMenu() {
+  if (!tray) return;
   const s = state.get();
   tray.setContextMenu(Menu.buildFromTemplate([
+    ...glance.menuItems(glance.upNext(glanceEvents), openScreen),
+    { type: "separator" },
     { label: "Open My Life", click: show },
     { type: "separator" },
     { label: "Alert notifications", type: "checkbox", checked: s.notify !== false, click: (i) => { state.set({ ...state.get(), notify: i.checked }); } },
@@ -162,6 +176,7 @@ async function checkAlerts(first = false) {
   try {
     const now = new Date();
     const { events } = await cal.list_events({ fullText: "Personal", startTime: new Date(now - 2 * 864e5).toISOString(), endTime: new Date(+now + 3 * 864e5).toISOString() });
+    glanceEvents = events; refreshGlance();
     const seen = new Set(s.seen || []);
     const fresh = events.filter(e => ALERT.test(e.summary || "") && !seen.has(e.id) && now - new Date(e.created) < 24 * 3600e3);
     fresh.forEach(e => seen.add(e.id));
@@ -179,7 +194,12 @@ async function checkAlerts(first = false) {
 const wrap = (fn) => async (_e, ...a) => { try { return { ok: await fn(...a) }; } catch (err) { return { error: { code: err.code || "upstream_error", message: err.message } }; } };
 ipcMain.handle("cal", wrap(async (tool, input) => {
   if (!["list_events", "create_event", "update_event", "delete_event"].includes(tool)) throw Object.assign(new Error("not allowed"), { code: "not_in_manifest" });
-  try { return await cal[tool](input || {}); }
+  try {
+    const r = await cal[tool](input || {});
+    // the page's own load is the freshest copy for the tray's Up next (a card marked done leaves it at once)
+    if (tool === "list_events" && input?.fullText === "Personal" && Array.isArray(r?.events)) { glanceEvents = r.events; refreshGlance(); }
+    return r;
+  }
   catch (e) { if (e.code === "needs_reauth" && !cal.signedIn && !reauthShown) { reauthShown = true; setTimeout(() => { loadPage(); refreshTrayMenu(); reauthShown = false; }, 50); } throw e; }
 }));
 let reauthShown = false;
@@ -212,6 +232,7 @@ app.whenReady().then(() => {
   buildTray();
   checkAlerts(true);
   setInterval(() => checkAlerts(false), 15 * 60e3);
+  setInterval(() => refreshGlance(), 60e3);
   setupUpdates();
   // "Start with Windows": the old entry (named after the old id) may point at a bare npm-start electron.exe.
   // Remove it and register the installed app under its own id instead.

@@ -80,6 +80,15 @@
   .sheet .note{font-size:12.5px;color:var(--mute);margin-top:10px}
   .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#22324f;color:var(--ink);padding:10px 14px;border-radius:12px;font-size:13.5px;z-index:20;max-width:90vw}
   .hide{display:none}
+  .sheetbg.pal{align-items:flex-start!important;padding:12vh 12px 0}
+  .pal .sheet::before{display:none}
+  .pal .sheet{border-radius:14px!important;padding:10px;max-width:560px;box-shadow:0 18px 50px #0006}
+  .pal input{font-size:16px;padding:12px 14px}
+  .golist{margin-top:8px;max-height:52vh;overflow:auto}
+  .gorow{height:38px;line-height:38px;padding:0 12px;border-radius:8px;font-size:14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gohint{color:var(--mute);font-size:11.5px;padding:8px 12px 2px;border-top:1px solid var(--line);margin-top:6px}
+  .gorow.on{background:var(--panel2);color:var(--acc);font-weight:600}
+  .gorow.k-qa{color:var(--good)} .gorow.k-find,.gorow.k-ask{color:var(--mute)} .gorow.on.k-find,.gorow.on.k-ask{color:var(--acc)}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   a{color:var(--acc)}
   .tap{cursor:pointer;border-color:#2f4670}
@@ -266,6 +275,24 @@
   .nowline{display:flex;align-items:center;gap:8px;margin:2px 2px 10px;color:var(--acc);font-size:12px;font-weight:700;letter-spacing:.02em}
   .nowline::before,.nowline::after{content:"";height:1.5px;background:var(--acc);opacity:.55;flex:1}
   .nowline::before{flex:0 0 10px}
+  .dayplan{padding:11px 14px 6px}
+  .wrapup{border-left:3px solid var(--acc)} .wrapup .t{font-size:15px}
+  .wr-l{font-size:13.5px;font-weight:600;margin-top:3px} .wr-l.ok{color:var(--good)}
+  .dp-head{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;min-width:0}
+  .dp-st{font-size:14px;font-weight:700;color:var(--good);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .dp-st.busy{color:var(--acc)}
+  .dp-sum{color:var(--mute);font-size:12px}
+  .dp-bar{position:relative;height:22px;margin:10px 0 2px;border-radius:6px;background:var(--panel2);overflow:hidden}
+  .dp-free{position:absolute;top:0;bottom:0;background:var(--good);opacity:.16}
+  .dp-blk{position:absolute;top:3px;bottom:3px;min-width:4px;padding:0;border-radius:4px;background:var(--acc);box-shadow:none}
+  .dp-blk span{display:block;padding:0 5px;font-size:10.5px;font-weight:600;line-height:16px;color:#fff;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dp-blk.past{opacity:.35}
+  .dp-past{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 7px);opacity:.9}
+  .dp-blk:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+  .dp-now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none}
+  .dp-ticks{position:relative;height:16px;color:var(--mute);font-size:10.5px}
+  .dp-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+  .dp-ticks span:first-child{transform:none}
   .qa{padding:8px}
   .qa-row{display:flex;gap:8px}
   .qa-row input{flex:1;min-width:0}
@@ -757,10 +784,10 @@ async function later(e) {
   return h ? moveAt(e, new Date(h)) : snooze(e, laterDays([d, date]));
 }
 // "All to tomorrow" on Overdue: every overdue item at once, one Undo for the lot
-function snoozeAll(list) {
+function snoozeAll(list, what = "overdue items") {
   list = list.filter(Boolean); if (!list.length) return;
   if (list.length === 1) return snooze(list[0]);
-  return quickWriteAll(list.map(e => ({ e, after: snoozeTimes(liveEv(e)) })), `Moved ${list.length} overdue items to tomorrow.`);
+  return quickWriteAll(list.map(e => ({ e, after: snoozeTimes(liveEv(e)) })), `Moved ${list.length} ${what} to tomorrow.`);
 }
 function toggleTodo(e, idx) {
   if (!e) return;
@@ -896,10 +923,81 @@ function todayCards(list, now = Date.now()) {
   if (list.slice(0, i).some(x => x.start?.dateTime)) cards.splice(i, 0, `<div class="nowline" role="separator" aria-label="Now"><span>Now · ${esc(WHEN_TIME.format(now))}</span></div>`);
   return cards.join("");
 }
+// ---- Your day (Today): today's timed things on one line from morning to night, the free stretches between them and
+// where "now" falls, with one line on how much free time is left. Same rules as Android's DayPlan.kt; both are held to
+// the same answers by appcheck/fixtures/dayplan-cases.json. A block with no end (or an end before its start) is 30 min;
+// one that runs past midnight stops there. The line runs 7 AM–10 PM, wider when the day starts earlier or ends later.
+// Free stretches count from now and only from 30 min up (10 minutes between two calls isn't free time).
+let DAYLIST = [], WRAP = null;
+const DP_FROM = 7, DP_TO = 22, DP_GAP = 30;
+// "45 min", "1 h", "2 h 15 min"
+const durText = (m) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+const dpClock = (ms) => WHEN_TIME.format(ms).replace(/\s/g, " ");
+// list: today's list (todayList); t: today. null when nothing timed is on, or once the day's line is over
+function dayPlan(list, now, t) {
+  now = Math.floor(now / 60e3) * 60e3;
+  const d0 = +denverAt(t + "T00:00:00"), d1 = +denverAt(plusDay(t, 1) + "T00:00:00");
+  const blocks = list.filter(e => e.start?.dateTime).map(e => { const s = Date.parse(e.start.dateTime), x = e.end?.dateTime ? Date.parse(e.end.dateTime) : 0;
+    return { id: e.id, name: nice(e), s: Math.max(s, d0), e: Math.min(x > s ? x : s + 30 * 60e3, d1) }; })
+    .filter(b => b.e > b.s).sort((a, b) => a.s - b.s || a.e - b.e);
+  if (!blocks.length) return null;
+  const from = Math.min(+denverAt(`${t}T${String(DP_FROM).padStart(2, "0")}:00:00`), blocks[0].s), to = Math.max(+denverAt(`${t}T${DP_TO}:00:00`), ...blocks.map(b => b.e));
+  if (now >= to) return null;
+  const busy = []; for (const b of blocks) { const l = busy[busy.length - 1]; if (l && b.s <= l.e) l.e = Math.max(l.e, b.e); else busy.push({ s: b.s, e: b.e }); }
+  const free = []; let cur = Math.max(now, from);
+  for (const b of busy) { if (b.e <= cur) continue; if (b.s > cur) free.push({ s: cur, e: b.s }); cur = b.e; }
+  if (to > cur) free.push({ s: cur, e: to });
+  const gaps = free.filter(g => g.e - g.s >= DP_GAP * 60e3), freeMin = gaps.reduce((k, g) => k + Math.round((g.e - g.s) / 60e3), 0);
+  const run = busy.find(b => b.s <= now && now < b.e), next = blocks.find(b => b.s > now);
+  const upTo = (ms) => ms >= d1 ? "midnight" : dpClock(ms);
+  const head = run ? `Busy until ${upTo(run.e)} · ${blocks.filter(b => b.s <= now && now < b.e).pop().name}`
+    : next ? `Free until ${dpClock(next.s)} · ${durText(Math.round((next.s - Math.max(now, d0)) / 60e3))}` : "Free for the rest of the day";
+  const sum = freeMin ? `${durText(freeMin)} free before ${upTo(to)}` : `No free half hour left before ${upTo(to)}`;
+  return { from, to, blocks, free: gaps, freeMin, busy: !!run, head, sum };
+}
+// the card at the top of Today's list: the line (a block lands on its card), the free stretches tinted, a "now" mark
+function dayCard(P, now = Date.now()) {
+  if (!P) return "";
+  const span = P.to - P.from, pct = (ms) => (Math.min(Math.max(ms, P.from), P.to) - P.from) / span * 100, at = (s, e) => `left:${pct(s).toFixed(2)}%;width:${(pct(e) - pct(s)).toFixed(2)}%`;
+  const ticks = []; for (let h = Math.ceil((P.from - +denverAt(localDate(new Date(P.from)) + "T00:00:00")) / 36e5); ; h++) {
+    const ms = +denverAt(localDate(new Date(P.from)) + "T00:00:00") + h * 36e5; if (ms > P.to) break;
+    if (h % 3 === 0) ticks.push(`<span style="left:${pct(ms).toFixed(2)}%">${esc(h % 24 === 0 ? "12 AM" : h % 12 === 0 ? "12 PM" : (h % 12) + (h % 24 < 12 ? " AM" : " PM"))}</span>`); }
+  const nowIn = now > P.from && now < P.to;
+  return `<div class="card dayplan" aria-label="Your day"><div class="dp-head"><b class="dp-st${P.busy ? " busy" : ""}">${esc(P.head)}</b><span class="dp-sum">${esc(P.sum)}</span></div>`
+    + `<div class="dp-bar">${now > P.from ? `<i class="dp-past" style="width:${pct(now).toFixed(2)}%"></i>` : ""}${P.free.map(g => `<i class="dp-free" style="${at(g.s, g.e)}" title="Free ${esc(dpClock(g.s))}–${esc(dpClock(g.e))}"></i>`).join("")}`
+    + P.blocks.map(b => `<button class="dp-blk${b.e <= now ? " past" : ""}" data-land="${esc(b.id)}" style="${at(b.s, b.e)}" title="${esc(b.name)} · ${esc(dpClock(b.s))}–${esc(dpClock(b.e))}" aria-label="${esc(b.name)}, ${esc(dpClock(b.s))} to ${esc(dpClock(b.e))}">${pct(b.e) - pct(b.s) >= 12 ? `<span aria-hidden="true">${esc(b.name)}</span>` : ""}</button>`).join("")
+    + (nowIn ? `<i class="dp-now" style="left:${pct(now).toFixed(2)}%" aria-hidden="true"></i>` : "") + `</div><div class="dp-ticks" aria-hidden="true">${ticks.join("")}</div></div>`;
+}
+// ---- Wrap up today (Today, from 5 PM): what you got done, what's still open (with one tap to move it to tomorrow) and
+// how tomorrow starts. Same rules as Android's WrapUp.kt; both are held to appcheck/fixtures/wrap-cases.json.
+// Still open: today's reminders, bills, returns and upkeep that aren't done, all-day or already past (an appointment,
+// a trip item or a tee time happened, so it isn't moved; something on again tomorrow isn't either). Done today: marked
+// done today (dropped ones don't count). Tomorrow: what's on it, and its first timed thing.
+const WRAP_AT = 17, WRAP_MOVE = ["reminder", "pay", "ret", "upkeep"];
+const wrapWhen = (ms) => WHEN_TIME.format(ms).replace(/\s/g, " ");
+function wrapUp(events, now, t) {
+  if (localISO(new Date(now)).slice(0, 10) !== t || +localISO(new Date(now)).slice(11, 13) < WRAP_AT) return null;
+  const tm = plusDay(t, 1);
+  const left = todayList(events, t).filter(e => WRAP_MOVE.includes(kindOf(e)) && !isTee(e) && !coversDay(e, tm) && (!e.start?.dateTime || +evStart(e) < now));
+  const done = events.filter(e => isDone(e) && String(e.description || "").split("\n").some(l => l.startsWith(`DONE ${t}`) && !/– dropped\b/.test(l))).length;
+  const next = weekDays(events, tm, 1)[0].list, first = next.find(e => e.start?.dateTime);
+  if (!left.length && !done && !next.length) return null;
+  return { left: left.map(e => e.id), done, next: next.length,
+    line: [done ? `${plural(done, "thing")} done today` : "", left.length ? `${left.length} still open` : "All wrapped up ✓"].filter(Boolean).join(" · "),
+    tomorrow: next.length ? `Tomorrow: ${plural(next.length, "thing")}` + (first ? ` · first up ${nice(first)} at ${wrapWhen(evStart(first))}` : "") : "Tomorrow: nothing on yet" };
+}
+function wrapCard(W) {
+  if (!W) return "";
+  return `<div class="card wrapup" aria-label="Wrap up today"><div class="t">Wrap up today</div><div class="wr-l${W.left.length ? "" : " ok"}">${esc(W.line)}</div><div class="when">${esc(W.tomorrow)}</div>`
+    + `<div class="acts">${W.left.length ? `<button data-cmd="wrapmove">Move ${W.left.length} to tomorrow</button>` : ""}<button class="g" data-open="week">Tomorrow ›</button></div></div>`;
+}
 // both stay current between loads (a reload redraws the tab every 5 minutes)
 function tickNow(now = Date.now()) {
   document.querySelectorAll("#tab-today .nextup[data-at] .until").forEach(s => { s.textContent = untilText(+s.parentNode.dataset.at - now); });
   document.querySelectorAll("#tab-today .nowline span").forEach(s => { s.textContent = "Now · " + WHEN_TIME.format(now); });
+  // Your day: the "now" mark, what's free and the line above it move on too (not while a block has focus)
+  const dp = document.querySelector("#tab-today .dayplan");
+  if (dp && !dp.contains(document.activeElement)) { const h = dayCard(dayPlan(DAYLIST, now, today()), now); if (h) dp.outerHTML = h; else dp.remove(); }
   // a trip: the clocks there and at home
   if (TRIP) document.querySelectorAll("#tab-today .tp-clk").forEach(s => { s.textContent = tripClock(TRIP, now); });
   document.querySelectorAll(".full .tp-t[data-z]").forEach(b => { b.textContent = tpTime(now, b.dataset.z); });
@@ -1360,7 +1458,7 @@ function renderToday() {
     + yearCta(t)
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", foldCards(alerts.map(e => card(e, { acts: doneActs })), ALERTS_SHOW, "alert")) : "")
-    + section("Today", todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
+    + section("Today", wrapCard(WRAP = wrapUp(EV, Date.now(), t)) + dayCard(dayPlan(DAYLIST = reminders, Date.now(), t)) + todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + section("Tonight", tonightCard(ton), tonightSum(ton))
     + (typeof golfToday === "function" ? golfToday(t) : "")
@@ -2325,6 +2423,8 @@ const WHEN_CHIPS = [{ label: "Today", value: "today" }, { label: "Tonight", valu
 const taskText = (what, when) => { what = String(what || "").trim(); return when && !new RegExp("\\b" + when + "\\b", "i").test(what) ? `${what} ${when}` : what; };
 const CMDS = {
   snoozeall: () => snoozeAll(OVERDUE.slice()),
+  // Wrap up today: what's still open goes to tomorrow, one Undo for the lot
+  wrapmove: () => snoozeAll((WRAP?.left || []).map(id => EV.find(e => e.id === id)), "things"),
   clearnotices: async () => {
     const list = OLD_NOTICES.slice(); if (!list.length) return;
     const ok = await confirmSheet({ heading: `Mark ${list.length} older notices read?`, body: "They stay on your calendar with a ✅.", ok: "Mark all read" });
@@ -2610,7 +2710,7 @@ document.addEventListener("click", (e) => {
 // ---- keyboard shortcuts (desktop): 1-6 switch tabs, W your week, R refresh, / search, ? the list, Esc back ----
 // Never while typing, with a sheet open (it has its own Enter / Escape) or with Ctrl / Cmd / Alt held.
 const KEYS = [["1 – 6", "Switch tab: Today, Ski, Sports, Pool, Golf, Admin"], ["W", "Your week"], ["Y", "Your year in review"], ["T", "Your trip"], ["R, F5, Ctrl+R", "Refresh (you stay where you are)"], ["N", "Quick add on Today"], ["/, Ctrl+F", "Search"],
-  ["Esc", "Close a sheet, back from a full page"], ["Enter", "Send a one-line box"], ["Ctrl+X, C, V", "Cut, copy, paste (right-click too)"], ["Ctrl+A", "Select all"], ["Ctrl+Z, Ctrl+Y", "Undo, redo"], ["?", "This list"]];
+  ["Esc", "Close a sheet, back from a full page"], ["Enter", "Send a one-line box"], ["Ctrl+X, C, V", "Cut, copy, paste (right-click too)"], ["Ctrl+A", "Select all"], ["Ctrl+Z, Ctrl+Y", "Undo, redo"], ["Ctrl+K", "Go to or do anything, or type a reminder"], ["?", "This list"]];
 function keyHelp() {
   const bg = document.createElement("div"); bg.className = "sheetbg";
   bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Keyboard shortcuts"><div class="t" style="font-size:17px">Keyboard shortcuts</div>
@@ -2647,6 +2747,81 @@ document.addEventListener("keydown", (e) => {
   else if (a === "help") keyHelp();
   else if (a === "back") closeFull();
   e.preventDefault();
+});
+// ---- Go to or do anything (Ctrl+K / Cmd+K, Dec 2026): one box for every tab, page and form, and a reminder typed in
+// plain words. Type a few letters of what you want ("wk", "price", "dentist tue 3pm"); ↑ ↓ pick, Enter runs, Esc
+// closes. The same list and matching are in Android's Go.kt (its search box lists the same actions); both are held to
+// the same answers by appcheck/fixtures/go-cases.json. [id, what it says, other words that find it]
+const GO = [
+  ["today", "Today", "home tab agenda"], ["ski", "Ski", "tab workout powder snow"], ["bets", "Sports", "tab bets picks slate lesson"],
+  ["pool", "Pool", "tab practice drill"], ["golf", "Golf", "tab tee times course"], ["life", "Admin", "tab bills returns appointments"],
+  ["week", "Your week", "next 7 days calendar upcoming"], ["year", "Year in review", "recap stats"], ["trip", "Your trip", "flights travel packing vacation"],
+  ["add", "Add a reminder", "new task todo bill appointment quick"], ["refresh", "Refresh", "reload sync update"],
+  ["snoozeall", "Move overdue to tomorrow", "snooze overdue catch up"], ["price", "Watch an item's price", "deal drop sale"],
+  ["flight", "Watch a flight", "airfare fare plane"], ["show", "Watch for a show", "concert tickets comedian game"],
+  ["yearly", "Add a birthday", "anniversary yearly date"], ["expires", "Track an expiration", "passport license renew"],
+  ["pooldone", "Log a pool session", "played practice"], ["settings", "Settings", "theme options preferences"]];
+const goWords = (s) => fold(s).replace(/['’]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// does w spell a short form of x: same first letter, the rest in order ("wk" is week, "bday" birthday)
+const goShort = (w, x) => { if (w[0] !== x[0]) return false; let j = 1; for (let i = 1; i < x.length && j < w.length; i++) if (x[i] === w[j]) j++; return j === w.length; };
+// the actions every word of q finds, best first: each word costs 0 when it starts a word of the name, 1 when it starts
+// one of the other words, 2 when it's a short form of a word of the name; lowest total first, then in the list's order.
+// Nothing for an empty box.
+function goMatch(q) {
+  const ws = goWords(q); if (!ws.length) return [];
+  return GO.map(([id, name, more], i) => { const nw = goWords(name), mw = goWords(more); let s = 0;
+    for (const w of ws) { if (nw.some(x => x.startsWith(w))) continue; if (mw.some(x => x.startsWith(w))) { s += 1; continue; }
+      if (nw.some(x => goShort(w, x))) { s += 2; continue; } return null; }
+    return { id, s, i }; }).filter(Boolean).sort((a, b) => a.s - b.s || a.i - b.i).map(x => x.id);
+}
+const GO_TAB = { today: "today", ski: "ski", bets: "bets", pool: "pool", golf: "golf", life: "life" };
+function goRun(id) {
+  if (GO_TAB[id]) { closeFull(); document.querySelector(`nav button[data-tab="${GO_TAB[id]}"]`)?.click(); scrollTo(0, 0); return; }
+  if (OPEN[id]) return OPEN[id]();
+  if (id === "add") { closeFull(); if (tab !== "today") document.querySelector('nav button[data-tab="today"]').click(); return $("#qaIn")?.focus(); }
+  if (id === "refresh") return reload(true);
+  if (id === "settings") return [...document.querySelectorAll("header button[aria-label]")].find(b => /city/i.test(b.getAttribute("aria-label")))?.click();
+  if (id === "snoozeall") return OVERDUE.length ? CMDS.snoozeall() : toast("Nothing overdue.");
+  return CMDS[id]?.();
+}
+// the rows for what's typed: the reminder it would add (when the words name a day or a time), the matching actions,
+// then search your calendar and ask Claude; an empty box lists every action
+function goRows(text) {
+  const t = text.trim(), rows = [];
+  const q = t ? parseQuick(t, qaNow()) : null;
+  if (q && q.what && (q.day || q.time)) rows.push({ k: "qa", q, say: "Add " + qaPreview(q, today()).replace(/^(Bill|Reminder): /, (m, k) => k.toLowerCase() + ": ") });
+  for (const id of t ? goMatch(t) : GO.map(g => g[0])) rows.push({ k: "go", id, say: GO.find(g => g[0] === id)[1] });
+  if (t) rows.push({ k: "find", say: `Search your calendar for “${t}”` }, { k: "ask", say: `Ask Claude: ${t}` });
+  return rows;
+}
+function goOpen() {
+  if ($(".sheetbg.pal")) return $(".sheetbg.pal input").focus();
+  const bg = document.createElement("div"); bg.className = "sheetbg pal";
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Go to or do"><input id="goIn" type="text" autocomplete="off" spellcheck="false" placeholder="Go to, do, or add “dentist tue 3pm”…" role="combobox" aria-expanded="true" aria-controls="goList" aria-autocomplete="list"><div id="goList" class="golist" role="listbox" aria-label="Actions"></div><div class="gohint" aria-hidden="true">↑ ↓ pick · Enter runs it · Esc closes</div></div>`;
+  document.body.append(bg);
+  const inp = bg.querySelector("input"), list = bg.querySelector(".golist"); let rows = [], on = 0;
+  const draw = () => { rows = goRows(inp.value); on = Math.min(on, Math.max(rows.length - 1, 0));
+    list.innerHTML = rows.map((r, i) => `<div class="gorow k-${r.k}${i === on ? " on" : ""}" role="option" id="go-${i}" aria-selected="${i === on}" data-i="${i}">${esc(r.say)}</div>`).join("") || `<div class="empty">Nothing matches.</div>`;
+    inp.setAttribute("aria-activedescendant", rows.length ? "go-" + on : ""); list.querySelector(".on")?.scrollIntoView({ block: "nearest" }); };
+  const close = () => bg.remove();
+  const run = async (r) => { if (!r) return; close();
+    if (r.k === "qa") return addQuick(r.q);
+    if (r.k === "find") { const i = $("#askIn"); i.value = inp.value.trim(); i.focus(); return showFound(i.value); }
+    if (r.k === "ask") return ask(inp.value.trim());
+    return goRun(r.id); };
+  inp.addEventListener("input", () => { on = 0; draw(); });
+  bg.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (rows.length) { on = (on + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length; draw(); } }
+    else if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); run(rows[on]); }
+  });
+  bg.onclick = (e) => { const r = e.target.closest(".gorow"); if (r) run(rows[+r.dataset.i]); else if (e.target === bg) close(); };
+  draw(); inp.focus();
+}
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k" || e.defaultPrevented) return;
+  if ($(".sheetbg:not(.pal)")) return;   // not over a form you're filling in
+  e.preventDefault(); goOpen();
 });
 // ---- sheets and full pages for the keyboard and screen readers ----
 // Each sheet (.sheetbg) and full page (.full) is a dialog named by its title. Opening one moves focus into it and makes
@@ -2880,7 +3055,10 @@ domReady.then(() => { if (!lastLoad && !snapAt && !loadFail) tabsSay(TAB_WAIT); 
   const c = window.claude;
   if (!c?.use) { setup("Open this page in Claude to load your life data."); return; }
   c.use("sample").then(s => { sample = s; if (!s && !window.lifeDesktop) { $("#askCard").classList.add("searchonly"); $("#askIn").placeholder = "Search your calendar…"; $("#askIn").setAttribute("aria-label", "Search your calendar"); } });
-  window.lifeDesktop?.onOpen?.((w) => { if (w === "today") document.querySelector('nav button[data-tab="today"]').click(); else { closeFull(); OPEN[w]?.(); } });
+  // the Windows app's jump list and tray: a screen, or "ev:<id>" (a row of the tray's Up next) lands on that card on
+  // Today, once the calendar has loaded
+  const landSoon = (id, n = 0) => { if (!landOn("today", id) && n < 30) setTimeout(() => landSoon(id, n + 1), 500); };
+  window.lifeDesktop?.onOpen?.((w) => { if (w === "today") document.querySelector('nav button[data-tab="today"]').click(); else if (w.startsWith("ev:")) { closeFull(); landSoon(w.slice(3)); } else { closeFull(); OPEN[w]?.(); } });
   if (window.lifeDesktop) { const g = document.createElement("button"); g.className = "g"; g.textContent = "⚙"; g.title = "Settings"; g.setAttribute("aria-label", "Settings"); g.onclick = () => window.lifeDesktop.openSetup(); $("#refresh").before(g, " "); }
   mcp = await c.use("mcp");
   if (!mcp) { setup("Connectors aren't available in this view. Open it in Claude."); return; }
