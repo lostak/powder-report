@@ -146,7 +146,8 @@ const op=q=>fetch(OP,{method:'POST',body:'data='+encodeURIComponent(q)}).then(r=
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=d=>{holes={};greens=[];shapes.clearLayers();for(const el of d.elements||[]){if(!el.geometry)continue;const pts=el.geometry.map(p=>L_.latLng(p.lat,p.lon));
  if(el.tags.golf==='hole'){const r=parseInt(el.tags.ref);if(r>=1&&r<=18&&!holes[r])holes[r]={pts,par:parseInt(el.tags.par)||null}}
- else{const lat=pts.reduce((s,p)=>s+p.lat,0)/pts.length,lng=pts.reduce((s,p)=>s+p.lng,0)/pts.length;greens.push({pts,ctr:L_.latLng(lat,lng)});L_.polygon(pts,{color:'#7CFC00',weight:1,fillOpacity:.15}).addTo(shapes)}}
+ else{const z=pts[pts.length-1],v=pts.length>1&&z.lat===pts[0].lat&&z.lng===pts[0].lng?pts.slice(0,-1):pts;// OSM areas repeat their first node: count it once
+  const lat=v.reduce((s,p)=>s+p.lat,0)/v.length,lng=v.reduce((s,p)=>s+p.lng,0)/v.length;greens.push({pts,ctr:L_.latLng(lat,lng)});L_.polygon(pts,{color:'#7CFC00',weight:1,fillOpacity:.15}).addTo(shapes)}}
  const n=Object.keys(holes).length;
  if(!n){$('msg').style.display='block';$('msg').textContent=course.name+': no hole map yet. Tap "Move pin", then tap the green on each hole.'}
  else if(me)$('msg').style.display='none';
