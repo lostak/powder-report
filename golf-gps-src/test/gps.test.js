@@ -124,12 +124,38 @@ test('Move pin: the tapped spot becomes the centre, is saved, and survives a res
   assert.deepEqual(b.fcb(), ['–', '182', '–']);
 });
 
-test.todo('green centre ignores the repeated closing node of an OSM area', async () => {
-  // OSM areas repeat their first node, so the vertex average leans toward it: on this 4-corner green the centre
-  // moves 0.00002° north and reads 124 yd instead of 122. Real greens have 20–50 nodes, so it's under a yard there.
+test('green centre ignores the repeated closing node of an OSM area', async () => {
+  // Bug fixed in round 3: OSM areas repeat their first node, so the vertex average leaned toward it: on this
+  // 4-corner green the centre moved 0.00002° north and read 124 yd instead of 122.
   const a = await bootWith(course18({ closed: true }));
   a.gps(...south(greenOf(1), 0.001));
   assert.deepEqual(a.fcb(), ['109', '122', '134']);
+  // closed and open outlines of the same green give the same centre on every hole, and keep all 5 drawn nodes
+  const b = await bootWith(course18());
+  for (let h = 1; h <= 18; h++) {
+    const gc = a.app.greenFor(h), go = b.app.greenFor(h);
+    assert.ok(earthDistance(gc.c, go.c) < 1e-6, `hole ${h}: closed vs open centre`);
+    assert.ok(earthDistance(gc.c, greenOf(h)) < 0.01, `hole ${h}: centre on the green's middle`);
+    assert.equal(gc.poly.length, 5, `hole ${h}: closed outline drawn as given`);
+  }
+});
+
+test('green centre: only an exact repeat of the first node is dropped', async () => {
+  const g = greenOf(1), d = 0.0001;
+  const N = [g[0] + d, g[1]], E = [g[0], g[1] + d], S = [g[0] - d, g[1]], W = [g[0], g[1] - d];
+  const hole = way({ golf: 'hole', ref: '1', par: '4' }, [[g[0], BASE.lng], g]);
+  const centreOf = async pts => (await bootWith({ elements: [hole, way({ golf: 'green' }, pts)] })).app.greenFor(1).c;
+  // an extra node that is NOT the first one repeated still counts: N, E, S, W, N' (N' 0.00005° east of N)
+  // → mean lat = g + (d + 0 − d + 0 + d)/5 = g + 0.00002, mean lng = g + (0 + d + 0 − d + 0.00005)/5 = g + 0.00001
+  const c1 = await centreOf([N, E, S, W, [N[0], N[1] + 0.00005]]);
+  assert.ok(Math.abs(c1.lat - (g[0] + 0.00002)) < 1e-9 && Math.abs(c1.lng - (g[1] + 0.00001)) < 1e-9, JSON.stringify(c1));
+  // the outline closed on a different starting node gives the same centre as the open one
+  const c2 = await centreOf([E, S, W, N, E]);
+  assert.ok(Math.abs(c2.lat - g[0]) < 1e-9 && Math.abs(c2.lng - g[1]) < 1e-9, JSON.stringify(c2));
+  // a lopsided closed green (a 2:1 kite): mean of the 4 distinct corners, not 5
+  // corners lat offsets +2d, 0, −d, 0 → mean (+2d − d)/4 = +d/4 = 0.000025
+  const c3 = await centreOf([[g[0] + 2 * d, g[1]], E, S, W, [g[0] + 2 * d, g[1]]]);
+  assert.ok(Math.abs(c3.lat - (g[0] + d / 4)) < 1e-9 && Math.abs(c3.lng - g[1]) < 1e-9, JSON.stringify(c3));
 });
 
 // ---- hole data -----------------------------------------------------------------------------------------------
