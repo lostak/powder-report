@@ -254,6 +254,47 @@
   .glance button.warn b{color:var(--warn)} .glance button.bad b{color:var(--bad)} .glance button.good b{color:var(--good)}
   .glance-ok{font-weight:600;padding:2px 4px}
   .glance button.money{flex:1.7}
+  /* Today rows (Today, Overdue): one line, 60 px; check · name and time · Tomorrow · ⋯ (lostak/pc-setup#69) */
+  .card.trow{position:relative;padding:0;margin:6px 0;border-radius:12px;overflow:hidden;background:var(--panel);transition:border-color .15s}
+  .trow .tr-swipe{position:absolute;inset:0;display:none;align-items:center;justify-content:space-between;padding:0 22px;font-weight:800;font-size:13.5px;letter-spacing:.02em}
+  .trow.sw-r .tr-swipe,.trow.sw-l .tr-swipe{display:flex}
+  .trow.sw-r .tr-swipe{background:var(--good);color:var(--on-good,#06281a)} .trow.sw-r .tr-st{visibility:hidden}
+  .trow.sw-l .tr-swipe{background:var(--btn);color:var(--btn-ink,#fff)} .trow.sw-l .tr-sd{visibility:hidden}
+  .trow .tr-swipe span{transition:transform .18s cubic-bezier(.3,1.6,.5,1)} .trow.armed .tr-swipe span{transform:scale(1.12)}
+  .trow .tr-sd::before{content:"✓  "} .trow .tr-st::after{content:"  →"}
+  .trow .tr-line{position:relative;display:flex;align-items:center;height:60px;padding:0 2px 0 4px;background:var(--panel);touch-action:pan-y;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+  .trow.dragging .tr-line{transition:none}
+  .trow .tr-line>button{flex:none;height:48px;margin:0;background:none;box-shadow:none;color:var(--ink);border-radius:10px}
+  .trow .tr-chk{width:48px;padding:0;display:grid;place-items:center;color:var(--mute)}
+  .tr-chk i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px currentColor;display:grid;place-items:center;font-style:normal;transition:background .15s,color .15s,transform .15s}
+  .tr-chk svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .15s}
+  .tr-chk b{font:800 12.5px/1 var(--body,Inter),sans-serif}
+  .tr-chk:hover i,.tr-chk:focus-visible i{color:var(--good);background:color-mix(in srgb,var(--good) 16%,transparent)} .tr-chk:hover svg,.tr-chk:focus-visible svg{opacity:1}
+  .tr-chk:active i{transform:scale(.88);background:var(--good);color:var(--on-good,#06281a);box-shadow:none} .tr-chk:active svg{opacity:1}
+  .trow .tr-line>.tr-main{flex:1 1 0;min-width:0;padding:0 6px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;text-align:left;font:inherit;font-weight:400;cursor:pointer}
+  .tr-main .tr-t{display:block;max-width:100%;font-size:15px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tr-main .tr-w{display:block;max-width:100%;color:var(--mute);font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tr-main .tr-w .pill{margin:0;padding-right:2px;font-size:12px}
+  .trow .tr-tm{padding:0 3px;font-size:12.5px}
+  .tr-tm span{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:700;transition:background .15s,box-shadow .15s}
+  .tr-tm:hover span,.tr-tm:focus-visible span{background:var(--panel2);box-shadow:inset 0 0 0 1.5px var(--acc)}
+  .trow .tr-more{width:44px;padding:0;display:grid;place-items:center;color:var(--mute)}
+  .tr-more i{width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:-7px 0 0 currentColor,7px 0 0 currentColor}
+  .tr-more:hover,.tr-more[aria-expanded="true"]{color:var(--ink);background:var(--panel2)!important}
+  .trow .tr-det{padding:2px 16px 14px 56px;border-top:1px dashed var(--line)}
+  .trow .tr-full{font-weight:600;font-size:15px;margin-top:10px;overflow-wrap:anywhere}
+  .trow .tr-det .desc{margin-top:8px}
+  .trow.open{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+  @media (hover:hover){.trow .tr-main:hover .tr-t{color:var(--acc)}}
+  .rmenu{position:fixed;z-index:30;min-width:200px;padding:6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);box-shadow:0 18px 48px #0009,0 2px 8px #0005;animation:rmIn .14s cubic-bezier(.2,.8,.2,1);transform-origin:top right}
+  .rmenu.up{transform-origin:bottom right}
+  .rmenu button{display:flex;align-items:center;gap:12px;width:100%;height:48px;padding:0 14px;border-radius:9px;background:none;box-shadow:none;color:var(--ink);font-weight:700;font-size:14px;text-align:left}
+  .rmenu button:hover,.rmenu button:focus{background:var(--panel2);outline:none}
+  .rmenu button:focus-visible{box-shadow:inset 0 0 0 2px var(--acc)}
+  .rmenu button.bad{color:var(--bad)}
+  .rmenu svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+  @keyframes rmIn{from{opacity:0;transform:scale(.94)}}
+  html[data-theme="light"]{--on-good:#fff} html[data-theme="light"] .rmenu{box-shadow:0 18px 48px #0e2a5c33,0 2px 8px #0e2a5c1f}
   .card.flash{animation:flash 1.6s ease-out}
   @keyframes flash{0%,35%{box-shadow:0 0 0 2px var(--acc)}100%{box-shadow:0 0 0 2px transparent}}
   .nextup{margin:-2px 4px 4px;font-size:12.5px}
@@ -919,9 +960,97 @@ function nextUpLine(list, now = Date.now()) {
 // today's cards with a "Now" line between what's past and what's still ahead (only when something timed is behind you)
 function todayCards(list, now = Date.now()) {
   let i = list.findIndex(x => ahead(x, now)); if (i < 0) i = list.length;
-  const cards = list.map(e => card(e, { acts: remindActs(e) }));
+  const cards = list.map(e => todayRow(e));
   if (list.slice(0, i).some(x => x.start?.dateTime)) cards.splice(i, 0, `<div class="nowline" role="separator" aria-label="Now"><span>Now · ${esc(WHEN_TIME.format(now))}</span></div>`);
   return cards.join("");
+}
+// ---- Today rows (Today and Overdue; lostak/pc-setup#69): one line each, about 60 px, so a phone shows a whole day.
+// A round check at the left (Done; on a bill Paid, which asks the amount), the name and time, Tomorrow, and a ⋯ menu
+// with the rest (Later, Drop). A tap on the row opens its notes in place; on a touch screen a swipe right is the
+// check and a swipe left is Tomorrow. Same as Android's TodayRows.kt; both are held to appcheck/fixtures/today-rows.json.
+// What a row offers, taken from the card's own buttons (remindActs) so nothing is lost: { check, quick, menu }
+const rowActs = (e) => { const a = remindActs(e); return { check: a[0], quick: a.find(x => x.act === "snooze"), menu: a.filter(x => x !== a[0] && x.act !== "snooze") }; };
+// what a screen reader and voice control call each button: the word it shows (or its job) first, then the item
+const rowNames = (e) => { const n = nice(e);
+  return { check: kindOf(e) === "pay" ? `Paid: ${billName(e)}, enter the amount` : `Done: ${n}`, quick: `Tomorrow: ${n}`, more: `More for ${n}`, menu: `Actions for ${n}` }; };
+// how far a row has to be pulled before letting go does something: 28% of its width, at least 72 and at most 120 px
+const swipeAt = (w) => Math.min(120, Math.max(72, w * 0.28));
+// what letting go of a row pulled dx px across (w px wide) does: "check" (Done / Paid), "snooze" (Tomorrow) or null
+const swipeAct = (dx, w) => dx >= swipeAt(w) ? "check" : dx <= -swipeAt(w) ? "snooze" : null;
+// the row's time: today's things just their time (and how long), "All day"; anything else (overdue, a trip that began
+// earlier) its day too
+const rowWhen = (e, t = today()) => { if (evDate(e) !== t) return fmtWhen(e); if (e.start?.date) return "All day";
+  const s = evStart(e), len = e.end?.dateTime ? Date.parse(e.end.dateTime) - +s : 0;
+  return WHEN_TIME.format(s) + (len >= 5 * 60e3 && len < 864e5 ? " · " + durText(Math.round(len / 60e3)) : ""); };
+const ROW_OPEN = new Set();   // rows whose notes are open (they stay open when Today redraws)
+const ROW_ICON = { later: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  drop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>' };
+function todayRow(e, { late = "" } = {}) {
+  if (!e) return "";
+  REG[e.id] = e;
+  const A = rowActs(e), N = rowNames(e), there = awayAt(e), open = ROW_OPEN.has(e.id), pay = A.check.act === "paid";
+  const d = fmtDesc(e.description), notes = d && d !== '<div class="rich"></div>', det = "rd" + Math.random().toString(36).slice(2, 9);
+  const when = rowWhen(e) + (there ? " · " + there : ""), full = fmtWhen(e) + (there ? " · " + there : ""), id = esc(e.id);
+  return `<div class="card trow${open ? " open" : ""}" data-ev="${id}">`
+    + `<div class="tr-swipe" aria-hidden="true"><span class="tr-sd">${pay ? "Paid" : "Done"}</span><span class="tr-st">Tomorrow</span></div>`
+    + `<div class="tr-line"><button class="tr-chk${pay ? " pay" : ""}" data-act="${A.check.act}" data-id="${id}" aria-label="${esc(N.check)}"><i>${pay ? "<b>$</b>" : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>'}</i></button>`
+    + `<button class="tr-main" data-row="${id}" aria-expanded="${open}" aria-controls="${det}"><span class="t tr-t">${esc(nice(e))}</span><span class="tr-w">${late ? late + " · " : ""}${esc(when)}${notes ? '<span class="tr-has"> · Notes</span>' : ""}</span></button>`
+    + `<button class="tr-tm" data-act="${A.quick.act}" data-id="${id}" aria-label="${esc(N.quick)}"><span>${esc(A.quick.label)}</span></button>`
+    + `<button class="tr-more" data-rmenu="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(N.more)}"><i aria-hidden="true"></i></button></div>`
+    + `<div class="tr-det" id="${det}"${open ? "" : " hidden"}><div class="tr-full">${esc(nice(e))}</div><div class="when">${esc(full)}</div>`
+    + (notes ? `<div class="desc">${d}</div>` : `<div class="when tr-none">No notes on this one.</div>`) + `</div></div>`;
+}
+// a tap on the row: its notes open (or close) in place
+function toggleRow(b) {
+  const row = b.closest(".trow"), open = !row.classList.contains("open");
+  row.classList.toggle("open", open); row.querySelector(".tr-det").hidden = !open; b.setAttribute("aria-expanded", String(open));
+  open ? ROW_OPEN.add(row.dataset.ev) : ROW_OPEN.delete(row.dataset.ev);
+}
+// ---- the ⋯ menu: the row's other actions, by the button; ↑ ↓ Home End move, Esc / a tap outside closes ----
+let RMENU = null;
+function closeRowMenu(back = false) {
+  if (!RMENU) return; const { el, btn } = RMENU; RMENU = null;
+  el.remove(); btn.setAttribute("aria-expanded", "false"); if (back && btn.isConnected) btn.focus({ preventScroll: true });
+}
+function openRowMenu(btn) {
+  if (RMENU?.btn === btn) return closeRowMenu(true);
+  closeRowMenu();
+  const e = REG[btn.dataset.rmenu]; if (!e) return;
+  const m = document.createElement("div"); m.className = "rmenu"; m.setAttribute("role", "menu"); m.setAttribute("aria-label", rowNames(e).menu);
+  m.innerHTML = rowActs(e).menu.map(a => `<button role="menuitem" tabindex="-1" class="${a.act === "drop" ? "bad" : ""}" data-act="${a.act}" data-id="${esc(e.id)}">${ROW_ICON[a.act] || ""}<span>${esc(a.label)}</span></button>`).join("");
+  document.body.append(m);
+  // under the button, its right edge on the button's; above it when there's no room below (the tab bar)
+  const r = btn.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth, navH = document.querySelector("nav")?.getBoundingClientRect().top ?? innerHeight;
+  const below = r.bottom + 4 + h <= Math.min(innerHeight, navH > r.bottom ? navH : innerHeight) - 8;
+  m.style.top = (below ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + "px";
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + "px";
+  m.classList.add(below ? "dn" : "up");
+  btn.setAttribute("aria-expanded", "true");
+  RMENU = { el: m, btn };
+  const items = [...m.querySelectorAll("button")];
+  items[0]?.focus({ preventScroll: true });
+  m.addEventListener("keydown", (ev) => {
+    const i = items.indexOf(document.activeElement), go = (k) => { ev.preventDefault(); items[(k + items.length) % items.length].focus(); };
+    if (ev.key === "ArrowDown") go(i + 1); else if (ev.key === "ArrowUp") go(i - 1); else if (ev.key === "Home") go(0); else if (ev.key === "End") go(items.length - 1);
+    else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeRowMenu(true); }
+    else if (ev.key === "Tab") closeRowMenu();
+    else if (ev.key.length === 1 && ev.key !== " ") ev.preventDefault();   // no one-key shortcut (T, W…) from inside the menu
+  });
+}
+// ---- swipe a row on a touch screen: right = the check (Done; Paid opens its amount), left = Tomorrow; each with Undo ----
+let SWIPE = null, SWIPED = 0;
+function swipeEnd(ev) {
+  const s = SWIPE; if (!s || ev.pointerId !== s.id) return; SWIPE = null;
+  if (!s.on) return;
+  SWIPED = Date.now(); s.row.classList.remove("dragging");
+  const w = s.line.offsetWidth, what = ev.type === "pointercancel" ? null : swipeAct(s.dx, w), e = REG[s.row.dataset.ev];
+  const back = () => { s.line.style.transform = ""; s.row.classList.remove("sw-r", "sw-l", "armed"); };
+  if (!what || !e) return back();
+  const A = rowActs(e);
+  if (what === "check" && A.check.act === "paid") { back(); return ACTS.paid(e); }   // the amount first; the row stays until Paid
+  s.line.style.transform = `translateX(${s.dx > 0 ? w : -w}px)`;
+  // the write redraws Today without it; if nothing was written (offline, no calendar) the row comes back
+  setTimeout(() => Promise.resolve(what === "check" ? ACTS[A.check.act](e, "") : ACTS[A.quick.act](e)).finally(() => { if (s.line.isConnected) back(); }), 160);
 }
 // ---- Your day (Today): today's timed things on one line from morning to night, the free stretches between them and
 // where "now" falls, with one line on how much free time is left. Same rules as Android's DayPlan.kt; both are held to
@@ -1451,6 +1580,7 @@ function renderToday() {
   const reset = latest("reset");
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
   const qaFocus = document.activeElement?.id === "qaIn";   // a redraw while you type keeps your words and the cursor
+  const menuFor = RMENU?.btn.dataset.rmenu;   // an open ⋯ menu stays open on its row's new button (a reload under it)
   $("#tab-today").innerHTML =
     glance({ alerts: alerts.length, today: reminders.length, todos: todos.reduce((k, e) => k + (String(e.description || "").match(/☐/g) || []).length, 0), overdue: overdue.length, soon: soon.length }) + nextUpLine(reminders)
     + quickBar()
@@ -1466,12 +1596,14 @@ function renderToday() {
       weekBtn, `<div class="empty">Nothing in the next 3 days. ${plural(weekLater, "thing")} later this week.</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
       emptyMsg("No open to-dos. Checklists due today or tomorrow show here; tick items off as you go.", cmdBtn("task", "Add a to-do")))
-    + (overdue.length || OLD_NOTICES.length ? section("Overdue (last 2 weeks)", overdueBulk(overdue) + overdue.map(e => card(e, { acts: remindActs(e), pills: duePill(e) })).join("") + noticeCard, "",
+    + (overdue.length || OLD_NOTICES.length ? section("Overdue (last 2 weeks)", overdueBulk(overdue) + overdue.map(e => todayRow(e, { late: duePill(e) })).join("") + noticeCard, "",
       `<div class="empty">✓ All caught up. Anything from the last 2 weeks you haven't marked done or dropped shows up here.</div>`) : "")
     // the rest only when there's something in it: a quiet Today is short (an empty Overdue is the "0 overdue" tile and the
     // clear-day line; last week's reset on a Thursday was just scrolling)
     + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(queuedText(n.summary))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
     + (resetShown(reset, t) ? section("Sunday reset", card(reset, { acts: resetActs })) : "");
+  if (menuFor !== undefined) { const nb = [...$("#tab-today").querySelectorAll("[data-rmenu]")].find(x => x.dataset.rmenu === menuFor);
+    if (nb && RMENU) { RMENU.btn = nb; nb.setAttribute("aria-expanded", "true"); } else closeRowMenu(); }
   // (and once more after wide.js has moved the cards into their groups, which takes focus away)
   const qaBack = () => { const i = $("#qaIn"); const a = document.activeElement; if (!i || a === i || (a && a !== document.body)) return; i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); };
   if (qaFocus) { qaBack(); setTimeout(qaBack, 0); }
@@ -2484,6 +2616,10 @@ document.addEventListener("click", (ev) => {
   // "Show all" / "Show 2 more alerts": the button goes, so keyboard focus moves into what it opened (it fell to the page)
   if (b.dataset.more) { const d = document.getElementById(b.dataset.more); d.classList.remove("clip"); b.remove();
     const to = d.classList.contains("fold") ? d.querySelector(".card") : d; if (to) { to.tabIndex = -1; to.focus({ preventScroll: true }); } return; }
+  if (b.closest(".trow") && Date.now() - SWIPED < 400) return;   // the end of a swipe isn't a tap
+  if (b.closest(".rmenu")) closeRowMenu(true);   // a menu item: the menu closes, then the item does its job
+  if (b.dataset.row) return toggleRow(b);
+  if (b.dataset.rmenu) return openRowMenu(b);
   if (b.dataset.todo) return toggleTodo(REG[b.dataset.todo], +b.dataset.i);
   if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.(b.dataset.arg);
   if (b.dataset.jump) { const h = [...(b.closest("section") || $("#tab-today")).querySelectorAll("h2")].find(h => h.firstElementChild?.textContent === b.dataset.jump); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
@@ -2497,6 +2633,29 @@ document.addEventListener("click", (ev) => {
   if (b.dataset.act) return ACTS[b.dataset.act]?.(REG[b.dataset.id], b.textContent.trim());
   if (b.dataset.q) return ask(b.dataset.q);
 });
+// ---- Today rows: the ⋯ menu closes on a tap outside it, a resize or a scroll; a touch drag on a row swipes it ----
+document.addEventListener("pointerdown", (ev) => { if (RMENU && !ev.target.closest?.(".rmenu,[data-rmenu]")) closeRowMenu(); }, true);
+addEventListener("resize", () => closeRowMenu());
+addEventListener("scroll", () => { if (RMENU && !RMENU.el.contains(document.activeElement)) closeRowMenu(); }, { passive: true });
+document.addEventListener("pointerdown", (ev) => {
+  if (ev.pointerType !== "touch" || SWIPE) return;
+  const line = ev.target.closest?.(".trow .tr-line"); if (!line) return;
+  SWIPE = { line, row: line.parentNode, x: ev.clientX, y: ev.clientY, id: ev.pointerId, on: false, dx: 0 };
+});
+document.addEventListener("pointermove", (ev) => {
+  const s = SWIPE; if (!s || ev.pointerId !== s.id) return;
+  const dx = ev.clientX - s.x, dy = ev.clientY - s.y;
+  if (!s.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { SWIPE = null; return; }   // scrolling the page
+    if (Math.abs(dx) < 10) return;
+    s.on = true; s.row.classList.add("dragging"); closeRowMenu(); try { s.line.setPointerCapture(ev.pointerId); } catch {}
+  }
+  s.dx = dx; s.line.style.transform = `translateX(${dx}px)`;
+  s.row.classList.toggle("sw-r", dx > 0); s.row.classList.toggle("sw-l", dx < 0);
+  const armed = swipeAct(dx, s.line.offsetWidth) !== null;
+  if (armed !== s.row.classList.contains("armed")) { s.row.classList.toggle("armed", armed); if (armed) navigator.vibrate?.(8); }
+});
+document.addEventListener("pointerup", swipeEnd); document.addEventListener("pointercancel", swipeEnd);
 document.addEventListener("click", (ev) => {
   if (ev.target.closest("button,a")) { const b = ev.target.closest("button[data-open]"); if (b) { ev.stopPropagation(); OPEN[b.dataset.open]?.(); } return; }
   const c = ev.target.closest(".tap[data-open]"); if (c) OPEN[c.dataset.open]?.();
