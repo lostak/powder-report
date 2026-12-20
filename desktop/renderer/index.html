@@ -330,6 +330,11 @@
   .dp-blk.past{opacity:.35}
   .dp-past{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 7px);opacity:.9}
   .dp-blk:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+  .dp-bar{touch-action:pan-y}
+  .dayfit .fit-l{margin:6px 0 2px;padding-left:18px;font-size:13.5px;line-height:1.55}
+  .dp-blk{cursor:grab}
+  .dp-blk.drag{cursor:grabbing;z-index:2;box-shadow:0 0 0 2px var(--ink);transition:none}
+  @media (pointer:coarse){.dp-bar{height:34px}.dp-blk span{line-height:28px}}
   .dp-now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none}
   .dp-ticks{position:relative;height:16px;color:var(--mute);font-size:10.5px}
   .dp-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
@@ -337,7 +342,11 @@
   .qa{padding:8px}
   .qa-row{display:flex;gap:8px}
   .qa-row input{flex:1;min-width:0}
-  .qa-prev{margin:8px 4px 0;font-size:13px;font-weight:600;color:var(--acc,var(--ink));line-height:1.35}
+  .qa-prev{margin:8px 4px 0;font-size:13px;font-weight:600;color:var(--acc,var(--ink));line-height:1.35;white-space:pre-line}
+  .qa-mic{flex:0 0 auto;min-width:44px;padding:0 10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  .qa-mic.on{background:var(--bad,#c0392b);color:#2a0d0d;border-color:transparent;animation:qaPulse 1.2s ease-in-out infinite}
+  @keyframes qaPulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--bad,#c0392b) 25%,transparent)}}
+  @media(prefers-reduced-motion:reduce){.qa-mic.on{animation:none}}
   .sheet .qa-prev{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:var(--panel2)}
   .chips{display:flex;gap:6px;flex-wrap:wrap}
   .chips button{background:var(--panel2);color:var(--ink);border-radius:99px;padding:7px 12px;font-size:13px}
@@ -661,13 +670,14 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
   });
 }
 // Queue a command for the Pocket meeting processor (it reads calendar notes titled "Claude …").
+const queueEvent = (cmd, detail = "", now = new Date()) => ({ summary: `Claude: personal ${cmd}`, description: (detail ? detail + "\n\n" : "") + "Sent from the Life app.",
+  startTime: localISO(now), endTime: localISO(new Date(now.getTime() + 15 * 60e3)), useDefaultReminders: false, notificationLevel: "NONE" });
 async function queue(cmd, detail = "") {
   if (!mcp) return toast("Open this in Claude with Google Calendar connected.");
   if (offlineNow()) return;
-  const now = new Date(), end = new Date(now.getTime() + 15 * 60e3);
+  const now = new Date();
   try {
-    await mcp.callTool(CAL, "create_event", { summary: `Claude: personal ${cmd}`, description: (detail ? detail + "\n\n" : "") + "Sent from the Life app.",
-      startTime: localISO(now), endTime: localISO(end), useDefaultReminders: false, notificationLevel: "NONE" });
+    await mcp.callTool(CAL, "create_event", queueEvent(cmd, detail, now));
     const h = +parts(now).hour;
     toast(h >= 8 && h < 19 ? "Queued. Your Pocket processor handles it at the top of the hour." : "Queued. Your Pocket processor handles it at 8 AM.");
     await mcp.invalidate(CAL).catch(() => {}); reload(true);
@@ -1057,7 +1067,7 @@ function swipeEnd(ev) {
 // the same answers by appcheck/fixtures/dayplan-cases.json. A block with no end (or an end before its start) is 30 min;
 // one that runs past midnight stops there. The line runs 7 AM–10 PM, wider when the day starts earlier or ends later.
 // Free stretches count from now and only from 30 min up (10 minutes between two calls isn't free time).
-let DAYLIST = [], WRAP = null;
+let DAYLIST = [], WRAP = null, FIT = null;
 const DP_FROM = 7, DP_TO = 22, DP_GAP = 30;
 // "45 min", "1 h", "2 h 15 min"
 const durText = (m) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
@@ -1097,6 +1107,22 @@ function dayCard(P, now = Date.now()) {
     + P.blocks.map(b => `<button class="dp-blk${b.e <= now ? " past" : ""}" data-land="${esc(b.id)}" style="${at(b.s, b.e)}" title="${esc(b.name)} · ${esc(dpClock(b.s))}–${esc(dpClock(b.e))}" aria-label="${esc(b.name)}, ${esc(dpClock(b.s))} to ${esc(dpClock(b.e))}">${pct(b.e) - pct(b.s) >= 12 ? `<span aria-hidden="true">${esc(b.name)}</span>` : ""}</button>`).join("")
     + (nowIn ? `<i class="dp-now" style="left:${pct(now).toFixed(2)}%" aria-hidden="true"></i>` : "") + `</div><div class="dp-ticks" aria-hidden="true">${ticks.join("")}</div></div>`;
 }
+// ---- Your day: drag a block along the line to move it (timeboxing on the phone or with a mouse) ----
+// It lands on the nearest quarter hour, keeps its length and stays on the line. Only a timed thing that starts and ends
+// today and isn't done moves (a trip leg past midnight or a multi-day event doesn't). Same rules as DayPlan.kt's dayDragTo;
+// both answer appcheck/fixtures/daydrag-cases.json. frac: how far it was dragged, as a share of the line (-1..1).
+const DP_SNAP = 15 * 60e3;
+function dayDragTo(P, id, frac) {
+  const b = P && P.blocks.find(x => x.id === id); if (!b || !isFinite(frac)) return null;
+  const len = b.e - b.s, lo = Math.ceil(P.from / DP_SNAP) * DP_SNAP, hi = Math.floor((P.to - len) / DP_SNAP) * DP_SNAP;
+  if (hi < lo) return null;
+  const at = Math.min(Math.max(Math.round((b.s + frac * (P.to - P.from)) / DP_SNAP) * DP_SNAP, lo), hi);
+  return at === b.s ? null : at;
+}
+const dayMovable = (e, t) => !!e?.start?.dateTime && !/^✅/.test(e.summary || "") && localISO(new Date(Date.parse(e.start.dateTime))).slice(0, 10) === t
+  && (!e.end?.dateTime || Date.parse(e.end.dateTime) <= +denverAt(plusDay(t, 1) + "T00:00:00"));
+// the label while you drag: "Dentist → 3:15 PM"
+const dayDragSay = (name, at) => `${name} → ${dpClock(at)}`;
 // ---- Wrap up today (Today, from 5 PM): what you got done, what's still open (with one tap to move it to tomorrow) and
 // how tomorrow starts. Same rules as Android's WrapUp.kt; both are held to appcheck/fixtures/wrap-cases.json.
 // Still open: today's reminders, bills, returns and upkeep that aren't done, all-day or already past (an appointment,
@@ -1119,6 +1145,34 @@ function wrapCard(W) {
   if (!W) return "";
   return `<div class="card wrapup" aria-label="Wrap up today"><div class="t">Wrap up today</div><div class="wr-l${W.left.length ? "" : " ok"}">${esc(W.line)}</div><div class="when">${esc(W.tomorrow)}</div>`
     + `<div class="acts">${W.left.length ? `<button data-cmd="wrapmove">Move ${W.left.length} to tomorrow</button>` : ""}<button class="g" data-open="week">Tomorrow ›</button></div></div>`;
+}
+// ---- Fit into your day (Today, before 5 PM): today's reminders, bills, returns and upkeep with no time yet, each given
+// 30 minutes in the free stretches from now (dayPlan's, on quarter hours), up to 6; one tap times them all, one Undo.
+// The same items Wrap up offers to move to tomorrow from 5 PM. Same rules as Android's DayPlan.kt dayFit; both answer
+// appcheck/fixtures/dayfit-cases.json.
+const FIT_MIN = 30, FIT_MAX = 6;
+// a day to know about, not a thing to do: never given a time
+const FIT_NOT = /\b(birthday|bday|anniversary|holiday|closed|day off|vacation|out of office|ooo)\b/i;
+function dayFit(events, now, t) {
+  if (localISO(new Date(now)).slice(0, 10) !== t || +localISO(new Date(now)).slice(11, 13) >= WRAP_AT) return null;
+  const tm = plusDay(t, 1), list = todayList(events, t);
+  const todo = list.filter(e => e.start?.date && WRAP_MOVE.includes(kindOf(e)) && !isTee(e) && !coversDay(e, tm) && !FIT_NOT.test(title(e)));
+  if (!todo.length) return null;
+  const P = dayPlan(list, now, t), n = Math.floor(now / 60e3) * 60e3;
+  const end = +denverAt(`${t}T${DP_TO}:00:00`), gaps = P ? P.free : n < end ? [{ s: Math.max(n, +denverAt(`${t}T${String(DP_FROM).padStart(2, "0")}:00:00`)), e: end }] : [];
+  const fit = [], Q = 15 * 60e3, L = FIT_MIN * 60e3;
+  for (const g of gaps) for (let at = Math.ceil(g.s / Q) * Q; at + L <= g.e && fit.length < Math.min(todo.length, FIT_MAX); at += L) {
+    const e = todo[fit.length]; fit.push({ id: e.id, name: nice(e), s: at, e: at + L });
+  }
+  if (!fit.length) return null;
+  const more = todo.length - fit.length;
+  return { fit, more, head: `Fit ${fit.length === 1 ? "1 thing" : fit.length + " things"} into your free time`,
+    rows: fit.map(f => `${f.name} · ${dpClock(f.s)}`), foot: more ? `${more} more won't fit today` : "" };
+}
+function fitCard(F) {
+  if (!F) return "";
+  return `<div class="card dayfit" aria-label="Fit into your day"><div class="t">${esc(F.head)}</div><ul class="fit-l">${F.rows.map(r => `<li>${esc(r)}</li>`).join("")}</ul>`
+    + (F.foot ? `<div class="when">${esc(F.foot)}</div>` : "") + `<div class="acts"><button data-cmd="fitday">Schedule ${F.fit.length === 1 ? "it" : "them"}</button></div></div>`;
 }
 // both stay current between loads (a reload redraws the tab every 5 minutes)
 function tickNow(now = Date.now()) {
@@ -1588,7 +1642,7 @@ function renderToday() {
     + yearCta(t)
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", foldCards(alerts.map(e => card(e, { acts: doneActs })), ALERTS_SHOW, "alert")) : "")
-    + section("Today", wrapCard(WRAP = wrapUp(EV, Date.now(), t)) + dayCard(dayPlan(DAYLIST = reminders, Date.now(), t)) + todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
+    + section("Today", wrapCard(WRAP = wrapUp(EV, Date.now(), t)) + dayCard(dayPlan(DAYLIST = reminders, Date.now(), t)) + fitCard(FIT = dayFit(EV, Date.now(), t)) + todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + section("Tonight", tonightCard(ton), tonightSum(ton))
     + (typeof golfToday === "function" ? golfToday(t) : "")
@@ -2495,6 +2549,44 @@ function qaPreview(q, t) {
   if (!q.day) return `To-do: “${qaCap(q.what)}” – no day, so it goes to your Pocket processor`;
   return [`${q.bill ? "Bill" : "Reminder"}: “${qaCap(q.what)}”`, qaDay(q.day, t), q.time ? qaTime(q.time, q.off) : "all day", qaRepeat(q.repeat)].filter(Boolean).join(" · ");
 }
+// ---- say several at once: "call mom tomorrow and pay rent friday, then dentist tue 3pm" ----
+// A spoken (or typed) run-on becomes one thing each. New lines, ";" and sentence ends split it (not the "." of a.m., p.m.
+// or Dr., unless a new action follows), and so do "then", "and then", ", also", and an "and" or a comma that starts a new
+// action ("… and pay rent", "…, call Sam"). "Call mom and dad" and "pick up milk and eggs" stay one. Filler at the start
+// ("I need to", "don't forget to", "um", "and") goes. Same rules as QuickAdd.kt's splitQuick; both answer quicksplit.json.
+const QS_START = "remind me|call|text|email|e-mail|phone|pay|buy|book|pick up|drop off|schedule|return|cancel|renew|take|send|order|mail|get|meet|see|go|clean|fix|file|check|bring|make|finish|submit|sign|water|walk|feed|wash|grab|ask|tell|visit|watch|read|write|start|sell|ship|print|change|move|put|set up|register|apply|review|prep|prepare|plan|follow up|reply|respond|charge|refill|vacuum|mow|shovel|cook";
+// what a new thing can start with after "and" or a comma, besides an action ("… and I have to renew my license")
+const QS_LEAD = "i (?:also )?(?:need|have|want|got) to|i gotta|i should|i must|i'?ve got to|i'?m going to|i'?m gonna|don'?t forget to|make sure to";
+const QS_ABBR = /(?:\b[ap]\.m|\b(?:dr|mr|mrs|ms|st|jr|sr|vs|mt|ave|no|etc))$/i;
+const QS_NEXT = new RegExp(`^(?:${QS_START.replace(/ /g, "\\s+")})\\b`, "i");
+const QS_JOIN = new RegExp(`\\s*(?:,\\s*|\\s+)(?:and then|and also|then)\\s+|\\s*,\\s*also\\s+|\\s*(?:,\\s*and|,|\\s+and)\\s+(?=(?:${(QS_START + "|" + QS_LEAD).replace(/ /g, "\\s+")})\\b)`, "gi");
+const QS_FILL = /^(?:(?:and then|and also|and|also|then|so|okay|ok|oh|um+|uh+|plus)(?![\p{L}\p{N}'])[\s,]*|(?:i\s+(?:also\s+)?(?:need|have|want|got)\s+to|i\s+gotta|i\s+should|i\s+must|i'?ve\s+got\s+to|i'?m\s+going\s+to|i'?m\s+gonna|gonna|don'?t\s+forget\s+to|make\s+sure\s+(?:to|i)|need\s+to|have\s+to)\s+)/iu;
+const QS_MAX = 20;
+function splitQuick(text) {
+  const out = [];
+  for (const line of String(text || "").split(/[\r\n;]+/)) {
+    const chunks = []; let from = 0;
+    for (const m of line.matchAll(/[.!?]+\s+/g)) {
+      const end = m.index + m[0].length;
+      const abbr = QS_ABBR.test(line.slice(0, m.index));   // "3 p.m. Pay rent": the "." stays with p.m.
+      if (abbr && !QS_NEXT.test(line.slice(end))) continue;
+      chunks.push(line.slice(from, m.index) + (abbr ? m[0].trimEnd() : "")); from = end;
+    }
+    chunks.push(line.slice(from));
+    for (const c of chunks) for (let p of c.split(QS_JOIN)) {
+      p = p.trim();
+      for (let was = ""; was !== p;) { was = p; p = p.replace(QS_FILL, "").trim(); }
+      p = p.replace(/(?:[\s,]+(?:and|then))?[\s,]*$/i, "");
+      if (!QS_ABBR.test(p.replace(/[.!?]+$/, ""))) p = p.replace(/\s*[.!?]+$/, "");   // a sentence's end isn't part of it (a.m., Dr. are)
+      if (/[\p{L}\p{N}]/u.test(p) && out.length < QS_MAX) out.push(p);
+    }
+  }
+  return out;
+}
+// the lines under the box for several: what Add will do with each
+const qaManyPreview = (qs, t) => [`Adds ${qs.length} things:`, ...qs.map(q => "• " + qaPreview(q, t))].join("\n");
+// the toast once they're added: "Added 3: 2 on your calendar, 1 to-do for your Pocket processor."
+const qaManyToast = (cal, todo) => `Added ${cal + todo}: ` + [cal ? `${cal} on your calendar` : "", todo ? `${todo} to-do${todo > 1 ? "s" : ""} for your Pocket processor` : ""].filter(Boolean).join(", ") + ".";
 // ---- quick add: write ----
 const qaNow = () => ({ day: today(), hm: localISO(new Date()).slice(11, 16) });
 // what the words mean; a "When" chip counts only when the words name no day ("dentist 3pm" + Tomorrow = tomorrow 3 PM)
@@ -2522,11 +2614,36 @@ async function addQuick(q) {
   await mcp.invalidate(CAL).catch(() => {}); reload(true);
   return true;
 }
+// take one back: delete it, or (where the page may not delete) mark it dropped; false when neither worked
+async function unAddOne(id, args) {
+  try { await mcp.callTool(CAL, "delete_event", { eventId: id, notificationLevel: "NONE" }); return true; }
+  catch { try { await updateEvent(id, { summary: "✅ " + args.summary, description: `DONE ${today()} – dropped (Life app)\n` + args.description, useDefaultReminders: false }); return true; }
+    catch (e) { toast(writeErr(e)); return false; } }
+}
 async function unAdd(id, args) {
-  try { await mcp.callTool(CAL, "delete_event", { eventId: id, notificationLevel: "NONE" }); }
-  catch { try { await updateEvent(id, { summary: "✅ " + args.summary, description: `DONE ${today()} – dropped (Life app)\n` + args.description, useDefaultReminders: false }); }
-    catch (e) { toast(writeErr(e)); return; } }
+  if (!(await unAddOne(id, args))) return;
   await mcp.invalidate(CAL).catch(() => {}); toast("Undone."); reload(true);
+}
+// Several at once (said or typed as a run-on: splitQuick): each with a day goes on the calendar, each without one is a
+// to-do for the Pocket processor. One toast for the lot; its Undo takes the calendar ones back.
+async function addMany(pieces) {
+  if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
+  if (offlineNow()) return false;
+  const made = []; let todo = 0, failed = 0, err = null;
+  for (const p of pieces) {
+    const q = qaRead(p); if (!q || !q.what) continue;
+    try {
+      if (q.day) { const args = qaEvent(q), r = await payload(mcp.callTool(CAL, "create_event", args)); made.push({ id: (r?.event || r)?.id, args }); }
+      else { await mcp.callTool(CAL, "create_event", queueEvent(taskText(p, ""))); todo++; }
+    } catch (e) { failed++; err = err || e; }
+  }
+  if (!made.length && !todo) { toast(err ? writeErr(err) : "Say what it is, too."); return false; }
+  const back = made.filter(m => m.id);
+  toast(qaManyToast(made.length, todo) + (failed ? ` ${failed} couldn't be added: ${writeErr(err)}` : ""),
+    back.length ? { label: "Undo", fn: async () => { let n = 0; for (const m of back) if (await unAddOne(m.id, m.args)) n++;
+      await mcp.invalidate(CAL).catch(() => {}); toast(n === back.length ? "Undone." : `Undid ${n} of ${back.length}.`); reload(true); } } : null);
+  await mcp.invalidate(CAL).catch(() => {}); reload(true);
+  return !failed;
 }
 // the words with a day go straight on the calendar; without one they're a to-do for the Pocket processor (as before)
 async function addOrQueue(what, chip = "") {
@@ -2536,17 +2653,77 @@ async function addOrQueue(what, chip = "") {
   await queue(taskText(what, chip)); return true;
 }
 // ---- quick add: the box on Today ----
+// Type or say one thing ("dentist tue 3pm") or several ("call mom tomorrow and pay rent friday"): the lines under the box
+// say what Add will do with each. 🎤 (where the browser can listen: Chrome, Edge, Safari; not the Windows app) fills
+// the box from what you say, and nothing is added until you press Add.
 let QA_TEXT = "";
-const quickBar = () => `<form class="card qa" id="qaForm" role="group" aria-label="Quick add"><div class="qa-row"><input id="qaIn" value="${esc(QA_TEXT)}" placeholder="Add: dentist tue 3pm…" aria-label="Quick add: a reminder, bill or to-do, with its day and time" aria-describedby="qaPrev" autocomplete="off" enterkeyhint="done"><button id="qaGo">Add</button></div>
-  <div class="qa-prev${QA_TEXT ? "" : " hide"}" id="qaPrev" aria-live="polite">${esc(qaPreview(qaRead(QA_TEXT), today()))}</div></form>`;
+const QA_SR = typeof window !== "undefined" && !/Electron/.test(navigator.userAgent) ? (window.SpeechRecognition || window.webkitSpeechRecognition || null) : null;
+const qaBoxPreview = (t) => { const ps = splitQuick(t); return ps.length > 1 ? qaManyPreview(ps.map(p => qaRead(p)), today()) : qaPreview(qaRead(ps[0] || t), today()); };
+const qaBoxAdd = (t) => { const ps = splitQuick(t); return ps.length > 1 ? addMany(ps) : addOrQueue(ps[0] || t); };
+const quickBar = () => `<form class="card qa" id="qaForm" role="group" aria-label="Quick add"><div class="qa-row"><input id="qaIn" value="${esc(QA_TEXT)}" placeholder="Add: dentist tue 3pm…" aria-label="Quick add: one or several reminders, bills or to-dos, with their day and time" aria-describedby="qaPrev" autocomplete="off" enterkeyhint="done">${QA_SR ? `<button type="button" id="qaMic" class="qa-mic" aria-label="Say it: speak one or several things to add" aria-pressed="false">🎤</button>` : ""}<button id="qaGo">${qaGoSay(QA_TEXT)}</button></div>
+  <div class="qa-prev${QA_TEXT ? "" : " hide"}" id="qaPrev" aria-live="polite">${esc(qaBoxPreview(QA_TEXT))}</div></form>`;
+const qaGoSay = (t) => { const n = splitQuick(t).length; return n > 1 ? `Add ${n}` : "Add"; };
+const qaShow = () => { const p = $("#qaPrev"); if (!p) return; p.textContent = qaBoxPreview(QA_TEXT); p.classList.toggle("hide", !QA_TEXT.trim()); const g = $("#qaGo"); if (g) g.textContent = qaGoSay(QA_TEXT); };
 document.addEventListener("input", (e) => {
   if (e.target.id !== "qaIn") return;
-  QA_TEXT = e.target.value; const p = $("#qaPrev"); p.textContent = qaPreview(qaRead(QA_TEXT), today()); p.classList.toggle("hide", !QA_TEXT.trim());
+  QA_TEXT = e.target.value; qaShow();
 });
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "qaForm") return; e.preventDefault();
   const text = QA_TEXT.trim(); if (!text) return $("#qaIn").focus();
-  if (await addOrQueue(text)) { QA_TEXT = ""; const i = $("#qaIn"); if (i) { i.value = ""; $("#qaPrev").classList.add("hide"); } }
+  if (await qaBoxAdd(text)) { QA_TEXT = ""; const i = $("#qaIn"); if (i) { i.value = ""; qaShow(); } }
+});
+let qaRec = null;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("#qaMic"); if (!b || !QA_SR) return;
+  if (qaRec) { qaRec.stop(); return; }
+  const base = QA_TEXT.trim(), r = qaRec = new QA_SR();
+  r.lang = "en-US"; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+  const on = (v) => { const m = $("#qaMic"); if (m) { m.classList.toggle("on", v); m.setAttribute("aria-pressed", String(v)); m.setAttribute("aria-label", v ? "Stop listening" : "Say it: speak one or several things to add"); } };
+  r.onresult = (ev) => { const said = [...ev.results].map(x => x[0].transcript.trim()).filter(Boolean).join(". ");
+    QA_TEXT = [base, said].filter(Boolean).join(". "); const i = $("#qaIn"); if (i) i.value = QA_TEXT; qaShow(); };
+  r.onerror = (ev) => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Let this page use the microphone to add by voice."); else if (ev.error !== "aborted" && ev.error !== "no-speech") toast("Couldn't hear that. Try again, or type it."); };
+  r.onend = () => { qaRec = null; on(false); $("#qaIn")?.focus(); };
+  try { r.start(); on(true); } catch { qaRec = null; toast("Couldn't start listening."); }
+});
+
+// Your day, drag to move: press a block and slide it sideways (6 px before it counts, so a tap still lands on its
+// card); it snaps to quarter hours and the line above it says where it will go; letting go moves it (Undo in the toast).
+// Keyboard: Alt+← / Alt+→ on a block moves it 15 minutes.
+let DP_DRAG = null;
+const dpRedraw = () => { const dp = document.querySelector("#tab-today .dayplan"); if (!dp) return; const h = dayCard(dayPlan(DAYLIST, Date.now(), today())); if (h) dp.outerHTML = h; else dp.remove(); };
+document.addEventListener("pointerdown", (ev) => {
+  const b = ev.target.closest(".dayplan .dp-blk[data-land]"); if (!b || ev.button > 0 || ev.isPrimary === false) return;
+  if (!dayMovable(DAYLIST.find(x => x.id === b.dataset.land), today())) return;
+  DP_DRAG = { b, id: b.dataset.land, x0: ev.clientX, w: b.parentNode.getBoundingClientRect().width, on: false, at: null, pid: ev.pointerId };
+});
+document.addEventListener("pointermove", (ev) => {
+  const d = DP_DRAG; if (!d || ev.pointerId !== d.pid) return;
+  const dx = ev.clientX - d.x0;
+  if (!d.on) { if (Math.abs(dx) < 6) return; d.on = true; try { d.b.setPointerCapture(ev.pointerId); } catch {} d.b.classList.add("drag"); }
+  ev.preventDefault();
+  const P = dayPlan(DAYLIST, Date.now(), today()), blk = P?.blocks.find(x => x.id === d.id); if (!blk) return;
+  d.at = dayDragTo(P, d.id, dx / d.w);
+  const at = d.at ?? blk.s;
+  d.b.style.left = ((at - P.from) / (P.to - P.from) * 100).toFixed(2) + "%";
+  const sum = d.b.closest(".dayplan")?.querySelector(".dp-sum"); if (sum) sum.textContent = dayDragSay(blk.name, at);
+}, { passive: false });
+const dpDrop = (ev) => {
+  const d = DP_DRAG; if (!d || ev.pointerId !== d.pid) return; DP_DRAG = null;
+  if (!d.on) return;   // a tap: it lands on its card as before
+  d.b.dataset.dragged = "1";   // the click that follows the drag doesn't land
+  if (d.at != null && ev.type === "pointerup") moveAt(DAYLIST.find(x => x.id === d.id), new Date(d.at)); else dpRedraw();
+};
+document.addEventListener("pointerup", dpDrop);
+document.addEventListener("pointercancel", dpDrop);
+document.addEventListener("click", (ev) => { const b = ev.target.closest?.(".dp-blk[data-dragged]"); if (b) { ev.stopPropagation(); ev.preventDefault(); delete b.dataset.dragged; } }, true);
+document.addEventListener("keydown", (ev) => {
+  const b = ev.target.closest?.(".dayplan .dp-blk[data-land]"); if (!b || !ev.altKey || (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight")) return;
+  ev.preventDefault();
+  const e = DAYLIST.find(x => x.id === b.dataset.land), P = dayPlan(DAYLIST, Date.now(), today());
+  if (!dayMovable(e, today()) || !P) return toast("That one can't move on the line.");
+  const at = dayDragTo(P, e.id, (ev.key === "ArrowLeft" ? -DP_SNAP : DP_SNAP) / (P.to - P.from));
+  if (at != null) moveAt(e, new Date(at));
 });
 
 // ============ commands (same wording as your Pocket voice commands) ============
@@ -2557,6 +2734,10 @@ const CMDS = {
   snoozeall: () => snoozeAll(OVERDUE.slice()),
   // Wrap up today: what's still open goes to tomorrow, one Undo for the lot
   wrapmove: () => snoozeAll((WRAP?.left || []).map(id => EV.find(e => e.id === id)), "things"),
+  // Fit into your day: give each its 30 minutes, one Undo for the lot
+  fitday: () => { const f = (FIT?.fit || []).map(x => ({ x, e: EV.find(e => e.id === x.id) })).filter(o => o.e);
+    if (!f.length) return; return quickWriteAll(f.map(({ x, e }) => ({ e, after: { start: { dateTime: new Date(x.s).toISOString() }, end: { dateTime: new Date(x.e).toISOString() } }, extra: {} })),
+      f.length === 1 ? `Scheduled “${short(f[0].x.name)}” at ${dpClock(f[0].x.s)}.` : `Scheduled ${f.length} things into your free time.`); },
   clearnotices: async () => {
     const list = OLD_NOTICES.slice(); if (!list.length) return;
     const ok = await confirmSheet({ heading: `Mark ${list.length} older notices read?`, body: "They stay on your calendar with a ✅.", ok: "Mark all read" });
