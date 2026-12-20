@@ -46,7 +46,7 @@ test("main.js: lite + started hidden loads no page; lite CSS and the frame cap g
   assert.match(main, /win\.webContents\.on\("dom-ready", \(\) => \{\s*if \(!liteOn\(\)\) return;\s*win\.webContents\.insertCSS\(lite\.CSS\)/);
   assert.match(main, /executeJavaScript\(lite\.RAF_SCRIPT\)/);
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
-  for (const f of ["lite.js", "selfupdate.js"]) assert.ok(pkg.build.files.includes(f), f + " is packaged");
+  for (const f of ["lite.js", "selfupdate.js"]) assert.ok(require("../scripts/pkgcheck").isPacked(f, pkg.build.files), f + " is packaged");
 });
 
 test("lite runs without a separate graphics process, switched on before the app is ready", () => {

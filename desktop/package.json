@@ -3,28 +3,24 @@
   "productName": "My Life",
   "version": "1.0.0",
   "description": "Desktop front end for Bradley's Life-project tasks (Google Calendar).",
-  "main": "main.js",
+  "main": "boot.js",
   "scripts": {
     "prestart": "npm run sync-web",
     "start": "electron .",
     "sync-web": "echo renderer is synced from the private repo",
     "predist": "npm run sync-web",
     "dist": "electron-builder --win nsis",
-    "test": "node scripts/test-calendar.js && node --test test/"
+    "test": "node scripts/pkgcheck.js && node scripts/test-calendar.js && node --test \"test/*.test.js\""
   },
   "build": {
     "appId": "com.lostak.mylife.desktop",
     "productName": "My Life",
     "files": [
-      "main.js",
-      "preload.js",
-      "calendar.js",
-      "selfupdate.js",
-      "lite.js",
-      "menus.js",
+      "*.js",
       "renderer/**",
       "build/**"
     ],
+    "afterPack": "scripts/after-pack.js",
     "win": {
       "target": "nsis",
       "icon": "build/icon.ico"
