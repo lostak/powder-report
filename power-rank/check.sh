@@ -4,7 +4,7 @@ set -uo pipefail
 P=com.lostak.powerrank; ok=1; cd "$(dirname "$0")"
 fail() { echo "FAIL: $1"; ok=0; }
 shot() { adb exec-out screencap -p > /tmp/$1.png; echo "-----BEGIN $1-----"; base64 -w 200 /tmp/$1.png; echo "-----END $1-----"; }
-dump() { for i in 1 2 3 4 5; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > /tmp/u.xml; grep -q "$1" /tmp/u.xml && return 0; sleep 4; done; return 1; }
+dump() { for i in 1 2 3 4 5; do adb shell rm -f /sdcard/u.xml; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > /tmp/u.xml; grep -qE "$1" /tmp/u.xml && return 0; sleep 4; done; return 1; }
 at() { python3 - "$1" <<'PY'
 import re,sys
 x=open('/tmp/u.xml').read()
@@ -33,6 +33,9 @@ else fail "no score box found"; fi
 adb shell input keyevent 4; sleep 1
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 6; dump 'text="110"' || fail "scores were not kept"
 read -r x y _ < <(at 'Group'); adb shell input tap ${x:-0} ${y:-0}; sleep 2; dump 'text="226"' || fail "group total is not 226 (110 + 116)"; shot group
+press() { dump "\"$1\"" || fail "no $1 on screen"; read -r x y _ < <(at "$1"); adb shell input tap ${x:-0} ${y:-0}; sleep 2; }
+press Scores; press 'Remove person'; press 'Alex *16 scores'; shot confirm; press Remove; press Group; dump 'text="110"' || fail "group total is not 110 after removing Alex"
+grep -q 'text="226"' /tmp/u.xml && fail "Alex's scores are still counted"; grep -q 'Alex removed' /tmp/u.xml || fail "no Undo offered"; shot removed
 adb shell cmd uimode night yes; sleep 5; shot dark
 adb logcat -d | grep -E 'FATAL EXCEPTION|Process: com.lostak|VerifyError|PowerRankUpdate' | head
 adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P | head -20
