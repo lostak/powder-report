@@ -38,4 +38,3 @@ adb logcat -d | grep -E 'FATAL EXCEPTION|Process: com.lostak|VerifyError|PowerRa
 adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P | head -20
 adb logcat -d | grep -qE "Process: $P|ANR in $P" && fail "the app crashed or hung"
 [ $ok = 1 ] && echo "PHONE CHECK PASSED" || exit 1
-exec ci/self-update.sh

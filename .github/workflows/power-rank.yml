@@ -6,6 +6,10 @@ on:
 permissions: { contents: read }
 jobs:
   phone: # branches: the new build; main: the previous build updating itself to the one just released
+    strategy:
+      fail-fast: false
+      matrix:
+        script: ${{ fromJSON(github.ref == 'refs/heads/main' && '["update-check.sh"]' || '["check.sh", "ci/self-update.sh"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -15,6 +19,7 @@ jobs:
         run: |
           prev=$(git log --format=%H -- power-rank/PowerRank.apk | sed -n 2p)
           [ -z "$prev" ] || { git show $prev:power-rank/PowerRank.apk > /tmp/old.apk; echo "have=yes" >> "$GITHUB_OUTPUT"; }
+          git show origin/main:power-rank/PowerRank.apk > /tmp/live.apk || rm -f /tmp/live.apk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -26,4 +31,4 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: power-rank/${{ github.ref == 'refs/heads/main' && 'update-check.sh' || 'check.sh' }}
+          script: power-rank/${{ matrix.script }}
