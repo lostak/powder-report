@@ -775,8 +775,9 @@ async function quickWriteAll(list, msg) {
 function markDone(e, how = "done", label = "") {
   if (!e) return;
   const what = how === "dropped" ? `Dropped “${short(nice(e))}”.` : `“${short(nice(e))}” marked ${(label || "done").toLowerCase()}.`;
-  return quickWrite(e, { summary: "✅ " + title(e), description: `DONE ${today()} – ${how} (Life app)\n` + (e.description || "") }, what, { useDefaultReminders: false });
+  return quickWrite(e, doneFields(e, how), what, { useDefaultReminders: false });
 }
+const doneFields = (e, how) => ({ summary: "✅ " + title(e), description: `DONE ${today()} – ${how} (Life app)\n` + (e.description || "") });
 // ---- "Tomorrow": move a reminder to tomorrow at the same time of day (an all-day one stays all-day), one tap + Undo ----
 // a YYYY-MM-DD plus n calendar days (noon UTC, so no DST edge can change the day)
 const plusDay = (ymd, n = 1) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -1198,6 +1199,43 @@ function fitCard(F) {
   if (!F) return "";
   return `<div class="card dayfit" aria-label="Fit into your day"><div class="t">${esc(F.head)}</div><ul class="fit-l">${F.rows.map(r => `<li>${esc(r)}</li>`).join("")}</ul>`
     + (F.foot ? `<div class="when">${esc(F.foot)}</div>` : "") + `<div class="acts"><button data-cmd="fitday">Schedule ${F.fit.length === 1 ? "it" : "them"}</button></div></div>`;
+}
+// ---- Left behind (Today, under Overdue): the calendar loads two weeks back, so a to-do nobody finished used to drop off
+// Overdue without a word. These are the reminders, bills, returns and upkeep still open from before that, up to 90 days
+// back, newest first. Left out: a day to know about (a birthday), read-once notices, anything longer than half an hour
+// (that was a plan, and it's over), and a repeat that has come round again since (the newer one is the one that counts).
+// Same rules as Android's LeftBehind.kt; both answer appcheck/fixtures/leftbehind-cases.json.
+const LEFT_DAYS = 90, LEFT_SHOW = 30;
+// what makes two events the same thing again: the name, whatever the amount this time
+const leftKey = (e) => title(e).toLowerCase().replace(/\$[\d,.]+/g, "").replace(/\s+/g, " ").trim();
+function leftBehind(older, events, t) {
+  const near = new Set(events.map(e => e.id)), all = [...older.filter(e => !near.has(e.id)), ...events], last = new Map();
+  for (const e of all) { const k = leftKey(e), at = +evStart(e); if (!(last.get(k) >= at)) last.set(k, at); }
+  return older.filter(e => !near.has(e.id) && !isDone(e) && evDate(e) < plusDay(t, -13) && WRAP_MOVE.includes(kindOf(e)) && !isTee(e)
+    && !FIT_NOT.test(title(e)) && !NOTICE_RE.test(e.summary || "") && !(e.start?.dateTime && new Date(e.end?.dateTime || e.start.dateTime) - evStart(e) > 30 * 60e3)
+    && last.get(leftKey(e)) === +evStart(e)).sort((a, b) => evStart(b) - evStart(a)).slice(0, LEFT_SHOW);
+}
+// "3 older things are still open" and "From Sep 30 to Dec 1. They dropped off Overdue after 2 weeks."
+function leftText(list) {
+  const d = (e) => new Date(evDate(e) + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }), n = list.length;
+  const a = d(list[n - 1]), b = d(list[0]);
+  return { head: `${plural(n, "older thing")} ${n === 1 ? "is" : "are"} still open`,
+    line: `${a === b ? "From " + a : `From ${a} to ${b}`}. ${n === 1 ? "It" : "They"} dropped off Overdue after 2 weeks.` };
+}
+let OLDER = [], OLDER_DAY = "", LEFT_OPEN = false;   // looked up once a day, after the first load (an older day doesn't change by itself)
+async function olderOnce() {
+  const t = today(); if (OLDER_DAY === t) return;
+  const list = await listAll("Personal", localISO(addDays(-LEFT_DAYS)), localISO(addDays(-14)), 6);
+  OLDER = list.filter(e => /^(✅\s*)?Personal/.test(e.summary || "")); OLDER_DAY = t;
+  if (leftBehind(OLDER, EV, t).length) keepPlace(renderAll);
+}
+function leftCard(list) {
+  if (!list.length) return "";
+  const T = leftText(list), n = list.length;
+  return `<div class="card left" aria-label="Left behind"><div class="t">${esc(T.head)}</div><div class="when">${esc(T.line)}</div>`
+    + `<div class="acts"><button class="g" data-cmd="leftshow" aria-expanded="${LEFT_OPEN}">${LEFT_OPEN ? "Hide" : "Show"} ${n === 1 ? "it" : "them"}</button>`
+    + `<button class="g" data-cmd="leftdrop">Let ${n === 1 ? "it" : "them all"} go</button></div></div>`
+    + (LEFT_OPEN ? list.map(e => todayRow(e, { late: duePill(e) })).join("") : "");
 }
 // both stay current between loads (a reload redraws the tab every 5 minutes)
 function tickNow(now = Date.now()) {
@@ -1723,6 +1761,7 @@ function renderToday() {
   const yest = localDate(addDays(-1));
   OLD_NOTICES = overdueAll.filter(e => NOTICE_RE.test(e.summary || "") && evDate(e) < yest);
   const overdue = OVERDUE = overdueAll.filter(e => !OLD_NOTICES.includes(e));
+  const left = leftCard(leftBehind(OLDER, EV, t));
   const noticeCard = OLD_NOTICES.length ? `<div class="card"><b>${OLD_NOTICES.length} older notice${OLD_NOTICES.length === 1 ? "" : "s"}</b>
     <div class="when">Picks reviews, recaps and powder mornings. Nothing to do on these: open one to read it, or clear them all.</div>
     <details><summary class="when">Show them</summary>${OLD_NOTICES.map(e => card(e, { acts: [{ act: "done", label: "Read" }] })).join("")}</details>
@@ -1755,6 +1794,7 @@ function renderToday() {
       emptyMsg("No open to-dos. Checklists due today or tomorrow show here; tick items off as you go.", cmdBtn("task", "Add a to-do")))
     + (overdue.length || OLD_NOTICES.length ? section("Overdue (last 2 weeks)", overdueBulk(overdue) + overdue.map(e => todayRow(e, { late: duePill(e) })).join("") + noticeCard, "",
       `<div class="empty">✓ All caught up. Anything from the last 2 weeks you haven't marked done or dropped shows up here.</div>`) : "")
+    + (left && (overdue.length || OLD_NOTICES.length) ? left : left ? section("Left behind", left) : "")
     // the rest only when there's something in it: a quiet Today is short (an empty Overdue is the "0 overdue" tile and the
     // clear-day line; last week's reset on a Thursday was just scrolling)
     + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(queuedText(n.summary))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
@@ -2943,6 +2983,10 @@ const WHEN_CHIPS = [{ label: "Today", value: "today" }, { label: "Tonight", valu
 const taskText = (what, when) => { what = String(what || "").trim(); return when && !new RegExp("\\b" + when + "\\b", "i").test(what) ? `${what} ${when}` : what; };
 const CMDS = {
   snoozeall: () => snoozeAll(OVERDUE.slice()),
+  // Left behind: open or close the list in place, or drop them all (one tap, one Undo, as Drop on one row does)
+  leftshow: () => { LEFT_OPEN = !LEFT_OPEN; keepPlace(renderAll); $("#tab-today .left [data-cmd=leftshow]")?.focus({ preventScroll: true }); },
+  leftdrop: () => { const list = leftBehind(OLDER, EV, today()); if (list.length === 1) return markDone(list[0], "dropped");
+    return quickWriteAll(list.map(e => ({ e, after: doneFields(liveEv(e), "dropped"), extra: { useDefaultReminders: false } })), `Let ${list.length} older things go.`); },
   // Wrap up today: what's still open goes to tomorrow, one Undo for the lot
   wrapmove: () => snoozeAll((WRAP?.left || []).map(id => EV.find(e => e.id === id)), "things"),
   // Fit into your day: give each its 30 minutes, one Undo for the lot
@@ -3557,6 +3601,7 @@ let ARCHIVES = [];
 let loading = false, lastLoad = 0, loadFail = null, again = false;
 const LOAD_TIMEOUT = 120e3;
 const AFTER_RELOAD = [];                 // other views (bet history, …) re-read their data here after each load
+AFTER_RELOAD.push(olderOnce);           // to-dos still open from before Overdue's two weeks
 AFTER_RELOAD.push(() => { if ($("#askIn").value) showFound($("#askIn").value); });   // search results follow fresh data
 const busyTyping = () => { const a = document.activeElement; return !!a && (a.matches?.("input,textarea,select") || a.isContentEditable); };
 // "9:14 PM" today, else "yesterday 9:14 PM" ("Thu 9:14 PM" when short), else "Tue 9:14 PM": when the copy on screen was saved
