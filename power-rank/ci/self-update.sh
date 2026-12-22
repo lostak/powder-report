@@ -15,7 +15,12 @@ if [ -f /tmp/live.apk ]; then
   t=$(total); echo "this build, total $t"; [ "$t" = 110 ] || fail "rankings lost when updating the live release"
 fi
 echo "== self-update"
-adb uninstall $P >/dev/null 2>&1; adb install old.apk; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; adb logcat -c
+adb uninstall $P >/dev/null 2>&1; sleep 5; adb install old.apk
+# Android clears the old copy's permissions a little after an uninstall, which can wipe a new one: set it until it stays.
+allowed() { adb shell appops get $P REQUEST_INSTALL_PACKAGES | grep -q 'REQUEST_INSTALL_PACKAGES: allow'; }
+for i in 1 2 3 4 5 6; do adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; sleep 4; allowed && { sleep 4; allowed; } && break; echo "install permission was wiped, setting it again"; done
+allowed || fail "test setup: the install permission does not stay on"
+adb logcat -c
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; look
 grep -q 'automatic updates' /tmp/u.xml && fail "banner shown although updates are already allowed"
 type3; adb shell am force-stop $P   # killed right after typing: the score must already be on disk
@@ -26,6 +31,7 @@ for i in $(seq 1 30); do adb logcat -d | grep -q 'PowerRankUpdate: ready 901' &&
 adb logcat -d | grep -q 'PowerRankUpdate: check failed' || fail "expected a first check with no signal"
 adb logcat -d | grep -q 'PowerRankUpdate: ready 901' || fail "never retried after the signal came back"
 sleep 5; [ "$(vc)" = 900 ] || fail "updated while the app was open"
+echo "install permission on leaving: $(adb shell appops get $P REQUEST_INSTALL_PACKAGES | head -1)"
 adb shell input keyevent 3
 for i in $(seq 1 20); do [ "$(vc)" = 901 ] && break; sleep 2; done
 [ "$(vc)" = 901 ] && echo "updated to $(vc) with no taps after leaving the app" || fail "still $(vc)"
