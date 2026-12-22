@@ -18,11 +18,13 @@ open_app() { adb shell am start -W -n $P/.MainActivity >/dev/null; }
 for i in $(seq 1 20); do adb shell ping -c1 -W2 raw.githubusercontent.com >/dev/null 2>&1 && break; sleep 3; done
 
 adb install -r /tmp/old.apk; echo "installed $(vc), want $want"; adb logcat -c
-adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; open_app; sleep 6
-tap 10 && sleep 2 && adb shell input text 3; sleep 12; adb shell input keyevent 3
+# type a score while updates are still off, so the old version is the one that saves it
+adb shell appops set $P REQUEST_INSTALL_PACKAGES deny; open_app; sleep 8
+tap 10 && sleep 2 && adb shell input text 3; sleep 3; adb shell am force-stop $P; [ "$(vc)" = "$want" ] && { echo "FAIL: updated before it was allowed"; ok=0; }
+adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; open_app; sleep 15; adb shell input keyevent 3
 wait_for 10 || { open_app; sleep 15; adb shell input keyevent 3; wait_for 20; }
 [ "$(vc)" = "$want" ] && echo "updated to $(vc) with no taps" || { echo "FAIL: still $(vc)"; ok=0; }
 sleep 3; open_app; sleep 8; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
-adb exec-out cat /sdcard/u.xml > /tmp/u.xml; grep -qE 'text="1(10|17)"' /tmp/u.xml && echo "scores kept" || { echo "FAIL: scores lost in the update"; ok=0; }
+adb exec-out cat /sdcard/u.xml > /tmp/u.xml; grep -q 'text="110"' /tmp/u.xml && echo "scores kept" || { echo "FAIL: scores lost in the update"; ok=0; }
 adb logcat -d | grep PowerRankUpdate | tail -8
 [ $ok = 1 ] && echo "UPDATE CHECK PASSED" || exit 1
