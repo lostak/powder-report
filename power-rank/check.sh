@@ -13,6 +13,7 @@ for n in re.findall(r'<node [^>]*>',x):
         a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n)[1])));print((a[0]+a[2])//2,(a[1]+a[3])//2,a[1]);break
 PY
 }
+. ./settle.sh
 adb install -r PowerRank.apk || exit 1
 adb logcat -c; adb shell am start -W -n $P/.MainActivity; sleep 12
 dump 'text="117"' || fail "the grid never appeared"
@@ -34,5 +35,5 @@ adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 6; 
 adb shell cmd uimode night yes; sleep 5; shot dark
 adb logcat -d | grep -E 'FATAL EXCEPTION|Process: com.lostak|VerifyError|PowerRankUpdate' | head
 adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P | head -20
-adb logcat -d | grep -q "Process: $P" && fail "the app crashed"
+adb logcat -d | grep -qE "Process: $P|ANR in $P" && fail "the app crashed or hung"
 [ $ok = 1 ] && echo "PHONE CHECK PASSED" || exit 1

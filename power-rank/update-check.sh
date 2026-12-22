@@ -14,6 +14,7 @@ for n in re.findall(r"<node [^>]*>",sys.stdin.read()):
 for i in $(seq 1 40); do curl -sfL https://raw.githubusercontent.com/lostak/powder-report/main/power-rank/version.json | grep -q "\"versionCode\":$want," && break; sleep 10; done
 open_app() { adb shell am start -W -n $P/.MainActivity >/dev/null; }
 
+. ./settle.sh
 echo "== first update, from a browser install"
 adb install -r /tmp/old.apk; echo "installed $(vc), want $want"
 adb shell appops set $P REQUEST_INSTALL_PACKAGES allow; open_app; sleep 10
