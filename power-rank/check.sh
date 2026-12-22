@@ -33,7 +33,7 @@ else fail "no score box found"; fi
 adb shell input keyevent 4; sleep 1
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 6; dump 'text="110"' || fail "scores were not kept"
 read -r x y _ < <(at 'Group'); adb shell input tap ${x:-0} ${y:-0}; sleep 2; dump 'text="226"' || fail "group total is not 226 (110 + 116)"; shot group
-press() { dump "\"$1\"" || fail "no $1 on screen"; read -r x y _ < <(at "$1"); adb shell input tap ${x:-0} ${y:-0}; sleep 2; }
+press() { dump "\"$1\"" || fail "no $1 on screen"; read -r x y _ < <(at "$1\""); adb shell input tap ${x:-0} ${y:-0}; sleep 2; }
 press Scores; press 'Remove person'; press 'Alex *16 scores'; shot confirm; press Remove; press Group; dump 'text="110"' || fail "group total is not 110 after removing Alex"
 grep -q 'text="226"' /tmp/u.xml && fail "Alex's scores are still counted"; grep -q 'Alex removed' /tmp/u.xml || fail "no Undo offered"; shot removed
 adb shell cmd uimode night yes; sleep 5; shot dark
