@@ -332,6 +332,14 @@
   .dp-past{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 7px);opacity:.9}
   .dp-blk:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
   .dp-bar{touch-action:pan-y}
+  .clash{border-left:3px solid var(--warn)} .clash .cl{padding:8px 0 2px} .clash .cl+.cl{border-top:1px solid var(--line);margin-top:8px} .clash .cl b{font-size:14.5px}
+  .tm-bar{position:sticky;top:8px;z-index:4;display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin:0 0 12px;padding:10px 16px;border-radius:14px;text-align:left} .tm-bar[hidden]{display:none} .tm-bar .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tm-bar b{font-variant-numeric:tabular-nums}
+  .tm-page{text-align:center} .tm-page .acts{justify-content:center;margin-top:12px} .tm-page .acts button{min-width:120px;min-height:48px} .tm-ring{position:relative;width:min(280px,72vw);margin:18px auto} .tm-ring svg{display:block;width:100%} .tm-ring circle{fill:none;stroke:var(--line);stroke-width:12} .tm-ring .on{stroke:var(--acc);stroke-dasharray:1;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+  .tm-ring #tmTime{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(44px,14vw,60px)/1 Inter,sans-serif;font-variant-numeric:tabular-nums} .tm-page.over .kicker{color:var(--good)} @media (prefers-reduced-motion:reduce){.tm-ring .on{transition:none}}
+  .soon.free-l>button{height:62px} .free-l .n span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .free-l .n .w{color:var(--mute);font-size:13.5px} .free-l .n small{color:var(--mute);font-size:12px}
+  .free-l .ck{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--mute);display:grid;place-items:center} .free-l [aria-pressed="true"] .ck{background:var(--good);border-color:var(--good)}
+  .free-l [aria-pressed="true"] .ck::after{content:"";width:10px;height:5px;border:solid var(--panel);border-width:0 0 2.5px 2.5px;transform:translateY(-1.5px) rotate(-45deg)} .free-l [aria-pressed="false"] .n{opacity:.6}
+  .free-msg{white-space:pre-line;user-select:text}
   .dayfit .fit-l{margin:6px 0 2px;padding-left:18px;font-size:13.5px;line-height:1.55}
   .dp-blk{cursor:grab}
   .dp-blk.drag{cursor:grabbing;z-index:2;box-shadow:0 0 0 2px var(--ink);transition:none}
@@ -381,6 +389,7 @@
     <div><button class="g" id="refresh" aria-label="Refresh" title="Refresh">↻</button> <button id="cmdBtn">+ Command</button></div>
   </header>
 
+  <button type="button" class="tm-bar" id="tmBar" data-open="timer" hidden></button>
   <main id="main">
   <div id="netbar" class="card netbar hide" role="status"></div>
   <div id="setup" class="card hide"></div>
@@ -977,10 +986,11 @@ function todayCards(list, now = Date.now()) {
 }
 // ---- Today rows (Today and Overdue; lostak/pc-setup#69): one line each, about 60 px, so a phone shows a whole day.
 // A round check at the left (Done; on a bill Paid, which asks the amount), the name and time, Tomorrow, and a ⋯ menu
-// with the rest (Later, Drop). A tap on the row opens its notes in place; on a touch screen a swipe right is the
+// with the rest (Later, Start timer, Drop). A tap on the row opens its notes in place; on a touch screen a swipe right is the
 // check and a swipe left is Tomorrow. Same as Android's TodayRows.kt; both are held to appcheck/fixtures/today-rows.json.
-// What a row offers, taken from the card's own buttons (remindActs) so nothing is lost: { check, quick, menu }
-const rowActs = (e) => { const a = remindActs(e); return { check: a[0], quick: a.find(x => x.act === "snooze"), menu: a.filter(x => x !== a[0] && x.act !== "snooze") }; };
+// What a row offers, taken from the card's own buttons (remindActs) so nothing is lost, and
+// Start timer on something you can sit down to: { check, quick, menu }
+const rowActs = (e) => { const a = remindActs(e); return { check: a[0], quick: a.find(x => x.act === "snooze"), menu: a.filter(x => x !== a[0] && x.act !== "snooze").flatMap(x => x.act === "drop" && timerFits(e) ? [{ act: "timer", label: "Start timer" }, x] : [x]) }; };
 // what a screen reader and voice control call each button: the word it shows (or its job) first, then the item
 const rowNames = (e) => { const n = nice(e);
   return { check: kindOf(e) === "pay" ? `Paid: ${billName(e)}, enter the amount` : `Done: ${n}`, quick: `Tomorrow: ${n}`, more: `More for ${n}`, menu: `Actions for ${n}` }; };
@@ -994,7 +1004,7 @@ const rowWhen = (e, t = today()) => { if (evDate(e) !== t) return fmtWhen(e); if
   const s = evStart(e), len = e.end?.dateTime ? Date.parse(e.end.dateTime) - +s : 0;
   return WHEN_TIME.format(s) + (len >= 5 * 60e3 && len < 864e5 ? " · " + durText(Math.round(len / 60e3)) : ""); };
 const ROW_OPEN = new Set();   // rows whose notes are open (they stay open when Today redraws)
-const ROW_ICON = { later: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+const ROW_ICON = { timer: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 3h5"/></svg>', later: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   drop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>' };
 function todayRow(e, { late = "" } = {}) {
   if (!e) return "";
@@ -1276,10 +1286,88 @@ function openWeek() {
     // a row's spoken name is what it shows: "7:00 PM Water the plants bill"; a timed one that began on an earlier day: "Until 1:00 AM"
     const inner = `<span class="d">${e.start?.date ? "All day" : evDate(e) < d ? "Until " + esc(WHEN_TIME.format(new Date(e.end.dateTime))) : esc(WHEN_TIME.format(evStart(e)))}</span> <span class="n">${esc(weekName(e))}</span>${lab || k ? ` <span class="k">${esc(lab)}${k ? `<span aria-hidden="true"> ›</span>` : ""}</span>` : ""}`;
     return k ? `<button class="${past ? "past" : ""}" data-wk="${k}" data-ev="${esc(e.id)}">${inner}</button>` : `<div class="${past ? "past" : ""}">${inner}</div>`; };
-  openFull(`<div class="kicker">Next 7 days</div><div class="big">Your week</div><div class="when wk-sum">${esc(weekSummary(days))}</div>`
+  openFull(`<div class="kicker">Next 7 days</div><div class="big">Your week</div><div class="when wk-sum">${esc(weekSummary(days))}</div><div class="acts wk-free-b"><button data-open="free">Send my free times</button></div>${clashCard(clashes(EV, now, t), t)}`
     + days.map(x => `<h2 class="wk-h${x.list.length ? "" : " free"}"><span>${esc(weekDayName(x.d, t))}</span>${x.list.length ? `<small>${x.list.length}</small>` : ""}</h2>`
       + (x.list.length ? `<div class="card soon week">${x.list.map(e => row(e, x.d)).join("")}</div>` : `<div class="empty wk-free">Nothing on. A free day.</div>`)).join("")
     + `<div class="acts" style="margin-top:14px">${askBtn("Look at my calendar for the next 7 days: how does my week look, what should I get ahead of, and which day is best for a round of golf?", "Ask Claude about my week")}<button class="g" data-cmd="task">+ Add a reminder</button></div>`);
+}
+
+// ---- Send my free times (Your week, or "free" in Go to or do): the next 7 days' open hours as a message for a friend. ----
+// 9 AM–9 PM, an hour or more, from now on. Anything timed counts as busy except bills, returns, upkeep and dates to know;
+// nothing about what you're doing goes in the message. Days on a trip (the flights on your calendar) are left out, and
+// while you're away the 7 days start the day after you land. Same rules as Android's FreeTimes.kt; both answer
+// appcheck/fixtures/free-cases.json.
+const FREE_FROM = 9, FREE_TO = 21, FREE_MIN = 60, NOT_BUSY = ["pay", "ret", "upkeep", "yearly", "expires", "renewal"];
+// what holds a stretch of time on day d (not done, no briefs, logs or alerts), clipped to that day: [{ e, s, x }]
+const timedOn = (events, d) => { const d0 = +denverAt(d + "T00:00:00"), d1 = +denverAt(plusDay(d, 1) + "T00:00:00");
+  return weekDays(events, d, 1)[0].list.filter(e => e.start?.dateTime).map(e => { const s = Date.parse(e.start.dateTime), x = e.end?.dateTime ? Date.parse(e.end.dateTime) : 0;
+    return { e, s: Math.max(s, d0), x: Math.min(x > s ? x : s + 30 * 60e3, d1) }; }).filter(b => b.x > b.s).sort((a, b) => a.s - b.s || a.x - b.x); };
+// "9 AM", "2:30 PM"
+const freeClock = (ms) => dpClock(ms).replace(":00", "");
+function freeTimes(events, now, t, n = 7) {
+  const away = tripsOf(events).map(T => { const S = tripState(T, now); return { a: S.depDay || "0000", b: S.homeDay || "9999" }; });
+  const gone = (d) => away.find(w => d >= w.a && d <= w.b);
+  let start = t; const w0 = gone(t); if (w0) { if (w0.b === "9999") return { days: [], back: null }; start = plusDay(w0.b, 1); }
+  const days = [];
+  for (let i = 0; i < n; i++) {
+    const d = plusDay(start, i); if (gone(d)) continue;
+    const a = +denverAt(`${d}T${String(FREE_FROM).padStart(2, "0")}:00:00`), b = +denverAt(`${d}T${FREE_TO}:00:00`), half = 30 * 60e3;
+    let cur = Math.max(a, d === t ? Math.ceil(now / half) * half : a); const spans = [];
+    for (const k of timedOn(events, d).filter(k => !NOT_BUSY.includes(kindOf(k.e))).concat({ s: b, x: b })) {
+      const s = Math.min(k.s, b); if (s - cur >= FREE_MIN * 60e3) spans.push({ s: cur, e: s }); cur = Math.max(cur, k.x); }
+    const text = !spans.length ? "" : spans.length === 1 && spans[0].s === a && spans[0].e === b ? "any time"
+      : spans.map(p => p.e === b ? `after ${freeClock(p.s)}` : p.s === a ? `before ${freeClock(p.e)}` : `${freeClock(p.s)}–${freeClock(p.e)}`).join(" or ");
+    days.push({ d, name: weekDayName(d, d).replace("Today · ", ""), spans, text, allDay: weekDays(events, d, 1)[0].list.filter(e => e.start?.date && !NOT_BUSY.includes(kindOf(e))).map(nice) });
+  }
+  return { days, back: w0 ? w0.b : null };
+}
+// the message: only the days picked, never what you're doing
+const freeText = (days) => days.length ? "When I'm free:\n" + days.map(x => `${x.name}: ${x.text}`).join("\n") : "";
+function openFree() {
+  const F = freeTimes(EV, Date.now(), today()), open = F.days.filter(x => x.spans.length), busy = F.days.filter(x => !x.spans.length);
+  const f = openFull(`<div class="kicker">${F.back ? "After your trip" : "Next 7 days"}</div><div class="big">When you're free</div>`
+    + (open.length ? `<div class="when">Tap a day to leave it out. What you're doing is never in the message.</div><div class="card soon free-l">${open.map((x, i) => `<button type="button" aria-pressed="true" data-free="${i}"><span class="ck" aria-hidden="true"></span><span class="n"><span class="h"><b>${esc(x.name)}</b>${x.allDay.length ? ` <small>· ${esc(x.allDay.join(", "))}</small>` : ""}</span> <span class="w">${esc(x.text)}</span></span></button>`).join("")}</div>`
+      + (busy.length ? `<div class="when">No free hour: ${esc(busy.map(x => x.name).join(", "))}</div>` : "")
+      + `<h2 class="wk-h"><span>Your message</span></h2><div class="card"><div class="desc free-msg" aria-live="polite"></div></div><div class="acts" style="margin-top:14px">${navigator.share ? `<button class="free-send">Send</button>` : ""}<button class="${navigator.share ? "g " : ""}free-copy">Copy</button></div>`
+      : `<div class="empty">No free hour between 9 AM and 9 PM in these days.</div>`));
+  const picked = () => open.filter((_, i) => f.querySelector(`[data-free="${i}"]`)?.getAttribute("aria-pressed") === "true"), msg = f.querySelector(".free-msg");
+  const show = () => { if (!msg) return; const t = freeText(picked()); msg.textContent = t || "Pick at least one day."; f.querySelectorAll(".free-send,.free-copy").forEach(b => { b.disabled = !t; }); }; show();
+  f.querySelector(".free-l")?.addEventListener("click", ev => { const b = ev.target.closest("[data-free]"); if (!b) return; b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); show(); });
+  const copy = async () => { try { await navigator.clipboard.writeText(freeText(picked())); toast("Copied. Paste it in your message."); } catch { toast("Couldn't copy. Select the message and copy it."); } };
+  // where the page may not open the share sheet (inside claude.ai) Send copies instead; closing the sheet does nothing
+  f.querySelector(".free-send")?.addEventListener("click", () => navigator.share({ text: freeText(picked()) }).catch(e => e?.name === "AbortError" ? 0 : copy()));
+  f.querySelector(".free-copy")?.addEventListener("click", copy);
+}
+// ---- Two things at once: what overlaps, and one tap to move the one that can move. ----
+// A clash is two timed things that overlap where at least one is solid (an appointment, travel, a tee time, or longer than
+// half an hour): two half-hour reminders at 5 PM are a list, not a clash. Travel on travel (check in, leave for the
+// airport) isn't one either. The softer one moves (never an appointment, travel or tee time) to the first free quarter
+// hour after the other, that day, by 10 PM. Same rules as Android's FreeTimes.kt; free-cases.json has these too.
+const clashFixed = (e) => ["appt", "travel"].includes(kindOf(e)) || isTee(e);
+function clashes(events, now, t, n = 7) {
+  const out = [], Q = 15 * 60e3;
+  for (let i = 0; i < n; i++) {
+    const d = plusDay(t, i), L = timedOn(events, d), solid = (b) => clashFixed(b.e) || b.x - b.s > 30 * 60e3, end = +denverAt(`${d}T${DP_TO}:00:00`);
+    for (let p = 0; p < L.length; p++) for (let q = p + 1; q < L.length; q++) {
+      const a = L[p], b = L[q], s = Math.max(a.s, b.s), x = Math.min(a.x, b.x);
+      if (x <= s || x <= now || !(solid(a) || solid(b)) || (kindOf(a.e) === "travel" && kindOf(b.e) === "travel")) continue;
+      if (evDate(a.e) < d && evDate(b.e) < d) continue;   // already said on the day it began
+      const can = [b, a].filter(k => !clashFixed(k.e) && dayMovable(k.e, d) && k.s > now), m = can.find(k => !solid(k)) || can[0], other = m === a ? b : a;
+      let at = null;
+      if (m) { const len = m.x - m.s, rest = L.filter(k => k !== m);
+        for (let c = Math.ceil(Math.max(other.x, now) / Q) * Q; c + len <= end; c += Q) if (!rest.some(k => k.s < c + len && k.x > c)) { at = c; break; } }
+      out.push({ key: [a, b].map(k => k.e.id + "@" + Math.round(Date.parse(k.e.start.dateTime) / 60e3)).sort().join("+"), d, a: a.e.id, b: b.e.id,
+        line: `${cap1(weekName(a.e))} and ${cap1(weekName(b.e))}`, when: `${dpClock(s)}–${dpClock(x)}`, move: at === null ? null : { id: m.e.id, name: weekName(m.e), at } });
+    }
+  }
+  return out;
+}
+// the ones you said are fine stay quiet on this device until one of the two moves
+const clashOk = () => { try { return JSON.parse(localStorage.getItem("clashOk") || "[]"); } catch { return []; } };
+function clashCard(list, t = today()) {
+  const L = list.filter(c => !clashOk().includes(c.key)).slice(0, 3); if (!L.length) return "";
+  return `<div class="card clash" aria-label="Two things at once"><div class="t">Two things at once</div>` + L.map(c => `<div class="cl"><div><b>${esc(c.line)}</b><div class="when">${esc((c.d === t ? "Today" : weekDayName(c.d, t).replace(/ · .*/, "")) + ", " + c.when)}</div></div>`
+    + `<div class="acts">${c.move ? `<button data-clash="${esc(c.key)}">Move ${esc(short(c.move.name, 22))} to ${esc(dpClock(c.move.at))}</button>` : ""}<button class="g" data-clashok="${esc(c.key)}" aria-label="That's fine: ${esc(c.line)}">That's fine</button></div></div>`).join("") + `</div>`;
 }
 
 // ---- Trip: the flights on your calendar make a trip (out of Denver, back into Denver). Today gets a card: the countdown
@@ -1657,7 +1745,7 @@ function renderToday() {
     + yearCta(t)
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", foldCards(alerts.map(e => card(e, { acts: doneActs })), ALERTS_SHOW, "alert")) : "")
-    + section("Today", wrapCard(WRAP = wrapUp(EV, Date.now(), t)) + dayCard(dayPlan(DAYLIST = reminders, Date.now(), t)) + fitCard(FIT = dayFit(EV, Date.now(), t)) + todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
+    + section("Today", clashCard(clashes(EV, Date.now(), t, 2), t) + wrapCard(WRAP = wrapUp(EV, Date.now(), t)) + dayCard(dayPlan(DAYLIST = reminders, Date.now(), t)) + fitCard(FIT = dayFit(EV, Date.now(), t)) + todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + section("Tonight", tonightCard(ton), tonightSum(ton))
     + (typeof golfToday === "function" ? golfToday(t) : "")
@@ -2449,7 +2537,7 @@ function openBetTools() {
   const f = openFull(`<div class="kicker">Bet math</div><div class="big">Calculators</div>${Object.keys(CALCS).map(k => calcCard(k)).join("")}`);
   wireCalcs(f);
 }
-const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip };
+const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip, free: openFree, timer: openTimer };
 
 // ============ quick add: "dentist tue 3pm", "pay rent $1850 on the 1st" → the right calendar event ============
 // The words are read here, on the page: a day and a time put it straight on your calendar (no wait for the Pocket
@@ -2766,6 +2854,14 @@ document.addEventListener("submit", async (e) => {
   if (await qaBoxAdd(text)) { QA_TEXT = ""; const i = $("#qaIn"); if (i) { i.value = ""; qaShow(); } }
 });
 let qaRec = null;
+// Two things at once: move the softer one, or say it is fine
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-clash],[data-clashok]"); if (!b) return;
+  if (b.dataset.clashok) { try { localStorage.setItem("clashOk", JSON.stringify([...clashOk(), b.dataset.clashok].slice(-60))); } catch {}
+    const week = !!b.closest(".full"); renderAll(); if (week) openWeek(); return; }
+  const c = clashes(EV, Date.now(), today()).find(c => c.key === b.dataset.clash), e = c?.move && EV.find(e => e.id === c.move.id);
+  if (e) { closeFull(); moveAt(e, new Date(c.move.at)); }
+});
 document.addEventListener("click", (e) => {
   const b = e.target.closest("#qaMic"); if (!b || !QA_SR) return;
   if (qaRec) { qaRec.stop(); return; }
@@ -2885,6 +2981,68 @@ const CMDS = {
   home: async () => { const v = await confirmSheet({ heading: "Home details for upkeep reminders", fields: [{ label: "Home", type: "select", options: ["house", "condo", "apartment"] }, { label: "Sprinklers", type: "select", options: ["yes", "no"] }, { label: "Snow tires", type: "select", options: ["yes", "no"] }], ok: "Save" }); if (v) queue(`home: ${v[0]}, sprinklers ${v[1]}, snow tires ${v[2]}`); },
   whostarts: async () => { const v = await confirmSheet({ heading: "Is WhoStarts live on Google Play?", body: "This turns on your weekly WhoStarts Play check.", ok: "Yes, it's live" }); if (v) queue("WhoStarts is live"); },
 };
+// ---- a timer for what you're working on ("Start timer" in a Today row's menu, or "timer" in Go to or do) ----
+// One at a time, kept on this device: it runs by its end time, so closing the page or the app doesn't stop it. It lasts
+// as long as the thing is on your calendar for (5 min to 3 h), else 25 min. A bar at the top of every tab shows what's
+// left; Done marks the thing done (with Undo). Same rules as Android's WorkTimer.kt; both answer
+// appcheck/fixtures/timer-cases.json. { id, name, len, end (ms), left: ms while paused, else null }
+const TM_DEF = 25 * 60e3, TM_ADD = 5 * 60e3, TM_KEEP = 12 * 3600e3;
+// not a bill, an appointment, travel or a tee time: those aren't work you sit down to
+const timerFits = (e) => !["pay", "appt", "travel"].includes(kindOf(e)) && !isTee(e);
+const timerLen = (e) => { const l = e?.start?.dateTime && e.end?.dateTime ? Date.parse(e.end.dateTime) - Date.parse(e.start.dateTime) : 0; return l >= TM_ADD && l <= 3 * 3600e3 ? l : TM_DEF; };
+const timerNew = (id, name, len, now) => ({ id, name, len, end: now + len, left: null });
+const timerLeft = (T, now) => T.left ?? Math.max(0, T.end - now);
+// pause, resume, or 5 more minutes (after the end: a fresh 5)
+function timerAct(T, act, now) {
+  const left = timerLeft(T, now);
+  if (act === "pause") return T.left !== null || !left ? T : { ...T, left };
+  if (act === "resume") return T.left === null ? T : { ...T, end: now + T.left, left: null };
+  if (!left) return { ...T, len: TM_ADD, end: now + TM_ADD, left: null };
+  return { ...T, len: T.len + TM_ADD, end: T.end + TM_ADD, left: T.left === null ? null : T.left + TM_ADD };
+}
+// "24:59", "1:05:00"
+const timerText = (ms) => { const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = (x) => String(x).padStart(2, "0"); return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`; };
+const timerSay = (T, now) => T.left !== null ? "Paused" : timerLeft(T, now) ? "Until " + dpClock(T.end) : "Time's up";
+// what was saved, or null: garbage, or a timer that ended over 12 hours ago
+function timerRead(raw, now) { try { const T = JSON.parse(raw || "null"); return T && typeof T.name === "string" && T.len > 0 && Number.isFinite(T.end) && (T.left === null || T.left > 0) && (T.left !== null || now - T.end < TM_KEEP) ? T : null; } catch { return null; } }
+let TIMER = (() => { try { return timerRead(localStorage.getItem("timer"), Date.now()); } catch { return null; } })(), timerTick = null, timerRang = !!TIMER && !timerLeft(TIMER, Date.now());
+function setTimer(T) { TIMER = T; timerRang = !!T && !timerLeft(T, Date.now()); try { T ? localStorage.setItem("timer", JSON.stringify(T)) : localStorage.removeItem("timer"); } catch {} showTimer(); }
+function startTimer(e) {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch {}
+  if (TIMER?.id !== (e?.id || "") || !timerLeft(TIMER, Date.now())) setTimer(timerNew(e?.id || "", e ? nice(e) : "Focus", timerLen(e), Date.now()));
+  openTimer();
+}
+function openTimer() {
+  if (!TIMER) return startTimer(null);
+  openFull(`<div class="tm-page"><div class="kicker" id="tmWhen"></div><div class="big">${esc(TIMER.name)}</div>`
+    + `<div class="tm-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90"/><circle class="on" cx="100" cy="100" r="90" pathLength="1" transform="rotate(-90 100 100)"/></svg><div id="tmTime" role="timer"></div></div>`
+    + `<div class="acts"><button data-tm="go"></button><button class="g" data-tm="add">+5 min</button></div><div class="acts">${TIMER.id ? `<button class="g" data-tm="done">Done</button>` : ""}<button class="g" data-tm="stop">Stop timer</button></div></div>`);
+  try { navigator.wakeLock?.request("screen").then(w => { if (fullEl?.querySelector(".tm-page")) wakeLock = w; else w.release(); }, () => {}); } catch {}
+  showTimer();
+}
+// the bar and the page, twice a second while a timer is on
+function showTimer() {
+  const now = Date.now(), T = TIMER, bar = $("#tmBar"), left = T ? timerLeft(T, now) : 0, live = T && T.left === null && left > 0;
+  if (live && !timerTick) timerTick = setInterval(showTimer, 500);
+  if (!live && timerTick) { clearInterval(timerTick); timerTick = null; }
+  if (T && !left && !timerRang) { timerRang = true; [0, 350, 700].forEach(d => setTimeout(() => beep(880, 220), d));
+    try { if (window.Notification?.permission === "granted" && document.hidden) new Notification("Time's up", { body: T.name }); } catch {} if (!fullEl?.querySelector(".tm-page")) toast(`Time's up: ${short(T.name)}`); }
+  if (bar) { bar.hidden = !T; if (T) { bar.classList.toggle("over", !left); const h = `<span class="n">${esc(T.name)}</span> <b>${left ? timerText(left) : "Time's up"}</b>${T.left !== null ? " <small>paused</small>" : ""}<span aria-hidden="true"> ›</span>`; if (bar.innerHTML !== h) bar.innerHTML = h; } }
+  const f = fullEl?.querySelector(".tm-page"); if (!f) return; if (!T) return closeFull();
+  f.querySelector("#tmTime").textContent = timerText(left); f.querySelector("#tmWhen").textContent = timerSay(T, now); f.classList.toggle("over", !left);
+  f.querySelector(".on").style.strokeDashoffset = String(1 - left / T.len);
+  const go = f.querySelector('[data-tm="go"]'); go.hidden = !left; go.textContent = T.left !== null ? "Resume" : "Pause";
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-tm]"); if (!b || !TIMER) return; const k = b.dataset.tm;
+  if (k === "go") return setTimer(timerAct(TIMER, TIMER.left === null ? "pause" : "resume", Date.now()));
+  if (k === "add") return setTimer(timerAct(TIMER, "add", Date.now()));
+  const e = k === "done" && EV.find(e => e.id === TIMER.id); setTimer(null);
+  if (e && !isDone(e)) ACTS.done(e, "Done");
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) showTimer(); });
+showTimer();   // one left running when the page closed
+
 const ACTS = {
   done: (e, label) => markDone(e, "done", label),
   // a bill: what you paid (its own amount filled in; Enter keeps it), written on the done line so "Bills this month" adds it up
@@ -2899,6 +3057,7 @@ const ACTS = {
   drop: (e) => markDone(e, "dropped"),
   snooze: (e) => snooze(e),
   later: (e) => later(e),
+  timer: (e) => startTimer(e),
   dropstale: async (e) => { const v = await confirmSheet({ heading: "Drop stale items", body: "Drops the stale items numbered in your Sunday reset.", fields: [{ label: "Which numbers (blank = all)", ph: "1 and 3" }], ok: "Drop" }); if (v) queue("drop stale" + (v[0] ? " " + v[0] : "")); },
   stopshow: async (e) => { const name = title(e).replace(/^Show watch:\s*/, ""); if (await confirmSheet({ heading: `Stop watching ${name}?`, ok: "Stop" })) queue("stop show watch " + name); },
   stopprice: async (e) => { const name = title(e).replace(/^Price watch:\s*/, "").replace(/ – (target|any).*$/, ""); if (await confirmSheet({ heading: `Stop watching ${name}?`, ok: "Stop" })) queue("stop watching " + name); },
@@ -3210,7 +3369,7 @@ document.addEventListener("keydown", (e) => {
 const GO = [
   ["today", "Today", "home tab agenda"], ["ski", "Ski", "tab workout powder snow"], ["bets", "Sports", "tab bets picks slate lesson"],
   ["pool", "Pool", "tab practice drill"], ["golf", "Golf", "tab tee times course"], ["life", "Admin", "tab bills returns appointments"],
-  ["week", "Your week", "next 7 days calendar upcoming"], ["year", "Year in review", "recap stats"], ["trip", "Your trip", "flights travel packing vacation"],
+  ["week", "Your week", "next 7 days calendar upcoming"], ["year", "Year in review", "recap stats"], ["trip", "Your trip", "flights travel packing vacation"], ["free", "Send my free times", "availability share open slots meet"], ["timer", "Focus timer", "pomodoro countdown stopwatch"],
   ["add", "Add a reminder", "new task todo bill appointment quick"], ["refresh", "Refresh", "reload sync update"],
   ["snoozeall", "Move overdue to tomorrow", "snooze overdue catch up"], ["price", "Watch an item's price", "deal drop sale"],
   ["flight", "Watch a flight", "airfare fare plane"], ["show", "Watch for a show", "concert tickets comedian game"],

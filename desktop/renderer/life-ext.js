@@ -372,20 +372,34 @@ function golfState() {
 // and keeps them as they are when it saves:
 //   WINDOW: 2026-12-19 11:00-14:30 56°F, dry, calm               a warm, dry winter weekend day in the 15-day forecast
 //   CLOSED: Evergreen (Denver Golf) (season, since 2026-11-30)    a course listing no tee times (season / weather / closed)
+//   UNREAD: Saddle Rock (GolfNow, blocked since 2026-12-15) https://…   a course the last check couldn't read, and its own booking page
 const GOLF_WINDOW = /^\s*WINDOW:\s*(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s*(.*?)\s*$/i;
 const GOLF_CLOSED = /^\s*CLOSED:\s*(.+?)(?:\s+\((season|weather|closed), since (\d{4}-\d{2}-\d{2})\))?\s*$/i;
+const GOLF_UNREAD = /^\s*UNREAD:\s*(.+?)\s+\(([^()]+?)(?:,\s*(blocked))?(?:,?\s+since (\d{4}-\d{2}-\d{2}))?\)(?:\s+(https:\/\/\S+))?\s*$/i;
 function golfWatcherLines(d) {
   const lines = String(d || "").split("\n");
   return {
     windows: lines.map(l => l.match(GOLF_WINDOW)).filter(Boolean).map(m => ({ date: m[1], from: m[2].padStart(5, "0"), to: m[3].padStart(5, "0"), summary: m[4] })),
     closed: lines.map(l => l.match(GOLF_CLOSED)).filter(Boolean).map(m => ({ course: m[1], kind: (m[2] || "closed").toLowerCase(), since: m[3] || null })),
-    watcherLines: lines.filter(l => /^\s*(WINDOW|CLOSED):/i.test(l)).map(l => l.trim()),
+    unread: lines.map(l => l.match(GOLF_UNREAD)).filter(Boolean).map(m => ({ course: m[1], source: m[2], blocked: !!m[3], since: m[4] || null, link: m[5] || null })),
+    watcherLines: lines.filter(l => /^\s*(WINDOW|CLOSED|UNREAD):/i.test(l)).map(l => l.trim()),
   };
 }
 // "Evergreen (Denver Golf)" and "Evergreen Golf Course" are the same course (the watcher's season.js key)
 const golfKey = (c) => String(c || "").replace(/\s*\(.*\)\s*$/, "").replace(/\s+-\s+colorado$/i, "").replace(/\b(golf|course|club|the|links|18)\b/gi, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 const golfSame = (a, b) => { const x = golfKey(a), y = golfKey(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
 const golfClosedOf = (course, closed) => closed.find(c => c.course === course) || closed.find(c => golfSame(course, c.course)) || null;
+// The courses the last check couldn't read: "nothing yet" there means nobody looked, so the tab says so, with each
+// course's own booking page. Same words as Android's unreadHead / unreadWhy; both answer appcheck/fixtures/golf-unread.json.
+const golfUnreadName = (c) => c.replace(/ Golf (Course|Club)( - Colorado)?/g, "").replace(/\s*\([^)]*\)\s*$/, "");
+const golfUnreadHead = (list) => `Can't check ${list.length === 1 ? golfUnreadName(list[0].course) : list.length + " courses"}`;
+const golfUnreadWhy = (u) => u.blocked ? `Blocked by ${u.source}${u.since ? " since " + new Date(u.since + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}` : `${u.source} didn't load at the last check`;
+function golfUnreadCard(list) {
+  if (!list.length) return "";
+  return `<div class="card golfunread" aria-label="Can't check"><div class="t">⚠️ ${esc(golfUnreadHead(list))}</div>`
+    + list.map(u => `<div class="teamrow line2" style="margin-top:8px"><div style="min-width:0"><b>${esc(golfUnreadName(u.course))}</b><div class="when">${esc(golfUnreadWhy(u))}</div></div>${u.link ? `<a class="l" style="flex-shrink:0" href="${esc(u.link)}" target="_blank" rel="noopener" aria-label="Look at ${esc(golfUnreadName(u.course))} yourself">Look ↗</a>` : ""}</div>`).join("")
+    + `<div class="desc" style="margin-top:8px">You won't hear about openings there until ${list.length === 1 ? "it's" : "they're"} read again.</div></div>`;
+}
 const GOLF_SHUT = { season: "Closed for season", weather: "Closed for now", closed: "No tee times" };
 const golfShutWhy = (c) => (c.kind === "season" ? "Likely closed for the season" : c.kind === "weather" ? "Likely snow or frozen ground" : "Closed or booked up") + (c.since ? ` – no tee times listed since ${new Date(c.since + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" })}` : "");
 // "Open again": the watcher drops a course's CLOSED line once its tee sheet lists tee times again (season.js), but writes no
@@ -588,6 +602,7 @@ function renderGolf() {
   const foundRows = g.found.filter(f => f.date >= t && !opened.some(e => title(e).includes(f.course) && title(e).includes(f.time.replace(/\s+/g, " "))));
   $("#tab-golf").innerHTML =
     golfGlance({ booked, opened: opened.map(e => ({ e, date: teeDay(e) })), found: foundRows, wants, courses: g.courses })
+    + golfUnreadCard(g.unread)
     + golfWindowCard(g, wants, t)
     + (booked.length ? section("Booked tee times", booked.map(e => `<div class="card" data-ev="${esc(e.id)}"><div class="t">${esc(title(e).replace(/^Personal: ⛳ tee time – /, "⛳ "))}</div>
         <div class="when">${duePill(e)}${esc(new Date(evStart(e)).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</div>
@@ -608,7 +623,7 @@ function renderGolf() {
         ${teeTimeline(w, g.found)}</div>`).join(""), `<button class="l" data-golf="addwant">+ Add a day</button>`,
       g.courses.length ? emptyMsg("No days picked yet. Pick a day and a time window and every course you'd play is checked every hour for an opening.", `<button class="g" data-golf="addwant">Pick a day to play</button>`)
         : emptyMsg("Add a course you'd play first, then pick the days and times you want to play."))
-    + section("Courses you'd play", `<div class="card"><div class="setpick">${g.courses.map(c => { const shut = golfClosedOf(c, g.closed), back = !shut && golfAgainOf(c, again); return `<label>⛳ ${esc(c)}${shut ? ` <span class="pill golfshut" title="${esc(golfShutWhy(shut))}">${GOLF_SHUT[shut.kind] || GOLF_SHUT.closed}</span>` : back ? ` <span class="pill good golfback" title="Taking tee times again">Open again</span>` : ""} <button class="l" data-golf="rmcourse" data-v="${esc(c)}" aria-label="Stop watching ${esc(c)}" style="padding:0 2px">✕</button></label>`; }).join("") || '<div class="empty">No courses yet. Add the public courses you\'d play and their tee sheets are watched for the days you pick.</div>'}</div>
+    + section("Courses you'd play", `<div class="card"><div class="setpick">${g.courses.map(c => { const shut = golfClosedOf(c, g.closed), back = !shut && golfAgainOf(c, again), blind = golfClosedOf(c, g.unread); return `<label>⛳ ${esc(c)}${blind ? ` <span class="pill golfshut" title="${esc(golfUnreadWhy(blind))}">Can't check</span>` : shut ? ` <span class="pill golfshut" title="${esc(golfShutWhy(shut))}">${GOLF_SHUT[shut.kind] || GOLF_SHUT.closed}</span>` : back ? ` <span class="pill good golfback" title="Taking tee times again">Open again</span>` : ""} <button class="l" data-golf="rmcourse" data-v="${esc(c)}" aria-label="Stop watching ${esc(c)}" style="padding:0 2px">✕</button></label>`; }).join("") || '<div class="empty">No courses yet. Add the public courses you\'d play and their tee sheets are watched for the days you pick.</div>'}</div>
         ${g.courses.length < 3 ? `<div class="when" style="margin-top:10px">Quick add</div><div class="setpick">${GOLF_COURSES.filter(c => !g.courses.includes(c)).slice(0, 4).map(c => `<button class="l" data-golf="quickcourse" data-v="${esc(c)}" aria-label="Watch ${esc(c)}">+ ${esc(c)}</button>`).join("")}</div>` : ""}
         <div class="acts"><button data-golf="addcourse">+ Add a course</button></div>${g.checked ? `<div class="when" style="margin-top:6px">Last checked: ${esc(g.checked)}</div>` : ""}</div>`)
     + section("Season", golfAgainCard(again, g.found, t) + (g.closed.length && !g.season ? `<div class="card"><div class="t">❄️ ${g.closed.length} course${g.closed.length > 1 ? "s" : ""} not taking tee times</div>
