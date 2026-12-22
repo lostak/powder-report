@@ -13,6 +13,7 @@ for n in re.findall(r'<node [^>]*>',x):
         a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n)[1])));print((a[0]+a[2])//2,(a[1]+a[3])//2,a[1]);break
 PY
 }
+. ./settle.sh
 adb install -r PowerRank.apk || exit 1
 adb logcat -c; adb shell am start -W -n $P/.MainActivity; sleep 12
 dump 'text="117"' || fail "the grid never appeared"
@@ -24,11 +25,15 @@ import re
 print([(m[1] or m[2]) for m in re.finditer(r'text="([^"]*)"[^>]*?content-desc="([^"]*)"',open('/tmp/u.xml').read()) if m[1] or m[2]])
 PY
 shot open
-read -r x y _ < <(at '10"'); [ -n "${x:-}" ] && { adb shell input tap $x $y; sleep 3; adb shell input text 3; sleep 2; shot typing; dump 'text="110"' || fail "total did not follow the typed score"; } || fail "no score box found"
+read -r x y _ < <(at '10"'); if [ -n "${x:-}" ]; then
+  adb shell input tap $x $y; sleep 3; adb shell input text 3; sleep 2; shot typing
+  dump 'text="110"' || fail "total did not follow the typed score"
+  if grep -q 'automatic updates' /tmp/u.xml; then fail "the banner covers scores while typing"; fi
+else fail "no score box found"; fi
 adb shell input keyevent 4; sleep 1
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 6; dump 'text="110"' || fail "scores were not kept"
 adb shell cmd uimode night yes; sleep 5; shot dark
 adb logcat -d | grep -E 'FATAL EXCEPTION|Process: com.lostak|VerifyError|PowerRankUpdate' | head
 adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P | head -20
-adb logcat -d | grep -q "Process: $P" && fail "the app crashed"
+adb logcat -d | grep -qE "Process: $P|ANR in $P" && fail "the app crashed or hung"
 [ $ok = 1 ] && echo "PHONE CHECK PASSED" || exit 1
