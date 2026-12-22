@@ -32,8 +32,10 @@ read -r x y _ < <(at '10"'); if [ -n "${x:-}" ]; then
 else fail "no score box found"; fi
 adb shell input keyevent 4; sleep 1
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 6; dump 'text="110"' || fail "scores were not kept"
+read -r x y _ < <(at 'Group'); adb shell input tap ${x:-0} ${y:-0}; sleep 2; dump 'text="226"' || fail "group total is not 226 (110 + 116)"; shot group
 adb shell cmd uimode night yes; sleep 5; shot dark
 adb logcat -d | grep -E 'FATAL EXCEPTION|Process: com.lostak|VerifyError|PowerRankUpdate' | head
 adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P | head -20
 adb logcat -d | grep -qE "Process: $P|ANR in $P" && fail "the app crashed or hung"
 [ $ok = 1 ] && echo "PHONE CHECK PASSED" || exit 1
+exec ci/self-update.sh
