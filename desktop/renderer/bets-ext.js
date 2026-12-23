@@ -8,7 +8,7 @@
 (() => { const st = document.createElement("style"); st.textContent = `
   .bh-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
   .bh-chips button{padding:5px 11px;font-size:12.5px;border-radius:99px;background:var(--panel2);color:var(--mute)}
-  .bh-chips button.on{background:var(--btn);color:#fff}
+  .bh-chips button.on{background:var(--btn);color:var(--btn-ink,#fff)}
   .bh-day{font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--mute);margin:14px 2px 4px}
   .bh-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;height:76px;padding:0;border-top:1px solid var(--line);overflow:hidden}
   .bh-row.pk{height:106px}

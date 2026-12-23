@@ -362,7 +362,7 @@
   .sheet .qa-prev{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:var(--panel2)}
   .chips{display:flex;gap:6px;flex-wrap:wrap}
   .chips button{background:var(--panel2);color:var(--ink);border-radius:99px;padding:7px 12px;font-size:13px}
-  .chips button[aria-pressed="true"]{background:var(--btn);color:#fff}
+  .chips button[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink,#fff)}
   .toast{width:max-content;max-width:min(92vw,520px)}
   .toast-act{background:none;color:var(--gold,var(--acc));padding:2px 0 2px 12px;font-weight:800;text-decoration:underline;text-underline-offset:3px;border-radius:0;box-shadow:none}
   .found{margin-top:8px}
@@ -2017,7 +2017,7 @@ function renderBets() {
   $("#tab-bets").innerHTML =
     section("Today's slate", slate ? card(slate) : `<div class="empty">Posts at 6:13 AM.</div>`, askBtn("Walk me through today's betting slate and picks. Any line moves since this morning I should check?", "Ask Claude"))
     + section("Tonight's lesson", `<div class="card tap" data-open="bet"><button class="go" data-open="bet">Open<span class="sr-only"> the lesson</span> ›</button><div class="t">Lesson ${betNum()} of 20: ${esc(BET_NAMES[betNum() - 1])}</div>
-      <div class="when">${L.sessions} lessons logged${L.last ? " · last: " + esc(L.last) : ""}</div>
+      <div class="when">${L.sessions} lesson${L.sessions === 1 ? "" : "s"} logged${L.last ? " · last: " + esc(L.last) : ""}</div>
       <div class="when" style="margin-top:6px">${lesson ? "Tonight's lesson is ready." : "Claude can teach it now, or it posts at 8:37 PM."}</div>
       <div class="acts"><button data-open="bet">Start lesson</button><button class="g" data-open="bettools">Calculators</button></div></div>`)
     + section("Picks log", picks ? (window.picksLogCard ? picksLogCard(picks) : card(picks)) : "", "", emptyMsg("No picks logged yet. Picks are logged here with each morning's slate (6:13 AM)."))
