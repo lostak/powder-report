@@ -340,7 +340,10 @@
   .free-l .ck{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--mute);display:grid;place-items:center} .free-l [aria-pressed="true"] .ck{background:var(--good);border-color:var(--good)}
   .free-l [aria-pressed="true"] .ck::after{content:"";width:10px;height:5px;border:solid var(--panel);border-width:0 0 2.5px 2.5px;transform:translateY(-1.5px) rotate(-45deg)} .free-l [aria-pressed="false"] .n{opacity:.6}
   .free-msg{white-space:pre-line;user-select:text}
-  .dayfit .fit-l{margin:6px 0 2px;padding-left:18px;font-size:13.5px;line-height:1.55}
+  .dayover{border-left:3px solid var(--warn)} .ld{padding:6px 14px} .ld-r{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:9px 0 11px} .ld-r+.ld-r{border-top:1px solid var(--line)} .ld-r .n{font-size:14.5px;font-weight:600} .ld-r .v{font-size:13.5px;color:var(--mute);font-variant-numeric:tabular-nums} .ld-r.over .v b{color:var(--ink)}
+  .ld-r .b{grid-column:1/-1;position:relative;height:8px;border-radius:4px;background:var(--panel2)} .ld-r .b i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--acc)} .ld-r.over .b i{background:var(--bad)} .ld-r .b u{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink)}
+  .ld-c button,.cd .chips button{min-height:44px;padding:7px 14px} .free-l>button:disabled{cursor:default;opacity:1}
+  .dayfit .fit-l,.dayover .fit-l{margin:6px 0 2px;padding-left:18px;font-size:13.5px;line-height:1.55}
   .dp-blk{cursor:grab}
   .dp-blk.drag{cursor:grabbing;z-index:2;box-shadow:0 0 0 2px var(--ink);transition:none}
   @media (pointer:coarse){.dp-bar{height:34px}.dp-blk span{line-height:28px}}
@@ -1324,7 +1327,7 @@ function openWeek() {
     // a row's spoken name is what it shows: "7:00 PM Water the plants bill"; a timed one that began on an earlier day: "Until 1:00 AM"
     const inner = `<span class="d">${e.start?.date ? "All day" : evDate(e) < d ? "Until " + esc(WHEN_TIME.format(new Date(e.end.dateTime))) : esc(WHEN_TIME.format(evStart(e)))}</span> <span class="n">${esc(weekName(e))}</span>${lab || k ? ` <span class="k">${esc(lab)}${k ? `<span aria-hidden="true"> ›</span>` : ""}</span>` : ""}`;
     return k ? `<button class="${past ? "past" : ""}" data-wk="${k}" data-ev="${esc(e.id)}">${inner}</button>` : `<div class="${past ? "past" : ""}">${inner}</div>`; };
-  openFull(`<div class="kicker">Next 7 days</div><div class="big">Your week</div><div class="when wk-sum">${esc(weekSummary(days))}</div><div class="acts wk-free-b"><button data-open="free">Send my free times</button></div>${clashCard(clashes(EV, now, t), t)}`
+  openFull(`<div class="kicker">Next 7 days</div><div class="big">Your week</div><div class="when wk-sum">${esc(weekSummary(days))}</div><div class="acts wk-free-b"><button data-open="free">Send my free times</button><button class="g" data-open="copyday">Copy a day</button><button class="g" data-open="load">Workload</button></div>${clashCard(clashes(EV, now, t), t)}`
     + days.map(x => `<h2 class="wk-h${x.list.length ? "" : " free"}"><span>${esc(weekDayName(x.d, t))}</span>${x.list.length ? `<small>${x.list.length}</small>` : ""}</h2>`
       + (x.list.length ? `<div class="card soon week">${x.list.map(e => row(e, x.d)).join("")}</div>` : `<div class="empty wk-free">Nothing on. A free day.</div>`)).join("")
     + `<div class="acts" style="margin-top:14px">${askBtn("Look at my calendar for the next 7 days: how does my week look, what should I get ahead of, and which day is best for a round of golf?", "Ask Claude about my week")}<button class="g" data-cmd="task">+ Add a reminder</button></div>`);
@@ -1406,6 +1409,116 @@ function clashCard(list, t = today()) {
   const L = list.filter(c => !clashOk().includes(c.key)).slice(0, 3); if (!L.length) return "";
   return `<div class="card clash" aria-label="Two things at once"><div class="t">Two things at once</div>` + L.map(c => `<div class="cl"><div><b>${esc(c.line)}</b><div class="when">${esc((c.d === t ? "Today" : weekDayName(c.d, t).replace(/ · .*/, "")) + ", " + c.when)}</div></div>`
     + `<div class="acts">${c.move ? `<button data-clash="${esc(c.key)}">Move ${esc(short(c.move.name, 22))} to ${esc(dpClock(c.move.at))}</button>` : ""}<button class="g" data-clashok="${esc(c.key)}" aria-label="That's fine: ${esc(c.line)}">That's fine</button></div></div>`).join("") + `</div>`;
+}
+
+// ---- Your workload: a limit for the day, and what can wait when it's over. ----
+// A day's load is its timed things for as long as they last (what overlaps counts once), and half an hour for each to-do
+// with no time, or whose time passed and is still open. Today counts from now on. Dates to know (birthdays, expirations,
+// renewals) don't count. Over the limit before 5 PM, Today names the reminders and upkeep that can wait: no-time ones
+// first, then the latest timed ones, half an hour at most each, never one that's on again in the next 6 days; never an
+// appointment, a trip, a tee time, a bill or a return. They go to the first of the next 6 days that has room (none has:
+// the lightest). Same rules as Android's DayLoad.kt; both answer appcheck/fixtures/dayload-cases.json.
+const LOAD_LIMIT = 480, LOAD_CHOICES = [180, 240, 300, 360, 480, 600, 0], LOAD_NOT = ["yearly", "expires", "renewal"], CAN_WAIT = ["reminder", "upkeep"];
+const loadLimit = () => { try { const v = localStorage.getItem("loadLimit"); return LOAD_CHOICES.includes(+v) && v !== null ? +v : LOAD_LIMIT; } catch { return LOAD_LIMIT; } };
+const loadShort = (e) => !(e.end?.dateTime && Date.parse(e.end.dateTime) - Date.parse(e.start.dateTime) > FIT_MIN * 60e3);
+// minutes on day d; now: only what's left of it (0 for a day ahead)
+function dayLoad(events, d, now = 0) {
+  const n = Math.floor(now / 60e3) * 60e3, held = timedOn(events, d).filter(k => !LOAD_NOT.includes(kindOf(k.e)));
+  let ms = 0, cur = n;
+  for (const k of held) { const s = Math.max(k.s, cur); if (k.x > s) { ms += k.x - s; cur = k.x; } }
+  const late = held.filter(k => k.x <= n && WRAP_MOVE.includes(kindOf(k.e)) && !isTee(k.e) && evDate(k.e) === d && loadShort(k.e)).length;
+  return Math.round(ms / 60e3) + FIT_MIN * (late + fitTodo(weekDays(events, d, 1)[0].list, d).length);
+}
+// the next 7 days: [{ d, name, min, over }] (over: minutes past the limit, 0 when under it or there's no limit)
+const weekLoad = (events, now, t, limit) => Array.from({ length: 7 }, (_, i) => { const d = plusDay(t, i), min = dayLoad(events, d, i ? 0 : now);
+  return { d, name: i === 0 ? "Today" : i === 1 ? "Tomorrow" : weekDayName(d, t), min, over: limit ? Math.max(0, min - limit) : 0 }; });
+function dayOver(events, now, t, limit) {
+  if (!limit || localISO(new Date(now)).slice(0, 10) !== t || +localISO(new Date(now)).slice(11, 13) >= WRAP_AT) return null;
+  const have = dayLoad(events, t, now); if (have <= limit) return null;
+  const days = Array.from({ length: 6 }, (_, i) => plusDay(t, i + 1)), again = new Set(days.flatMap(d => weekDays(events, d, 1)[0].list).map(leftKey));
+  const can = weekDays(events, t, 1)[0].list.filter(e => CAN_WAIT.includes(kindOf(e)) && !isTee(e) && !FIT_NOT.test(title(e)) && evDate(e) === t && !coversDay(e, days[0]) && !again.has(leftKey(e))
+    && (e.start?.date || (loadShort(e) && !(+evStart(e) <= now && now < (Date.parse(e.end?.dateTime || "") || 0)))));
+  let left = have, rest = events; const move = [];
+  for (const e of [...can.filter(e => e.start?.date).reverse(), ...can.filter(e => !e.start?.date).reverse()]) {
+    if (left <= limit) break;
+    const r = rest.filter(x => x !== e), l = dayLoad(r, t, now); if (l < left) { move.push(e); left = l; rest = r; }
+  }
+  const at = days.map(d => dayLoad(events, d) + FIT_MIN * move.length), room = at.findIndex(m => m <= limit), i = room >= 0 ? room : at.indexOf(Math.min(...at)), k = move.length;
+  return { have, left, move: move.map(e => e.id), names: move.map(e => cap1(soonName(e))), to: i + 1, day: days[i],
+    head: `${durText(have)} still to do today`, line: `That's ${durText(have - limit)} over your ${durText(limit)} limit.` + (k ? ` ${k === 1 ? "This" : "These"} can wait:` : ""),
+    foot: left <= limit ? "" : k ? `Still ${durText(left - limit)} over after that.` : "Nothing on it can wait: it's appointments, bills and plans.",
+    btn: k ? `Move ${k === 1 ? "it" : k} to ${i === 0 ? "tomorrow" : weekDayName(days[i], t)}` : "" };
+}
+function overCard(O) {
+  if (!O) return "";
+  return `<div class="card dayover" aria-label="A full day"><div class="t">${esc(O.head)}</div><div class="when">${esc(O.line)}</div>${O.names.length ? `<ul class="fit-l">${O.names.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}`
+    + (O.foot ? `<div class="when">${esc(O.foot)}</div>` : "") + `<div class="acts">${O.btn ? `<button data-cmd="overmove">${esc(O.btn)}</button>` : ""}<button class="g" data-open="load">My limit</button></div></div>`;
+}
+let OVER = null;
+function openLoad() {
+  const lim = loadLimit(), W = weekLoad(EV, Date.now(), today(), lim), top = Math.max(lim, 60, ...W.map(x => x.min)), pct = (m) => (m / top * 100).toFixed(2);
+  const f = openFull(`<div class="kicker">Next 7 days</div><div class="big">Your workload</div><div class="when">Timed things for as long as they last, and half an hour for each to-do with no time.</div>`
+    + `<div class="card ld" role="list">${W.map(x => `<div class="ld-r${x.over ? " over" : ""}" role="listitem"><span class="n">${esc(x.name)}</span><span class="v">${esc(x.min ? durText(x.min) : "Free")}${x.over ? ` <b>· ${esc(durText(x.over))} over</b>` : ""}</span>`
+      + `<span class="b" aria-hidden="true"><i style="width:${pct(x.min)}%"></i>${lim ? `<u style="left:${pct(lim)}%"></u>` : ""}</span></div>`).join("")}</div>`
+    + `<h2 class="wk-h"><span>Daily limit</span></h2><div class="chips ld-c" role="group" aria-label="Daily limit">${LOAD_CHOICES.map(m => `<button type="button" data-lim="${m}" aria-pressed="${m === lim}">${m ? durText(m) : "No limit"}</button>`).join("")}</div>`
+    + `<div class="when" style="margin-top:10px">${lim ? "The line on each day is your limit. When today goes over it, Today says so and offers what can wait." : "Pick one and Today says when the day goes over it."} Kept on this device.</div>`);
+  f.querySelector(".ld-c").addEventListener("click", ev => { const b = ev.target.closest("[data-lim]"); if (!b) return;
+    try { localStorage.setItem("loadLimit", b.dataset.lim); } catch {} const at = f.scrollTop; renderAll(); openLoad(); fullEl.scrollTop = at; fullEl.querySelector(`[data-lim="${b.dataset.lim}"]`)?.focus({ preventScroll: true }); });
+}
+// ---- Copy a day (Your week, or Go to or do): the same things again on another day, at the same times. ----
+// Reminders, appointments and upkeep that start and end that day, done or not (dropped ones don't count). Bills, returns,
+// trips, tee times and birthdays aren't copied. What's on the other day already (the same name) is left out. A copy is a
+// new event that happens once, with its notes; done marks and ticked boxes come off. Same rules as Android's DayLoad.kt.
+const COPY_KINDS = ["reminder", "appt", "upkeep"];
+const copyable = (events, d) => events.filter(e => COPY_KINDS.includes(kindOf(e)) && !isTee(e) && !FIT_NOT.test(title(e)) && !NOTICE_RE.test(title(e)) && evDate(e) === d && evLastDay(e) === d
+  && !(isDone(e) && /^DONE .*– dropped\b/m.test(e.description || ""))).sort(dayOrder);
+const copyRows = (events, d, to) => { const on = new Set(events.filter(e => coversDay(e, to)).map(leftKey));
+  return copyable(events, d).map(e => ({ id: e.id, name: nice(e), when: e.start?.date ? "All day" : dpClock(+evStart(e)), have: on.has(leftKey(e)) })); };
+// the notes a copy keeps: no "DONE …" lines, and every box open again
+const copyNotes = (s) => String(s || "").split("\n").filter(l => !/^DONE \d{4}-\d\d-\d\d\b/.test(l)).map(l => l.replace(/☑(.*?)( – done \d{4}-\d\d-\d\d)?$/, "☐$1")).join("\n").trim();
+// a copy, in create_event's words: the same Denver clock time and length on day `to`, or all day
+function copyEvent(e, to) {
+  const out = { summary: title(e), description: copyNotes(e.description) || "Copied in the My Life app.", notificationLevel: "NONE" };
+  if (e.start?.date) return { ...out, allDay: true, startTime: to + "T00:00:00", endTime: plusDay(to) + "T00:00:00" };
+  const s0 = evStart(e), s = denverAt(to + "T" + localISO(s0).slice(11)), len = Math.max(0, (Date.parse(e.end?.dateTime || "") || +s0) - s0);
+  return { ...out, startTime: calTime(s), endTime: calTime(new Date(+s + len)) };
+}
+// the days to copy from (a week back to a week ahead, only those with something to copy) and to (the next 2 weeks)
+const copyFrom = (events, t) => Array.from({ length: 15 }, (_, i) => plusDay(t, i - 7)).filter(d => copyable(events, d).length);
+const copyTo = (t, from) => Array.from({ length: 15 }, (_, i) => plusDay(t, i)).filter(d => d !== from);
+// the first pick for "to": the same weekday next, else tomorrow
+const copyNext = (t, from) => { let d = plusDay(from, 7); while (d < t) d = plusDay(d, 7); return copyTo(t, from).includes(d) ? d : plusDay(t, 1); };
+const copyDayName = (d, t) => d === t ? "Today" : d === plusDay(t, 1) ? "Tomorrow" : d === plusDay(t, -1) ? "Yesterday" : weekDayName(d, t);
+function openCopyDay() {
+  const t = today(), froms = copyFrom(EV, t); let from = froms.includes(t) ? t : froms.filter(d => d < t).pop() || froms[0], to = from && copyNext(t, from), off = new Set();
+  const f = openFull(`<div class="kicker">Your week</div><div class="big">Copy a day</div><div class="cd"></div>`), box = f.querySelector(".cd");
+  const chips = (k, list, on) => `<div class="chips" role="group" aria-label="${k === "from" ? "Copy from" : "Copy to"}">${list.map(d => `<button type="button" data-cd="${k}" data-d="${d}" aria-pressed="${d === on}">${esc(copyDayName(d, t))}</button>`).join("")}</div>`;
+  const draw = () => {
+    if (!from) { box.innerHTML = `<div class="empty">Nothing to copy in the last or next 7 days.</div>`; return; }
+    const R = copyRows(EV, from, to), n = R.filter(r => !r.have && !off.has(r.id)).length;
+    box.innerHTML = `<h2 class="wk-h"><span>From</span></h2>${chips("from", froms, from)}<h2 class="wk-h"><span>To</span></h2>${chips("to", copyTo(t, from), to)}`
+      + `<h2 class="wk-h"><span>What to copy</span></h2><div class="card soon free-l">${R.map(r => `<button type="button" aria-pressed="${!r.have && !off.has(r.id)}" data-cdi="${esc(r.id)}"${r.have ? " disabled" : ""}><span class="ck" aria-hidden="true"></span><span class="n"><span class="h"><b>${esc(r.name)}</b></span> <span class="w">${esc(r.when)}${r.have ? " · already there" : ""}</span></span></button>`).join("")}</div>`
+      + `<div class="when">Bills, trips and tee times aren't copied. Each copy happens once, at the same time of day.</div><div class="acts" style="margin-top:14px"><button class="cd-go"${n ? "" : " disabled"}>${n ? `Copy ${plural(n, "thing")} to ${esc(copyDayName(to, t).replace(/^To/, "to"))}` : "Nothing to copy"}</button></div>`;
+  };
+  draw();
+  box.addEventListener("click", async (ev) => {
+    const c = ev.target.closest("[data-cd]"), r = ev.target.closest("[data-cdi]");
+    if (c) { if (c.dataset.cd === "from") { from = c.dataset.d; to = copyNext(t, from); off = new Set(); } else to = c.dataset.d; draw(); box.querySelector(`[data-cd="${c.dataset.cd}"][data-d="${c.dataset.d}"]`)?.focus({ preventScroll: true }); return; }
+    if (r) { const id = r.dataset.cdi; off.has(id) ? off.delete(id) : off.add(id); draw(); box.querySelector(`[data-cdi="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return; }
+    const go = ev.target.closest(".cd-go"); if (!go) return; go.disabled = true;
+    const list = copyRows(EV, from, to).filter(r => !r.have && !off.has(r.id)).map(r => copyEvent(EV.find(e => e.id === r.id), to));
+    if (await addCopies(list, copyDayName(to, t).replace(/^To/, "to"))) closeFull(); else go.disabled = false;
+  });
+}
+// write the copies one after another: one toast, and its Undo takes back every one
+async function addCopies(list, day) {
+  if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
+  if (offlineNow()) return false;
+  const made = []; let err = null;
+  for (const args of list) try { const r = await payload(mcp.callTool(CAL, "create_event", args)); made.push({ id: (r?.event || r)?.id, args }); } catch (e) { err = err || e; }
+  if (!made.length) { toast(writeErr(err)); return false; }
+  toast(`Copied ${plural(made.length, "thing")} to ${day}.` + (err ? ` ${list.length - made.length} couldn't be copied: ${writeErr(err)}` : ""), undoMade(made));
+  await mcp.invalidate(CAL).catch(() => {}); reload(true); return true;
 }
 
 // ---- Trip: the flights on your calendar make a trip (out of Denver, back into Denver). Today gets a card: the countdown
@@ -1784,7 +1897,7 @@ function renderToday() {
     + yearCta(t)
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
     + (alerts.length ? section("New alerts", foldCards(alerts.map(e => card(e, { acts: doneActs })), ALERTS_SHOW, "alert")) : "")
-    + section("Today", clashCard(clashes(EV, Date.now(), t, 2), t) + wrapCard(WRAP = wrapUp(EV, Date.now(), t)) + dayCard(dayPlan(DAYLIST = reminders, Date.now(), t)) + fitCard(FIT = dayFit(EV, Date.now(), t)) + todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
+    + section("Today", clashCard(clashes(EV, Date.now(), t, 2), t) + wrapCard(WRAP = wrapUp(EV, Date.now(), t)) + dayCard(dayPlan(DAYLIST = reminders, Date.now(), t)) + overCard(OVER = dayOver(EV, Date.now(), t, loadLimit())) + fitCard(FIT = dayFit(EV, Date.now(), t)) + todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + section("Tonight", tonightCard(ton), tonightSum(ton))
     + (typeof golfToday === "function" ? golfToday(t) : "")
@@ -2577,7 +2690,7 @@ function openBetTools() {
   const f = openFull(`<div class="kicker">Bet math</div><div class="big">Calculators</div>${Object.keys(CALCS).map(k => calcCard(k)).join("")}`);
   wireCalcs(f);
 }
-const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip, free: openFree, timer: openTimer };
+const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip, free: openFree, timer: openTimer, load: openLoad, copyday: openCopyDay };
 
 // ============ quick add: "dentist tue 3pm", "pay rent $1850 on the 1st" → the right calendar event ============
 // The words are read here, on the page: a day and a time put it straight on your calendar (no wait for the Pocket
@@ -2842,6 +2955,10 @@ async function unAdd(id, args) {
   if (!(await unAddOne(id, args))) return;
   await mcp.invalidate(CAL).catch(() => {}); toast("Undone."); reload(true);
 }
+// one Undo for several just made ([{ id, args }]): takes back every one, and says how many when not all went
+const undoMade = (made) => { const back = made.filter(m => m.id); return !back.length ? null : { label: "Undo", fn: async () => {
+  let n = 0; for (const m of back) if (await unAddOne(m.id, m.args)) n++;
+  await mcp.invalidate(CAL).catch(() => {}); toast(n === back.length ? "Undone." : `Undid ${n} of ${back.length}.`); reload(true); } }; };
 // Several at once (said or typed as a run-on: splitQuick): each with a day goes on the calendar, each without one is a
 // to-do for the Pocket processor. One toast for the lot; its Undo takes the calendar ones back.
 async function addMany(pieces) {
@@ -2856,10 +2973,8 @@ async function addMany(pieces) {
     } catch (e) { failed++; err = err || e; }
   }
   if (!made.length && !todo) { toast(err ? writeErr(err) : "Say what it is, too."); return false; }
-  const back = made.filter(m => m.id);
   toast(qaManyToast(made.length, todo) + (failed ? ` ${failed} couldn't be added: ${writeErr(err)}` : ""),
-    back.length ? { label: "Undo", fn: async () => { let n = 0; for (const m of back) if (await unAddOne(m.id, m.args)) n++;
-      await mcp.invalidate(CAL).catch(() => {}); toast(n === back.length ? "Undone." : `Undid ${n} of ${back.length}.`); reload(true); } } : null);
+    undoMade(made));
   await mcp.invalidate(CAL).catch(() => {}); reload(true);
   return !failed;
 }
@@ -2989,6 +3104,9 @@ const CMDS = {
     return quickWriteAll(list.map(e => ({ e, after: doneFields(liveEv(e), "dropped"), extra: { useDefaultReminders: false } })), `Let ${list.length} older things go.`); },
   // Wrap up today: what's still open goes to tomorrow, one Undo for the lot
   wrapmove: () => snoozeAll((WRAP?.left || []).map(id => EV.find(e => e.id === id)), "things"),
+  // A full day: what can wait goes to the day with room, one Undo for the lot
+  overmove: () => { const list = (OVER?.move || []).map(id => EV.find(e => e.id === id)).filter(Boolean), n = OVER?.to; if (!list.length) return;
+    return quickWriteAll(list.map(e => ({ e, after: snoozeTimes(liveEv(e), n) })), list.length === 1 ? `Moved “${short(nice(list[0]))}” to ${dayWords(n)}.` : `Moved ${list.length} things to ${dayWords(n)}.`); },
   // Fit into your day: give each its 30 minutes, one Undo for the lot
   fitday: () => { const f = (FIT?.fit || []).map(x => ({ x, e: EV.find(e => e.id === x.id) })).filter(o => o.e);
     if (!f.length) return; return quickWriteAll(f.map(({ x, e }) => ({ e, after: { start: { dateTime: new Date(x.s).toISOString() }, end: { dateTime: new Date(x.e).toISOString() } }, extra: {} })),
@@ -3413,7 +3531,7 @@ document.addEventListener("keydown", (e) => {
 const GO = [
   ["today", "Today", "home tab agenda"], ["ski", "Ski", "tab workout powder snow"], ["bets", "Sports", "tab bets picks slate lesson"],
   ["pool", "Pool", "tab practice drill"], ["golf", "Golf", "tab tee times course"], ["life", "Admin", "tab bills returns appointments"],
-  ["week", "Your week", "next 7 days calendar upcoming"], ["year", "Year in review", "recap stats"], ["trip", "Your trip", "flights travel packing vacation"], ["free", "Send my free times", "availability share open slots meet"], ["timer", "Focus timer", "pomodoro countdown stopwatch"],
+  ["week", "Your week", "next 7 days calendar upcoming"], ["year", "Year in review", "recap stats"], ["trip", "Your trip", "flights travel packing vacation"], ["free", "Send my free times", "availability share open slots meet"], ["load", "Daily limit", "workload busy hours full capacity"], ["copyday", "Copy a day", "duplicate repeat template"], ["timer", "Focus timer", "pomodoro countdown stopwatch"],
   ["add", "Add a reminder", "new task todo bill appointment quick"], ["refresh", "Refresh", "reload sync update"],
   ["snoozeall", "Move overdue to tomorrow", "snooze overdue catch up"], ["price", "Watch an item's price", "deal drop sale"],
   ["flight", "Watch a flight", "airfare fare plane"], ["show", "Watch for a show", "concert tickets comedian game"],
