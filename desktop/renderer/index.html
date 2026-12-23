@@ -2703,8 +2703,28 @@ const QA_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six:
 const QA_END = "(?=[\\s,.!?;]|$)";
 const QA_WD = "(monday|mon|tuesday|tues|tue|wednesday|weds|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat|sunday|sun)\\.?";
 const QA_MON = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
+// ---- how long: "for 45 min", "1h", "for an hour and a half", "1h30" ----
+const QA_NUM = "(\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)";
+const QA_LEN = "\\s(for\\s+(?:about\\s+)?)?(?:(half[\\s-]+(?:an?\\s+)?hour)|(\\d{1,2}(?:\\.\\d{1,2})?|an?|one|two|three|four|five|six|seven|eight|nine|ten)(\\s+and\\s+a\\s+half)?[\\s-]*(?:hours?|hrs?|h)(\\s+and\\s+a\\s+half)?(?:(\\d{2})|\\s*(?:and\\s+)?(\\d{1,2})\\s*(?:minutes?|mins?|m))?|(\\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)[\\s-]*(minutes?|mins?|m))" + QA_END;
+// The length the words give an event: { mins, s } (s: the words without it), or null. Said with "for", or on its own in
+// numbers ("30 min call at 3pm"); not one that says when or how often ("leave 30 min early", "in 20 min", "every 2 hours").
+function qaLen(s) {
+  const n = (w) => /^\d/.test(w) ? +w : QA_WORDS[w.toLowerCase()];
+  for (const m of s.matchAll(new RegExp(QA_LEN, "gi"))) {
+    const [, lead, half, h, half1, half2, tight, mm, min, unit] = m;
+    if (!lead) {
+      if (unit === "m" || unit === "M" || (min && !/^\d/.test(min))) continue;
+      if (/\s(?:in|every|each|last|next|within|after|before|under|over|first|than|least|most|to)$/i.test(s.slice(0, m.index))) continue;
+    }
+    if (/^\s+(?:before|after|early|earlier|late|later|from|ago|ahead|away|notice|warning)\b/i.test(s.slice(m.index + m[0].length))) continue;
+    const mins = Math.round(half ? 30 : h ? (n(h) + (half1 || half2 ? 0.5 : 0)) * 60 + +(tight || mm || 0) : n(min));
+    if (mins >= 1 && mins < 1440 && +(tight || mm || 0) < 60) return { mins, s: s.slice(0, m.index) + " " + s.slice(m.index + m[0].length) };
+  }
+  return null;
+}
 // now: { day: "YYYY-MM-DD", hm: "HH:MM" } in Denver. Returns { what, day, time, bill, repeat } (day/time null when not
-// said; repeat: an RRULE or ""), or null for nothing typed.
+// said; repeat: an RRULE or ""; mins: how long, only when the words say it: "6 to 7:30pm", "at 6 for 45 min"), or null
+// for nothing typed.
 function parseQuick(text, now) {
   const add = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const wdOf = (ymd) => new Date(ymd + "T12:00:00Z").getUTCDay();
@@ -2721,26 +2741,78 @@ function parseQuick(text, now) {
   // bad: it names a day or time that can't be (feb 30, 13/1, 7:60, 13pm): then nothing is guessed – a to-do with every word kept
   // lastWd: "last fri" said ("FR"), for a monthly repeat; off: the offset of a time the clocks show twice when the words
   // meant the second one ("in 1 hr" at 1:30 AM on fall-back night)
-  let day = null, time = null, repeat = "", tonight = false, bad = false, lastWd = "", off = "";
+  // days: the weekdays of a repeat that has several (0 = Sunday); until: a repeat's last day; to: the end of a range
+  let day = null, time = null, repeat = "", tonight = false, bad = false, lastWd = "", off = "", days = null, until = null, to = null, mins = 0;
   const h12 = (h, mi, ap) => { h = +h; mi = +(mi || 0); if (h < 1 || h > 12 || mi > 59) return (bad = true, null); if (ap) h = h % 12 + (/p/i.test(ap) ? 12 : 0); else if (h <= 6 || h === 12) h = h === 12 ? 12 : h + 12; return pad(h) + ":" + pad(mi); };
   // ---- how often ----
   // "every last fri (of the month)", "last friday of every month": monthly on that day (the day itself is read below)
+  const n = (w) => /^\d+$/.test(w) ? +w : QA_WORDS[w.toLowerCase()] || 0;
+  const FREQ = { d: "DAILY", w: "WEEKLY", m: "MONTHLY", y: "YEARLY" };
+  let part = "";
   cut(R("\\s(?:(?:every|each)\\s+(?:the\\s+)?last\\s+" + QA_WD + "(?:\\s+(?:of|in)\\s+(?:the|each|every)\\s+month)?|(?:on\\s+)?(?:the\\s+)?last\\s+" + QA_WD + "\\s+(?:of|in)\\s+(?:each|every)\\s+month)" + QA_END),
     (m) => { repeat = "RRULE:FREQ=MONTHLY"; s = s + " last " + (m[1] || m[2]) + " "; })
-    || cut(R("\\s(?:every\\s+day|daily)" + QA_END), () => { repeat = "RRULE:FREQ=DAILY"; })
+    || cut(R("\\s(?:(?:every|each)\\s+(?:weekday|work\\s?day)|(?:on\\s+)?weekdays)" + QA_END), () => { repeat = "RRULE:FREQ=WEEKLY"; days = [1, 2, 3, 4, 5]; })
+    || cut(R("\\s(?:(?:every|each)\\s+weekend|on\\s+weekends)" + QA_END), () => { repeat = "RRULE:FREQ=WEEKLY"; s += " weekend "; })
+    // "every other tue", "every 2 weeks (on fri)", "every 90 days"
+    || cut(R("\\severy\\s+other\\s+" + QA_WD + QA_END), (m) => { repeat = "RRULE:FREQ=WEEKLY;INTERVAL=2"; s += " " + m[1] + " "; })
+    || cut(R("\\s(?:every\\s+(?:other|" + QA_NUM + ")\\s+(day|week|month|year)s?|(biweekly|every\\s+fortnight|fortnightly))" + QA_END), (m) => {
+      const k = m[3] || !m[1] ? 2 : n(m[1]); if (!k) return void (bad = true); repeat = "RRULE:FREQ=" + FREQ[m[3] ? "w" : m[2][0].toLowerCase()] + (k > 1 ? ";INTERVAL=" + k : ""); })
+    // several weekdays: "every mon, wed and fri", "on tuesdays & thursdays"; one said as a plural: "on tuesdays"
+    || (() => { const D = QA_WD.replace(")\\.?", ")s?\\.?").replace("(", "(?:"), m = s.match(R("\\s(every|each|on)\\s+(" + D + "(?:(?:\\s*(?:,\\s*and|,|&|\\+|/)\\s*|\\s+and\\s+|\\s+)" + D + ")*)" + QA_END));
+      if (!m) return false;
+      const ws = m[2].toLowerCase().match(/[a-z]+/g).filter(w => w !== "and"), set = [...new Set(ws.map(w => QA_DAYS[w.slice(0, 3)]))];
+      if (/^on$/i.test(m[1]) ? !ws.every(w => /days$/.test(w)) : set.length < 2) return false;
+      s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); repeat = "RRULE:FREQ=WEEKLY";
+      if (set.length > 1) days = set.sort((a, b) => a - b); else s += " " + ws[0].slice(0, 3) + " ";
+      return true; })()
+    || cut(R("\\s(?:every|each)\\s+(morning|afternoon|evening|night)" + QA_END), (m) => { repeat = "RRULE:FREQ=DAILY"; part = m[1].toLowerCase(); })
+    || cut(R("\\s(?:(?:every|each)\\s+day|daily)" + QA_END), () => { repeat = "RRULE:FREQ=DAILY"; })
     || cut(R("\\s(?:every\\s+week|weekly)" + QA_END), () => { repeat = "RRULE:FREQ=WEEKLY"; })
     || cut(R("\\s(?:every\\s+month|monthly)" + QA_END), () => { repeat = "RRULE:FREQ=MONTHLY"; })
     || cut(R("\\s(?:every\\s+year|yearly|annually)" + QA_END), () => { repeat = "RRULE:FREQ=YEARLY"; })
     || cut(R("\\severy\\s+" + QA_WD + QA_END), (m) => { repeat = "RRULE:FREQ=WEEKLY"; s = s + " " + m[1] + " "; })
     || cut(R("\\severy\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)" + QA_END), (m) => { repeat = "RRULE:FREQ=MONTHLY"; s = s + " the " + m[1] + "th "; });
   // ---- the time ----
-  cut(R("\\s(?:at\\s+|@\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m?\\.?" + QA_END), (m) => { time = h12(m[1], m[2], m[3]); })
+  // from … to …: "2-3:30pm", "11am to 1", "from 9 to 5", "between 2 and 4pm", "noon-1". It takes an am/pm, a ":" or a
+  // "from" / "at" to be a time ("buy 2 to 3 apples" isn't one); a side without am/pm takes the other's, so the end comes after
+  (() => {
+    const T = "(?:(\\d{1,2})(?::(\\d{2}))?\\s*([ap])?(?:\\.?m\\.?)?|(noon|midnight))";
+    const m = s.match(R("\\s(from\\s+|between\\s+|at\\s+|@\\s*)?" + T + "(\\s*(?:-|–|—)\\s*|\\s+(?:to|until|till|til|and)\\s+)" + T + QA_END));
+    if (!m) return false;
+    const [, lead, h1, m1, a1, w1, sep, h2, m2, a2, w2] = m;
+    if (/and/i.test(sep) !== /between/i.test(lead || "")) return false;
+    if (!lead && !m1 && !m2 && !a1 && !a2 && !w1 && !w2) return false;
+    const side = (h, mi, a, w) => w ? { at: /noon/i.test(w) ? 720 : 0, ap: "set" } : { h: +h, mi: +(mi || 0), ap: a ? a.toLowerCase() : +h > 12 || +h === 0 ? "set" : "", colon: !!mi };
+    const A = side(h1, m1, a1, w1), B = side(h2, m2, a2, w2);
+    for (const x of [A, B]) { if (x.at !== undefined) continue;
+      if (x.mi > 59) return bad = true;
+      if (x.ap === "set" ? !x.colon || x.h > 23 : x.h > 12 || x.h < 1) return false; }
+    const min = (x, ap) => x.at !== undefined ? x.at : x.ap === "set" ? x.h * 60 + x.mi : (x.h % 12 + (ap === "p" ? 12 : 0)) * 60 + x.mi;
+    const usual = (x) => x.h <= 6 || x.h === 12 ? "p" : "a", flip = { a: "p", p: "a" };
+    if (!(A.ap && B.ap) && A.at === undefined && B.at === undefined && A.h === B.h && A.mi === B.mi) return false;   // "6-6pm"
+    let a = A.ap, b = B.ap;
+    if (!a && !b) { a = usual(A); b = usual(B); if (min(B, b) <= min(A, a)) b = flip[b]; }
+    else if (!a) { a = b === "set" ? usual(A) : b; if (min(A, a) >= min(B, b)) a = flip[a]; }
+    else if (!b) { b = a === "set" ? usual(B) : a; if (min(B, b) <= min(A, a)) b = flip[b]; }
+    const x = min(A, a), y = min(B, b); if (x === y) return false;
+    s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); time = pad(Math.floor(x / 60)) + ":" + pad(x % 60); to = y;
+    return true;
+  })()
+    || cut(R("\\s(?:at\\s+|@\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m?\\.?" + QA_END), (m) => { time = h12(m[1], m[2], m[3]); })
     || cut(R("\\s(?:at\\s+|@\\s*)?(\\d{1,2}):(\\d{2})" + QA_END), (m) => { const h = +m[1], mi = +m[2]; time = h > 12 && h < 24 && mi < 60 ? pad(h) + ":" + pad(mi) : h === 0 && mi < 60 ? "00:" + pad(mi) : h12(h, mi); })
     || cut(R("\\s(?:at|@)\\s*(\\d{1,2})" + QA_END), (m) => { time = h12(m[1]); })
     || cut(R("\\s(?:at\\s+)?noon" + QA_END), () => { time = "12:00"; })
     || cut(R("\\s(?:in\\s+the|this)\\s+(morning|afternoon|evening)" + QA_END), (m) => { time = { morning: "09:00", afternoon: "14:00", evening: "19:00" }[m[1].toLowerCase()]; });
+  if (part && !time) time = { morning: "09:00", afternoon: "14:00", evening: "19:00", night: "19:00" }[part];
+  // ---- a repeat's last day: "every day until friday", "every tue for 3 weeks" ----
+  let span = null;
+  if (repeat) {
+    const m = s.match(/\s(?:until|till|til|through|thru|ending)\s+(.+)$/i), q = m && parseQuick("x " + m[1], now);
+    if (m && !(q && q.day && !q.time && !q.repeat && /^x( |$)/.test(q.what))) bad = true;   // "until finals": when it stops can't be read
+    else if (m) { until = q.day; s = s.slice(0, m.index) + " " + q.what.slice(1).trim() + " "; }
+    else cut(R("\\sfor\\s+(?:the\\s+next\\s+)?" + QA_NUM + "\\s+(day|week|month)s?" + QA_END), (m) => { span = [n(m[1]), m[2][0].toLowerCase()]; });
+  }
   // ---- the day ----
-  const n = (w) => /^\d+$/.test(w) ? +w : QA_WORDS[w.toLowerCase()] || 0;
   // no year: the next one on or after today (Feb 29 in a non-leap year is the next leap year's)
   const monthDay = (mo, d, y) => { if (!(mo >= 1 && mo <= 12)) return void (bad = true); y = y ? (+y < 100 ? 2000 + +y : +y) : 0; let x = y ? ymd(y, mo, +d) : null;
     for (let k = 0; !y && !x && k <= 8; k++) { const c = ymd(Y + k, mo, +d); if (c && c >= t) x = c; } if (x) day = x; else bad = true; };
@@ -2771,18 +2843,31 @@ function parseQuick(text, now) {
       const want = QA_DAYS[m[2].slice(0, 3).toLowerCase()], w = wdOf(t);
       if (/next/i.test(m[1] || "")) day = add(t, 7 - (w + 6) % 7 + (want + 6) % 7);   // in next week (Mon–Sun)
       else { const k = (want - w + 7) % 7; day = add(t, k === 0 && time && time <= now.hm ? 7 : k); } });
-  if (bad) { s = said; day = time = null; tonight = false; off = ""; }
+  // a repeat that names no day starts today ("water plants every day"); a bill's day is worth saying, so it stays a to-do
+  if (repeat && !day && !time && !days && !bad && !/^\s*pay\s/i.test(s)) day = t;
+  // several weekdays: the first of them from the day said (or today, while its time is still ahead)
+  if (days && !bad) { let d = day || t, k = !day && days.includes(wdOf(t)) && time && time <= now.hm ? 1 : 0; while (!days.includes(wdOf(add(d, k)))) k++; day = add(d, k); }
+  if (until && until < day) bad = true;
+  if (bad) { s = said; repeat = ""; day = time = to = until = span = days = null; tonight = false; off = ""; }
   if (tonight && !time && now.hm < "19:00") time = "19:00";
   if (time && !day) day = time > now.hm ? t : add(t, 1);
+  if (time && to === null) { const L = qaLen(s); if (L) { mins = L.mins; s = L.s; } }
+  // a range ends at its wall time, on the next day when that comes first ("10pm to 1am")
+  if (to !== null) { const end = pad(Math.floor(to / 60)) + ":" + pad(to % 60); mins = Math.round((denverAt(`${end > time ? day : add(day, 1)}T${end}:00`) - denverAt(`${day}T${time}:00`)) / 60e3); }
   // what's left is the name: no dangling "on", "at", "by", "due", commas or a "!" left alone ("dentist fri 3pm!")
   let what = s.replace(/\s+/g, " ").trim();
-  for (let i = 0; i < 4; i++) what = what.replace(/^(?:on|at|by|for|this|next|the|of|in|@)\s+/i, "").replace(/\s+[.!?]+$/, "").replace(/[\s,;:@–-]+$/, "").replace(/\s+(?:on|at|by|due|for|this|next|the|of|in|from|every)$/i, "").trim();
+  for (let i = 0; i < 4; i++) what = what.replace(/^(?:on|at|by|for|this|next|the|of|in|@)\s+/i, "").replace(/\s+[.!?]+$/, "").replace(/[\s,;:@–-]+$/, "").replace(/\s+(?:on|at|by|due|for|this|next|the|of|in|from|every|starting|beginning)$/i, "").trim();
   // monthly on the last <weekday>; from the 29th–31st, on that day or the month's last day when it has none (a plain
   // monthly rule from the 31st is skipped in 30-day months and February)
   const md = day ? +day.slice(8, 10) : 0;
-  if (repeat === "RRULE:FREQ=MONTHLY" && lastWd) repeat += ";BYDAY=-1" + lastWd;
-  else if (repeat === "RRULE:FREQ=MONTHLY" && md >= 29) repeat += md === 31 ? ";BYMONTHDAY=-1" : ";BYMONTHDAY=" + (md === 29 ? "28,29" : "28,29,30") + ";BYSETPOS=-1";
-  return { what, day, time, bill: /^pay\s/i.test(what), repeat: day ? repeat : "", ...(off && day && time ? { off } : {}) };
+  const monthly = /^RRULE:FREQ=MONTHLY/.test(repeat);
+  if (monthly && lastWd) repeat += ";BYDAY=-1" + lastWd;
+  else if (monthly && md >= 29) repeat += md === 31 ? ";BYMONTHDAY=-1" : ";BYMONTHDAY=" + (md === 29 ? "28,29" : "28,29,30") + ";BYSETPOS=-1";
+  if (days) repeat += ";BYDAY=" + days.map(d => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][d]).join(",");
+  // the last day it may fall on; a timed one ends with that Denver day, in UTC as the rule wants it
+  if (day && span && span[0]) until = add(span[1] === "m" ? (() => { const mm = +day.slice(5, 7) - 1 + span[0]; let x = null; for (let d = +day.slice(8, 10); !x; d--) x = ymd(+day.slice(0, 4) + Math.floor(mm / 12), mm % 12 + 1, d); return x; })() : add(day, span[0] * (span[1] === "w" ? 7 : 1)), -1);
+  if (day && until && until >= day) repeat += ";UNTIL=" + (time ? denverAt(until + "T23:59:59").toISOString().slice(0, 19).replace(/[-:]/g, "") + "Z" : until.replace(/-/g, ""));
+  return { what, day, time, bill: /^pay\s/i.test(what), repeat: day ? repeat : "", ...(off && day && time ? { off } : {}), ...(mins && day && time ? { mins } : {}) };
 }
 // "Tue, Dec 22" (with the year when it isn't this year); "Today" / "Tomorrow" for those
 function qaDay(day, t) {
@@ -2793,23 +2878,34 @@ function qaDay(day, t) {
 const qaCap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // "3:00 PM"; with q.off (the second 1:30 AM on fall-back night): "1:30 AM MST"
 const qaTime = (hm, off = "") => { const h = +hm.slice(0, 2); return `${h % 12 || 12}:${hm.slice(3)} ${h < 12 ? "AM" : "PM"}` + (off ? " " + ({ "-07:00": "MST", "-06:00": "MDT" }[off] || off) : ""); };
-const QA_REPEAT = { "RRULE:FREQ=DAILY": "every day", "RRULE:FREQ=WEEKLY": "every week", "RRULE:FREQ=MONTHLY": "every month", "RRULE:FREQ=YEARLY": "every year" };
 const QA_WD_NAME = { SU: "Sun", MO: "Mon", TU: "Tue", WE: "Wed", TH: "Thu", FR: "Fri", SA: "Sat" };
-// a repeat in words: "every month", "every month on the last day", "every month on the last Fri"
-const qaRepeat = (r) => QA_REPEAT[r] || (/;BYDAY=-1(\w\w)$/.test(r) ? "every month on the last " + QA_WD_NAME[r.slice(-2)]
-  : /;BYMONTHDAY=-1$/.test(r) ? "every month on the last day" : /;BYSETPOS=-1$/.test(r) ? "every month (the last day in shorter months)" : "");
+// a repeat in words: "every month on the last day", "every weekday", "every 2 weeks until Fri, Jan 15"
+function qaRepeat(r, t) {
+  if (!r) return "";
+  const v = Object.fromEntries(r.replace(/^RRULE:/, "").split(";").map(x => x.split("="))), k = +(v.INTERVAL || 1), u = { DAILY: "day", WEEKLY: "week", MONTHLY: "month", YEARLY: "year" }[v.FREQ];
+  const every = k > 1 ? `every ${k} ${u}s` : "every " + u, by = v.BYDAY || "";
+  let say = by === "MO,TU,WE,TH,FR" ? "every weekday" : v.FREQ === "WEEKLY" && by ? "every " + by.split(",").map(d => QA_WD_NAME[d]).join(", ").replace(/, (\w+)$/, " and $1")
+    : by ? every + " on the last " + QA_WD_NAME[by.slice(-2)] : v.BYMONTHDAY === "-1" ? every + " on the last day" : v.BYSETPOS ? every + " (the last day in shorter months)" : every;
+  if (v.UNTIL) { const x = v.UNTIL.replace(/^(\d{4})(\d\d)(\d\d)/, "$1-$2-$3").replace(/T(\d\d)(\d\d)(\d\d)Z$/, "T$1:$2:$3Z");
+    say += " until " + qaDay(x.length > 10 ? localDate(new Date(x)) : x, t).replace(/^To(day|morrow)$/, "to$1"); }
+  return say;
+}
+// its time, and to when once the words say how long: "6:00 PM–7:30 PM"
+const qaAt = (q) => q.off ? new Date(`${q.day}T${q.time}:00${q.off}`) : denverAt(`${q.day}T${q.time}:00`);
+const qaSpan = (q) => qaTime(q.time, q.off) + (q.mins ? "–" + qaTime(localISO(new Date(+qaAt(q) + q.mins * 60e3)).slice(11, 16)) : "");
 // the line under the box: what it will add, before you add it
 function qaPreview(q, t) {
   if (!q) return "";
   if (!q.what) return "Say what it is, too.";
   if (!q.day) return `To-do: “${qaCap(q.what)}” – no day, so it goes to your Pocket processor`;
-  return [`${q.bill ? "Bill" : "Reminder"}: “${qaCap(q.what)}”`, qaDay(q.day, t), q.time ? qaTime(q.time, q.off) : "all day", qaRepeat(q.repeat)].filter(Boolean).join(" · ");
+  return [`${q.bill ? "Bill" : "Reminder"}: “${qaCap(q.what)}”`, qaDay(q.day, t), q.time ? qaSpan(q) : "all day", qaRepeat(q.repeat, t)].filter(Boolean).join(" · ");
 }
 // ---- change it by saying it: "move dentist to thu 4pm", "push gym to tomorrow", "push the call back an hour" ----
 // Typed or said into the same box as Add. It only counts as a change when it starts with move / reschedule / push / bump
 // / shift / slide / postpone / delay, the rest names something on your calendar (every word the start of a word in its
 // name: "dent" finds Dentist; the next one from now, else the latest one past) and the when reads in full: a day
 // ("thu", "tomorrow", "dec 28"; its time kept), a day and a time, a time alone (that day, or today for one that's past),
+// either with how long ("5 to 6pm", "thu 4pm for an hour": its new length),
 // or an amount ("back an hour", "30 min earlier", "2 days later"). Anything else is a new thing to add, as before
 // ("move couch to garage sat"). Same rules as Android's Change.kt; both answer appcheck/fixtures/change-cases.json.
 // items: [{ id, name, day: "YYYY-MM-DD", time: "HH:MM" | null }]. Returns null (not a change), { err } or
@@ -2829,14 +2925,14 @@ function chFind(words, items, now) {
 }
 const chMins = (hm) => +hm.slice(0, 2) * 60 + +hm.slice(3, 5);
 const chHM = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
-const chWhen = (d, t, now) => qaDay(d, now.day) + (t ? " " + qaTime(t) : " (all day)");
+const chWhen = (d, t, now, mins = 0) => qaDay(d, now.day) + (t ? " " + qaSpan({ day: d, time: t, mins }) : " (all day)");
 function chParse(text, items, now) {
   const s = String(text || "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, ""), m = s.match(CH_VERB);
   if (!m || !items?.length) return null;
   const rest = m[1], plusD = (ymd, k) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
-  const out = (x, day, time) => {
-    if (day === x.day && time === x.time) return { err: `“${qaCap(x.name)}” is already then.` };
-    return { id: x.id, name: x.name, day, time, from: { day: x.day, time: x.time }, said: `Move “${qaCap(x.name)}”: ${chWhen(x.day, x.time, now)} → ${chWhen(day, time, now)}` };
+  const out = (x, day, time, mins = 0) => {
+    if (day === x.day && time === x.time && !mins) return { err: `“${qaCap(x.name)}” is already then.` };
+    return { id: x.id, name: x.name, day, time, from: { day: x.day, time: x.time }, said: `Move “${qaCap(x.name)}”: ${chWhen(x.day, x.time, now)} → ${chWhen(day, time, now, mins)}`, ...(mins ? { mins } : {}) };
   };
   // an amount: "back an hour", "30 min earlier", "2 days later"
   const a = rest.match(CH_AMT);
@@ -2859,8 +2955,11 @@ function chParse(text, items, now) {
       const q = parseQuick("x " + (/^\d/.test(w) ? "at " : "") + w, now); if (!q || q.what !== "x" || !q.time) continue;
       return out(x, x.day < now.day ? now.day : x.day, q.time);
     }
+    // a time with an end alone ("5 to 6pm") keeps its day too, and gives it that length
+    const r = parseQuick("x " + (/^\d/.test(w) ? "at " : "") + w, now), r2 = r?.mins && r.what === "x" && parseQuick("x " + w + " on 1/1/2099", now);
+    if (r2 && r2.what === "x" && r2.day === "2099-01-01" && !r2.repeat) return out(x, x.day < now.day ? now.day : x.day, r.time, r2.mins);
     const q = parseQuick("x " + w, now); if (!q || q.what !== "x" || !q.day || q.repeat) continue;
-    return out(x, q.day, q.time || x.time);
+    return out(x, q.day, q.time || x.time, q.mins);
   }
   return null;
 }
@@ -2868,16 +2967,16 @@ function chParse(text, items, now) {
 const chItems = (list) => list.filter(e => !isDone(e) && !/^✅/.test(e.summary || "")).map(e => ({ id: e.id, name: nice(e),
   day: e.start?.date || localDate(evStart(e)), time: e.start?.dateTime ? localISO(evStart(e)).slice(11, 16) : null }));
 const chNow = () => { const w = localISO(new Date()); return { day: w.slice(0, 10), hm: w.slice(11, 16) }; };
-// Move it: a timed one keeps its length; an all-day one given a time becomes 30 minutes then; Undo puts it back
+// Move it: a timed one keeps its length, unless the words gave a new one; an all-day one given a time becomes 30 minutes then; Undo puts it back
 function chApply(c) {
   const e = EV.find(x => x.id === c.id); if (!e) { toast("That one isn't on your calendar any more."); return false; }
   const x = liveEv(e), at = c.time ? denverAt(c.day + "T" + c.time + ":00") : null;
   let after;
-  if (at && x.start?.dateTime) after = timesAt(x, at);
-  else if (at) after = { start: { dateTime: at.toISOString() }, end: { dateTime: new Date(+at + 30 * 60e3).toISOString() } };
+  if (at && x.start?.dateTime && !c.mins) after = timesAt(x, at);
+  else if (at) after = { start: { dateTime: at.toISOString() }, end: { dateTime: new Date(+at + (c.mins || 30) * 60e3).toISOString() } };
   else { const span = Math.max(1, Math.round((Date.parse((x.end?.date || plusDay(x.start.date)) + "T12:00:00Z") - Date.parse(x.start.date + "T12:00:00Z")) / 864e5));
     after = { start: { date: c.day }, end: { date: plusDay(c.day, span) } }; }
-  quickWrite(e, after, `Moved “${short(c.name)}” to ${chWhen(c.day, c.time, chNow()).replace(/^To(day|morrow)/, "to$1")}.`);
+  quickWrite(e, after, `Moved “${short(c.name)}” to ${chWhen(c.day, c.time, chNow(), c.mins).replace(/^To(day|morrow)/, "to$1")}.`);
   return true;
 }
 // ---- say several at once: "call mom tomorrow and pay rent friday, then dentist tue 3pm" ----
@@ -2922,16 +3021,16 @@ const qaManyToast = (cal, todo) => `Added ${cal + todo}: ` + [cal ? `${cal} on y
 const qaNow = () => ({ day: today(), hm: localISO(new Date()).slice(11, 16) });
 // what the words mean; a "When" chip counts only when the words name no day ("dentist 3pm" + Tomorrow = tomorrow 3 PM)
 const qaRead = (what, chip = "") => { const q = parseQuick(what, qaNow()); return q && !q.day && chip ? parseQuick(taskText(what, chip), qaNow()) : q; };
-// the new event as create_event takes it: at its time for 30 real minutes (Denver wall times; a time the clocks skip, 2:30 AM
+// the new event as create_event takes it: at its time for as long as the words say, else 30 real minutes (Denver wall times; a time the clocks skip, 2:30 AM
 // on spring-forward night, is written as 3:30 AM, as Android's quickBody does; one the clocks show twice is the first, unless
 // the words meant the second (q.off), and the second one goes with its offset: calTime) or all day; its repeat. Same event as QuickAdd.kt.
 function qaEvent(q) {
-  const at = q.time && (q.off ? new Date(`${q.day}T${q.time}:00${q.off}`) : denverAt(`${q.day}T${q.time}:00`));
+  const at = q.time && qaAt(q);
   return { summary: "Personal: " + q.what, description: "Added in the My Life app.", notificationLevel: "NONE",
-    ...(at ? { startTime: calTime(at), endTime: calTime(new Date(+at + 30 * 60e3)) } : { allDay: true, startTime: q.day + "T00:00:00", endTime: plusDay(q.day) + "T00:00:00" }),
+    ...(at ? { startTime: calTime(at), endTime: calTime(new Date(+at + (q.mins || 30) * 60e3)) } : { allDay: true, startTime: q.day + "T00:00:00", endTime: plusDay(q.day) + "T00:00:00" }),
     ...(q.repeat ? { recurrenceData: [q.repeat] } : {}) };
 }
-// Put it on the calendar: at its time (30 minutes, the calendar's own reminders) or all day, repeating when you said so.
+// Put it on the calendar: at its time (30 minutes unless you said how long, the calendar's own reminders) or all day, repeating when you said so.
 // The card shows up at once; Undo deletes it (or, where the page may not delete, drops it).
 async function addQuick(q) {
   if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
@@ -2940,7 +3039,7 @@ async function addQuick(q) {
   let made;
   try { made = await payload(mcp.callTool(CAL, "create_event", args)); } catch (e) { toast(writeErr(e)); return false; }
   const id = (made?.event || made)?.id;
-  const when = [qaDay(q.day, today()).replace(/^To(day|morrow)$/, "to$1"), q.time ? qaTime(q.time, q.off) : "", qaRepeat(q.repeat)].filter(Boolean).join(", ");
+  const when = [qaDay(q.day, today()).replace(/^To(day|morrow)$/, "to$1"), q.time ? qaSpan(q) : "", qaRepeat(q.repeat, today())].filter(Boolean).join(", ");
   toast(`Added “${short(qaCap(q.what))}” – ${when}.`, id ? { label: "Undo", fn: () => unAdd(id, args) } : null);
   await mcp.invalidate(CAL).catch(() => {}); reload(true);
   return true;
@@ -2984,6 +3083,12 @@ async function addOrQueue(what, chip = "") {
   if (!q.what) { toast("Say what it is, too."); return false; }
   if (q.day) return addQuick(q);
   await queue(taskText(what, chip)); return true;
+}
+// something new for a free stretch: at its time, whatever day the words say, for as long as they say ("gym for 1 hour")
+function gapNew(w, day, time) {
+  const q = qaRead(w); if (!q?.what) return null;
+  const L = q.mins ? null : qaLen(" " + q.what + " "), what = L ? L.s.replace(/\s+/g, " ").trim() : "";
+  return { ...q, day, time, off: undefined, ...(what ? { what, mins: L.mins } : {}) };
 }
 // ---- quick add: the box on Today ----
 // Type or say one thing ("dentist tue 3pm") or several ("call mom tomorrow and pay rent friday"): the lines under the box
@@ -3084,12 +3189,13 @@ document.addEventListener("click", async (ev) => {
       { label: todo.length ? "Or something new" : "Something new", ph: "call mom" }],
     check: (v) => v.some(Boolean) ? "" : todo.length ? "Tap a to-do or type something new." : "Type what goes here.",
     preview: (v) => { const id = todo.length ? v[0] : "", w = v[v.length - 1]; const e = id && todo.find(x => x.id === id);
-      return e ? `Puts “${short(nice(e))}” at ${dpClock(G.s)}–${dpClock(G.e)}.` : w ? `Adds “${short(qaCap(qaRead(w)?.what || w))}” today at ${dpClock(G.s)}.` : ""; } });
+      const q = w && gapNew(w, t, hm);
+      return e ? `Puts “${short(nice(e))}” at ${dpClock(G.s)}–${dpClock(G.e)}.` : w ? `Adds “${short(qaCap(q?.what || w))}” today at ${q?.mins ? qaSpan(q) : dpClock(G.s)}.` : ""; } });
   if (!v) return;
   const id = todo.length ? v[0] : "", w = v[v.length - 1], e = id && todo.find(x => x.id === id);
   if (e) return quickWrite(e, { start: { dateTime: new Date(G.s).toISOString() }, end: { dateTime: new Date(G.e).toISOString() } }, `Put “${short(nice(e))}” at ${dpClock(G.s)}.`);
-  const q = qaRead(w); if (!q?.what) return toast("Type what goes here.");
-  return addQuick({ ...q, day: t, time: hm, off: undefined });
+  const q = gapNew(w, t, hm); if (!q) return toast("Type what goes here.");
+  return addQuick(q);
 });
 
 // ============ commands (same wording as your Pocket voice commands) ============
