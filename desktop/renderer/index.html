@@ -2898,7 +2898,7 @@ function qaPreview(q, t) {
   if (!q) return "";
   if (!q.what) return "Say what it is, too.";
   if (!q.day) return `To-do: “${qaCap(q.what)}” – no day, so it goes to your Pocket processor`;
-  return [`${q.bill ? "Bill" : "Reminder"}: “${qaCap(q.what)}”`, qaDay(q.day, t), q.time ? qaSpan(q) : "all day", qaRepeat(q.repeat, t)].filter(Boolean).join(" · ");
+  return [`${q.bill ? "Bill" : "Reminder"}: “${qaCap(q.what)}”`, q.away ? q.away.day : qaDay(q.day, t), q.away?.time || (q.time ? qaSpan(q) : "all day"), qaRepeat(q.repeat, t)].filter(Boolean).join(" · ");
 }
 // ---- change it by saying it: "move dentist to thu 4pm", "push gym to tomorrow", "push the call back an hour" ----
 // Typed or said into the same box as Add. It only counts as a change when it starts with move / reschedule / push / bump
@@ -2967,6 +2967,7 @@ function chParse(text, items, now) {
 const chItems = (list) => list.filter(e => !isDone(e) && !/^✅/.test(e.summary || "")).map(e => ({ id: e.id, name: nice(e),
   day: e.start?.date || localDate(evStart(e)), time: e.start?.dateTime ? localISO(evStart(e)).slice(11, 16) : null }));
 const chNow = () => { const w = localISO(new Date()); return { day: w.slice(0, 10), hm: w.slice(11, 16) }; };
+const chToast = (c) => `Moved “${short(c.name)}” to ${(c.to || chWhen(c.day, c.time, chNow(), c.mins)).replace(/^To(day|morrow)/, "to$1")}${c.zoned || ""}.`;
 // Move it: a timed one keeps its length, unless the words gave a new one; an all-day one given a time becomes 30 minutes then; Undo puts it back
 function chApply(c) {
   const e = EV.find(x => x.id === c.id); if (!e) { toast("That one isn't on your calendar any more."); return false; }
@@ -2976,7 +2977,7 @@ function chApply(c) {
   else if (at) after = { start: { dateTime: at.toISOString() }, end: { dateTime: new Date(+at + (c.mins || 30) * 60e3).toISOString() } };
   else { const span = Math.max(1, Math.round((Date.parse((x.end?.date || plusDay(x.start.date)) + "T12:00:00Z") - Date.parse(x.start.date + "T12:00:00Z")) / 864e5));
     after = { start: { date: c.day }, end: { date: plusDay(c.day, span) } }; }
-  quickWrite(e, after, `Moved “${short(c.name)}” to ${chWhen(c.day, c.time, chNow(), c.mins).replace(/^To(day|morrow)/, "to$1")}.`);
+  quickWrite(e, after, chToast(c));
   return true;
 }
 // ---- say several at once: "call mom tomorrow and pay rent friday, then dentist tue 3pm" ----
@@ -3017,10 +3018,64 @@ function splitQuick(text) {
 const qaManyPreview = (qs, t) => [`Adds ${qs.length} things:`, ...qs.map(q => "• " + qaPreview(q, t))].join("\n");
 // the toast once they're added: "Added 3: 2 on your calendar, 1 to-do for your Pocket processor."
 const qaManyToast = (cal, todo) => `Added ${cal + todo}: ` + [cal ? `${cal} on your calendar` : "", todo ? `${todo} to-do${todo > 1 ? "s" : ""} for your Pocket processor` : ""].filter(Boolean).join(", ") + ".";
+// the words with the form's When chip: it counts when they name no day ("dentist 3pm" + Tomorrow = tomorrow 3 PM; alone
+// that is the next 3 PM). When they do ("dentist fri 3pm"), the chip's day is left over in the name, and it's ignored.
+function qaChip(what, chip, now) {
+  const q = parseQuick(what, now); if (!q || !chip) return q;
+  const c = parseQuick(taskText(what, chip), now);
+  return c && (!q.day || c.what === q.what) ? c : q;
+}
+// ---- quick add while you're away: "dinner 7pm" in Vienna is 7 PM in Vienna ----
+// On a trip (AWAY) the box goes by the clock where you are, and the line under it says the time in both places. Denver
+// time instead when you say so ("call Sam 10am Denver time"), for a time after you've started home, and for anything
+// that repeats (it outlives the trip). A day with no time is the day there. Same rules as Android's Away.kt; both answer
+// appcheck/fixtures/away-cases.json.
+// a wall-clock time in a zone ("2026-12-24T19:00") as an instant, with the clock changes as denverAt does them
+const wallAt = (local, zone) => { const want = Date.parse(local.slice(0, 16) + ":00Z"), off = (t) => tpOffset(t, zone) * 60e3;
+  const before = want - off(want - 864e5), after = want - off(want + 864e5);
+  return before + off(before) === want || after + off(after) !== want ? before : after; };
+const wallIn = (ms, zone) => { const p = tpParts(ms, zone); return { day: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour}:${p.minute}` }; };
+// the words without "Vienna time" / "Denver time", and which clock they asked for ("" when they didn't)
+function awayWords(text, T) {
+  let clock = "";
+  const place = String(T.city).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const left = String(text || "").replace(new RegExp(`(^|\\s)(?:in\\s+)?(?:(${HOME_CITY}|home|mountain)|(${place}|local))\\s+time(?=[\\s,.!?;]|$)`, "gi"), (_, sp, home) => { clock = home ? "home" : "there"; return sp; });
+  return { text: left.replace(/\s+/g, " ").trim(), clock };
+}
+// the clock for a Denver time said from there: "today" and "tomorrow" are the days there, "10am" the next 10 AM in Denver
+const homeFrom = (home, there) => ({ day: there.day, hm: there.day > home.day ? "00:00" : there.day < home.day ? "23:59" : home.hm });
+// what the words mean on a trip: parseQuick's answer in Denver's wall time, plus away: { day, time } to show
+function awayRead(text, chip, T, now = Date.now()) {
+  const w = awayWords(text, T), there = wallIn(now, T.zone), home = wallIn(now, TZ), city = T.city;
+  const read = (n) => qaChip(w.text, chip, n);
+  const dayOnly = (q) => q?.day ? { ...q, away: { day: qaDay(q.day, there.day), time: "" } } : q;
+  const atHome = (q = read(homeFrom(home, there))) => { if (!q?.time) return dayOnly(q);
+    return { ...q, away: { day: qaDay(q.day, there.day), time: `${qaSpan(q)} ${HOME_CITY} (${thereAt(+qaAt(q), T)})` } }; };
+  if (w.clock === "home") return atHome();
+  const q = read(there); if (!q?.time) return dayOnly(q);
+  const at = wallAt(q.day + "T" + q.time, T.zone);
+  if (q.repeat) return atHome();
+  if (!w.clock && T.homeLeg && at >= T.homeLeg.dep) { const h = read(home); return h?.time && +qaAt(h) === at ? atHome(h) : atHome(); }   // ("in 3 hours" is the same moment on both clocks)
+  const d = wallIn(at, TZ), end = q.mins ? "–" + tpTime(at + q.mins * 60e3, T.zone) : "";
+  return { ...q, day: d.day, time: d.hm, off: undefined, away: { day: qaDay(q.day, there.day), time: `${tpTime(at, T.zone)}${end} ${city} (${d.day !== q.day ? tpWd(at, TZ) + " " : ""}${tpTime(at, TZ)} ${HOME_CITY})` } };
+}
+// a change said on a trip: your things and the words by the clock there; the answer in Denver's wall time. zoned: what
+// the move and its toast add after the time
+function awayChange(text, items, T, now = Date.now()) {
+  const w = awayWords(text, T), home = wallIn(now, TZ), there = wallIn(now, T.zone);
+  const atHome = () => { const c = chParse(w.text, items, homeFrom(home, there)); return c && !c.err && (c.time || c.from.time) ? { ...c, said: `${c.said} ${HOME_CITY} time`, to: chWhen(c.day, c.time, there, c.mins), zoned: ` ${HOME_CITY} time` } : c; };
+  if (w.clock === "home") return atHome();
+  const c = chParse(w.text, items.map(x => { if (!x.time) return x; const t = wallIn(+denverAt(`${x.day}T${x.time}:00`), T.zone); return { ...x, day: t.day, time: t.hm }; }), there);
+  if (!c || c.err || !c.time) return c;
+  const at = wallAt(c.day + "T" + c.time, T.zone);
+  if (!w.clock && T.homeLeg && at >= T.homeLeg.dep) return atHome();
+  const d = wallIn(at, TZ), was = items.find(x => x.id === c.id);
+  return { ...c, day: d.day, time: d.hm, from: { day: was.day, time: was.time }, said: `${c.said} ${T.city} time`, to: chWhen(c.day, c.time, there, c.mins), zoned: ` ${T.city} time` };
+}
 // ---- quick add: write ----
 const qaNow = () => ({ day: today(), hm: localISO(new Date()).slice(11, 16) });
 // what the words mean; a "When" chip counts only when the words name no day ("dentist 3pm" + Tomorrow = tomorrow 3 PM)
-const qaRead = (what, chip = "") => { const q = parseQuick(what, qaNow()); return q && !q.day && chip ? parseQuick(taskText(what, chip), qaNow()) : q; };
+const qaRead = (what, chip = "") => AWAY ? awayRead(what, chip, AWAY) : qaChip(what, chip, qaNow());
 // the new event as create_event takes it: at its time for as long as the words say, else 30 real minutes (Denver wall times; a time the clocks skip, 2:30 AM
 // on spring-forward night, is written as 3:30 AM, as Android's quickBody does; one the clocks show twice is the first, unless
 // the words meant the second (q.off), and the second one goes with its offset: calTime) or all day; its repeat. Same event as QuickAdd.kt.
@@ -3039,7 +3094,7 @@ async function addQuick(q) {
   let made;
   try { made = await payload(mcp.callTool(CAL, "create_event", args)); } catch (e) { toast(writeErr(e)); return false; }
   const id = (made?.event || made)?.id;
-  const when = [qaDay(q.day, today()).replace(/^To(day|morrow)$/, "to$1"), q.time ? qaSpan(q) : "", qaRepeat(q.repeat, today())].filter(Boolean).join(", ");
+  const when = [(q.away ? q.away.day : qaDay(q.day, today())).replace(/^To(day|morrow)$/, "to$1"), q.away ? q.away.time : q.time ? qaSpan(q) : "", qaRepeat(q.repeat, today())].filter(Boolean).join(", ");
   toast(`Added “${short(qaCap(q.what))}” – ${when}.`, id ? { label: "Undo", fn: () => unAdd(id, args) } : null);
   await mcp.invalidate(CAL).catch(() => {}); reload(true);
   return true;
@@ -3088,7 +3143,7 @@ async function addOrQueue(what, chip = "") {
 function gapNew(w, day, time) {
   const q = qaRead(w); if (!q?.what) return null;
   const L = q.mins ? null : qaLen(" " + q.what + " "), what = L ? L.s.replace(/\s+/g, " ").trim() : "";
-  return { ...q, day, time, off: undefined, ...(what ? { what, mins: L.mins } : {}) };
+  return { ...q, day, time, off: undefined, away: undefined, ...(what ? { what, mins: L.mins } : {}) };
 }
 // ---- quick add: the box on Today ----
 // Type or say one thing ("dentist tue 3pm") or several ("call mom tomorrow and pay rent friday"): the lines under the box
@@ -3097,7 +3152,7 @@ function gapNew(w, day, time) {
 let QA_TEXT = "";
 const QA_SR = typeof window !== "undefined" && !/Electron/.test(navigator.userAgent) ? (window.SpeechRecognition || window.webkitSpeechRecognition || null) : null;
 // a change ("move dentist to thu 4pm") comes first: the box says the move, and the button says Move
-const qaChange = (t) => chParse(t, chItems(EV), chNow());
+const qaChange = (t) => AWAY ? awayChange(t, chItems(EV), AWAY) : chParse(t, chItems(EV), chNow());
 const qaBoxPreview = (t) => { const c = qaChange(t); if (c) return c.err || c.said; const ps = splitQuick(t); return ps.length > 1 ? qaManyPreview(ps.map(p => qaRead(p)), today()) : qaPreview(qaRead(ps[0] || t), today()); };
 const qaBoxAdd = (t) => { const c = qaChange(t); if (c) { if (c.err) { toast(c.err); return false; } return chApply(c); } const ps = splitQuick(t); return ps.length > 1 ? addMany(ps) : addOrQueue(ps[0] || t); };
 const quickBar = () => `<form class="card qa" id="qaForm" role="group" aria-label="Quick add"><div class="qa-row"><input id="qaIn" value="${esc(QA_TEXT)}" placeholder="Add: dentist tue 3pm…" aria-label="Quick add: one or several reminders, bills or to-dos, with their day and time; or move one (move dentist to thu 4pm)" aria-describedby="qaPrev" autocomplete="off" enterkeyhint="done">${QA_SR ? `<button type="button" id="qaMic" class="qa-mic" aria-label="Say it: speak one or several things to add" aria-pressed="false">🎤</button>` : ""}<button id="qaGo">${qaGoSay(QA_TEXT)}</button></div>
