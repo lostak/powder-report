@@ -449,6 +449,30 @@ const fmtWhen = (e) => {
   const day = WHEN_DAY.format(d);
   return e.start?.date ? day : `${day}, ${WHEN_TIME.format(d)}`;
 };
+// ---- the clock the screen goes by ----
+// At home that's Denver's. Away on a trip (AWAY) it's the clock where you are, from take-off until the flight home leaves:
+// what day it is, which day a thing falls on, Your day's line, Wrap up's 5 PM. HERE is that place, null at home. What is
+// written to the calendar stays an instant or a Denver wall time, and bets, golf and the trip page keep Denver's clock.
+// Same rules as Android's HereClock.kt; both answer appcheck/fixtures/here-cases.json. c: the place (null: Denver's clock).
+let HERE = null;
+const hereOf = (T) => T ? { city: T.city, zone: T.zone, from: T.leave ?? -Infinity, to: T.homeLeg ? T.homeLeg.dep : Infinity, days: new Map() } : null;
+const isThere = (ms, c = HERE) => !!c && ms >= c.from && ms < c.to;
+// an instant's wall time on the screen's clock ("2026-12-25T04:00:00"), and its day
+const hereISO = (ms, c = HERE) => { if (!isThere(+ms, c)) return localISO(new Date(ms)); const w = wallIn(+ms, c.zone); return `${w.day}T${w.hm}:00`; };
+const hereToday = (now = Date.now()) => hereISO(now).slice(0, 10);
+// a wall time on the screen's clock as an instant (ms); one the flights skip is the moment of the flight
+const hereAt = (local, c = HERE) => { const home = +denverAt(local); if (!c) return home; const a = wallAt(local, c.zone);
+  return isThere(a, c) ? a : a < c.from ? Math.min(home, c.from) : Math.max(home, c.to); };
+// the day a thing falls on
+const evDay = (e, c = HERE) => { if (e.start?.date || !c) return evDate(e); const k = e.start?.dateTime; let d = c.days.get(k); if (d === undefined) c.days.set(k, d = hereISO(+evStart(e), c).slice(0, 10)); return d; };
+// "7:00 PM"; with the place when its clock isn't Denver's: "7:00 PM Vienna" (or
+// "5:00 PM Denver" for after the flight home); and what that is at home: "11:00 AM Denver"
+const hereClock = (ms, c = HERE) => isThere(+ms, c) ? tpTime(+ms, c.zone) : WHEN_TIME.format(ms);
+const hereCity = (ms, c = HERE) => isThere(+ms, c) && tpOffset(+ms, c.zone) !== tpOffset(+ms, TZ) ? c.city : "";
+const hereTime = (ms, c = HERE) => { const at = hereClock(ms, c); return !c || tpOffset(+ms, c.zone) === tpOffset(+ms, TZ) ? at : `${at} ${isThere(+ms, c) ? c.city : HOME_CITY}`; };
+const homeTime = (ms, c = HERE) => hereCity(ms, c) ? `${tpYmd(+ms, TZ) !== hereISO(ms, c).slice(0, 10) ? tpWd(+ms, TZ) + " " : ""}${tpTime(+ms, TZ)} ${HOME_CITY}` : "";
+// a timed thing's start put on day d: the same time by the screen's clock, or by Denver's when d is a day at home
+const sameTimeOn = (e, d) => { const s = +evStart(e), at = hereAt(d + "T" + hereISO(s).slice(11)); return isThere(at) || !HERE ? at : +denverAt(d + "T" + localISO(new Date(s)).slice(11)); };
 const isDone = (e) => /^✅/.test(e.summary || "");
 const title = (e) => (e.summary || "").replace(/^✅\s*/, "");
 const cap1 = (s) => String(s || "").replace(/^(\W*)(\p{Ll})/u, (m, pre, c) => pre + c.toUpperCase());
@@ -798,42 +822,42 @@ const offOf = (at) => { const m = Math.round((Date.parse(localISO(at) + "Z") - +
 const calTime = (at) => { const w = localISO(at); return +denverAt(w) === +at ? w : w + offOf(at); };
 // the event's new start/end n days from TODAY (an item from last Tuesday lands tomorrow, not last Wednesday)
 function snoozeTimes(e, n = 1) {
-  const day = plusDay(today(), n);
+  const day = plusDay(hereToday(), n);
   if (e.start?.date) { const span = Math.max(1, Math.round((Date.parse((e.end?.date || plusDay(e.start.date)) + "T12:00:00Z") - Date.parse(e.start.date + "T12:00:00Z")) / 864e5));
     return { start: { date: day }, end: { date: plusDay(day, span) } }; }
-  const s0 = evStart(e), dur = Math.max(0, new Date(e.end?.dateTime || s0) - s0), s1 = denverAt(day + "T" + localISO(s0).slice(11));
+  const s0 = evStart(e), dur = Math.max(0, new Date(e.end?.dateTime || s0) - s0), s1 = new Date(sameTimeOn(e, day));
   return { start: { dateTime: s1.toISOString() }, end: { dateTime: new Date(+s1 + dur).toISOString() } };
 }
 // n days from today in words: "tomorrow", then "Wed, Dec 16"
-const dayWords = (n) => n === 1 ? "tomorrow" : new Date(plusDay(today(), n) + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const dayWords = (n) => n === 1 ? "tomorrow" : new Date(plusDay(hereToday(), n) + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 function snooze(e, n = 1) {
   if (!e) return;
   return quickWrite(e, snoozeTimes(liveEv(e), n), `Moved “${short(nice(e))}” to ${dayWords(n)}.`);
 }
 // ---- "Later": an hour or three, tonight, a day past tomorrow (one tap on a chip) or a date, with Undo ----
 // whole days from today to a YYYY-MM-DD
-const daysFromToday = (ymd) => Math.round((Date.parse(ymd + "T12:00:00Z") - Date.parse(today() + "T12:00:00Z")) / 864e5);
+const daysFromToday = (ymd) => Math.round((Date.parse(ymd + "T12:00:00Z") - Date.parse(hereToday() + "T12:00:00Z")) / 864e5);
 // the six days after tomorrow by name ("Wed 16" … the same weekday next week), then two weeks out
 const LATER_DAYS = [2, 3, 4, 5, 6, 7, 14];
-const laterChips = () => LATER_DAYS.map(n => { const d = new Date(plusDay(today(), n) + "T12:00:00Z");
+const laterChips = () => LATER_DAYS.map(n => { const d = new Date(plusDay(hereToday(), n) + "T12:00:00Z");
   return { label: n === 14 ? "In 2 weeks" : d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }) + " " + d.getUTCDate(), value: String(n) }; });
 // the day the sheet's answer means (a tapped chip wins over the date box), or null
 const laterDays = ([chip, date]) => { const n = chip ? +chip : date ? daysFromToday(date) : NaN; return n >= 1 ? n : null; };
 // "Later today" for a timed item: in 1 hour, in 3 hours (on the next 5-minute mark) and 7 PM tonight when that's at least
 // half an hour after the 3-hour one; only times that are still today. value = the new start (ISO)
 function laterTodayChips(now = Date.now()) {
-  const t = localDate(new Date(now)), up5 = (ms) => Math.ceil(ms / 3e5) * 3e5;
+  const t = hereToday(now), up5 = (ms) => Math.ceil(ms / 3e5) * 3e5;
   const out = [[1, "In 1 hour"], [3, "In 3 hours"]].map(([h, label]) => ({ label, value: new Date(up5(now + h * 3600e3)).toISOString() }));
-  const eve = denverAt(t + "T19:00:00");
+  const eve = new Date(hereAt(t + "T19:00:00"));
   if (+eve - 30 * 60e3 >= Date.parse(out[1].value)) out.push({ label: "7 PM tonight", value: eve.toISOString() });
-  return out.filter(c => localDate(new Date(c.value)) === t);
+  return out.filter(c => hereToday(+new Date(c.value)) === t);
 }
 // a timed event starting at `at` instead, its length kept
 function timesAt(e, at) { const s0 = evStart(e), dur = Math.max(0, new Date(e.end?.dateTime || s0) - s0);
   return { start: { dateTime: at.toISOString() }, end: { dateTime: new Date(+at + dur).toISOString() } }; }
 function moveAt(e, at) {
   if (!e) return;
-  return quickWrite(e, timesAt(liveEv(e), at), `Moved “${short(nice(e))}” to ${WHEN_TIME.format(at)}.`);
+  return quickWrite(e, timesAt(liveEv(e), at), `Moved “${short(nice(e))}” to ${hereTime(+at)}.`);
 }
 async function later(e) {
   if (!e) return; const x = liveEv(e);
@@ -842,8 +866,8 @@ async function later(e) {
   const pick = (v) => hours.length ? v : ["", ...v];
   const v = await confirmSheet({ heading: `Move “${short(nice(x))}” to…`, ok: "Move",
     fields: [...(hours.length ? [{ label: "Later today", type: "chips", options: hours, go: true }] : []),
-      { label: "Another day", type: "chips", options: laterChips(), go: true }, { label: "Or pick a date", type: "date", min: plusDay(today(), 1) }],
-    note: x.start?.dateTime ? `On another day it keeps its time (${WHEN_TIME.format(evStart(x))}).` : "Stays an all-day item.",
+      { label: "Another day", type: "chips", options: laterChips(), go: true }, { label: "Or pick a date", type: "date", min: plusDay(hereToday(), 1) }],
+    note: x.start?.dateTime ? `On another day it keeps its time (${hereTime(+evStart(x))}${homeTime(+evStart(x)) ? `, or ${WHEN_TIME.format(evStart(x))} ${HOME_CITY} once you're home` : ""}).` : "Stays an all-day item.",
     check: (v) => { const [h, d, date] = pick(v); return h || laterDays([d, date]) ? "" : date ? "Pick a day after today." : hours.length ? "Tap a time or a day, or pick a date." : "Tap a day or pick a date."; } });
   if (!v) return; const [h, d, date] = pick(v);
   return h ? moveAt(e, new Date(h)) : snooze(e, laterDays([d, date]));
@@ -901,7 +925,7 @@ const askBtn = (q, label = "Ask Claude") => `<button class="l" data-q="${esc(q)}
 const NOTICE_RE = /^Personal: (picks review|(betting|weekly) recap|powder morning)/i;
 let OLD_NOTICES = [], OVERDUE = [];
 const SOON_LABEL = { pay: "bill", ret: "return", travel: "trip", appt: "appt", renewal: "renewal", yearly: "date", expires: "expires", upkeep: "upkeep" };
-const soonDay = (e) => { const d = evDate(e); return d === localDate(addDays(1)) ? "Tmrw" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }); };
+const soonDay = (e) => { const d = evDay(e); return d === plusDay(hereToday(), 1) ? "Tmrw" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }); };
 const doneActs = [{ act: "done", label: "Done", cls: "" }, { act: "drop", label: "Drop" }];
 // Today and Overdue reminders can also wait a day, or longer ("Later" picks the day)
 const snoozeActs = [doneActs[0], { act: "snooze", label: "Tomorrow", aria: "Move to tomorrow" }, { act: "later", label: "Later", aria: "Move to a later day" }, doneActs[1]];
@@ -914,8 +938,8 @@ const queuedText = (summary) => cap1(String(summary || "").replace(/^Claude\b:?\
 
 // ---- Admin tab: how far off each deadline is, and a summary row at the top ----
 // whole days from today to the event's day (negative = already past)
-const adminPays = (events, t) => events.filter(e => kindOf(e) === "pay" && !isDone(e) && evDate(e) >= plusDay(t, -14) && evDate(e) <= plusDay(t, 14)).sort((a, b) => evStart(a) - evStart(b));
-const daysTo = (e) => Math.round((new Date(evDate(e) + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5);
+const adminPays = (events, t) => events.filter(e => kindOf(e) === "pay" && !isDone(e) && evDay(e) >= plusDay(t, -14) && evDay(e) <= plusDay(t, 14)).sort((a, b) => evStart(a) - evStart(b));
+const daysTo = (e) => Math.round((new Date(evDay(e) + "T12:00:00") - new Date(hereToday() + "T12:00:00")) / 864e5);
 // a trail marker on each Admin card: ◆ today / late, ■ within 3 days, plain after that
 const duePill = (e) => { const n = daysTo(e);
   const [txt, cls] = n < 0 ? [`${-n} day${n === -1 ? "" : "s"} late`, "bad"] : n === 0 ? ["today", "bad"] : n === 1 ? ["tomorrow", "warn"] : [`in ${n} days`, n <= 3 ? "warn" : ""];
@@ -949,7 +973,7 @@ const paidAmt = (e) => { const m = String(e.description || "").match(/^DONE \S+ 
 const billName = (e) => nice(e).replace(/^pay\s+/i, "").replace(/\s*\$\s?\d[\d,]*(?:\.\d{1,2})?/, "").trim() || nice(e);
 // bills due in day t's month, soonest first, each once (the first copy wins: pass the page's own first, so a Paid you
 // just tapped counts at once)
-function billMonth(pays, t = today()) {
+function billMonth(pays, t = hereToday()) {
   const m = t.slice(0, 7), seen = new Set(), list = [];
   for (const e of pays) if (!seen.has(e.id) && evDate(e).slice(0, 7) === m) { seen.add(e.id); list.push(e); }
   list.sort((a, b) => evStart(a) - evStart(b));
@@ -979,13 +1003,13 @@ const untilText = (ms) => { const m = Math.round(ms / 60e3); if (m <= 0) return 
 // the line under the tiles: the next timed thing today and how long until it; a tap lands on its card
 function nextUpLine(list, now = Date.now()) {
   const e = list.find(x => ahead(x, now)); if (!e) return "";
-  return `<button class="nextup go" data-land="${esc(e.id)}" data-at="${+evStart(e)}" >Next up: <b>${esc(nice(e))}</b> · ${esc(WHEN_TIME.format(evStart(e)) + (awayAt(e) ? ` (${awayAt(e)})` : ""))} · <span class="until">${esc(untilText(+evStart(e) - now))}</span></button>`;
+  return `<button class="nextup go" data-land="${esc(e.id)}" data-at="${+evStart(e)}" >Next up: <b>${esc(nice(e))}</b> · ${esc(hereTime(+evStart(e)) + (homeTime(+evStart(e)) ? ` (${homeTime(+evStart(e))})` : ""))} · <span class="until">${esc(untilText(+evStart(e) - now))}</span></button>`;
 }
 // today's cards with a "Now" line between what's past and what's still ahead (only when something timed is behind you)
 function todayCards(list, now = Date.now()) {
   let i = list.findIndex(x => ahead(x, now)); if (i < 0) i = list.length;
   const cards = list.map(e => todayRow(e));
-  if (list.slice(0, i).some(x => x.start?.dateTime)) cards.splice(i, 0, `<div class="nowline" role="separator" aria-label="Now"><span>Now · ${esc(WHEN_TIME.format(now))}</span></div>`);
+  if (list.slice(0, i).some(x => x.start?.dateTime)) cards.splice(i, 0, `<div class="nowline" role="separator" aria-label="Now"><span>Now · ${esc(hereTime(now))}</span></div>`);
   return cards.join("");
 }
 // ---- Today rows (Today and Overdue; lostak/pc-setup#69): one line each, about 60 px, so a phone shows a whole day.
@@ -1004,18 +1028,25 @@ const swipeAt = (w) => Math.min(120, Math.max(72, w * 0.28));
 const swipeAct = (dx, w) => dx >= swipeAt(w) ? "check" : dx <= -swipeAt(w) ? "snooze" : null;
 // the row's time: today's things just their time (and how long), "All day"; anything else (overdue, a trip that began
 // earlier) its day too
-const rowWhen = (e, t = today()) => { if (evDate(e) !== t) return fmtWhen(e); if (e.start?.date) return "All day";
-  const s = evStart(e), len = e.end?.dateTime ? Date.parse(e.end.dateTime) - +s : 0;
-  return WHEN_TIME.format(s) + (len >= 5 * 60e3 && len < 864e5 ? " · " + durText(Math.round(len / 60e3)) : ""); };
+const rowDay = (e) => new Date(evDay(e) + "T12:00:00Z").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const rowHome = (e) => e.start?.date ? "" : homeTime(+evStart(e));   // on a trip: what its time is in Denver
+const rowWhen = (e, t = hereToday()) => { const s = +evStart(e), here = evDay(e) === t, home = rowHome(e);
+  if (home) return (here ? "" : rowDay(e) + ", ") + hereClock(s) + " · " + home;   // the clock there first; short, so both fit on a phone
+  if (!here) return rowFull(e); if (e.start?.date) return "All day";
+  const len = e.end?.dateTime ? Date.parse(e.end.dateTime) - s : 0;
+  return hereTime(s) + (len >= 5 * 60e3 && len < 864e5 ? " · " + durText(Math.round(len / 60e3)) : ""); };
+// its day and time in full, as an opened row says it; on a trip by the clock there, then Denver's: "Fri, Dec 25, 4:00 AM Vienna · Thu 8:00 PM Denver"
+const rowFull = (e) => { if (e.start?.date || !HERE) return fmtWhen(e); const home = rowHome(e);
+  return `${rowDay(e)}, ${hereTime(+evStart(e))}` + (home ? " · " + home : ""); };
 const ROW_OPEN = new Set();   // rows whose notes are open (they stay open when Today redraws)
 const ROW_ICON = { timer: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 3h5"/></svg>', later: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   drop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>' };
 function todayRow(e, { late = "" } = {}) {
   if (!e) return "";
   REG[e.id] = e;
-  const A = rowActs(e), N = rowNames(e), there = awayAt(e), open = ROW_OPEN.has(e.id), pay = A.check.act === "paid";
+  const A = rowActs(e), N = rowNames(e), open = ROW_OPEN.has(e.id), pay = A.check.act === "paid";
   const d = fmtDesc(e.description), notes = d && d !== '<div class="rich"></div>', det = "rd" + Math.random().toString(36).slice(2, 9);
-  const when = rowWhen(e) + (there ? " · " + there : ""), full = fmtWhen(e) + (there ? " · " + there : ""), id = esc(e.id);
+  const when = rowWhen(e), full = rowFull(e), id = esc(e.id);
   return `<div class="card trow${open ? " open" : ""}" data-ev="${id}">`
     + `<div class="tr-swipe" aria-hidden="true"><span class="tr-sd">${pay ? "Paid" : "Done"}</span><span class="tr-st">Tomorrow</span></div>`
     + `<div class="tr-line"><button class="tr-chk${pay ? " pay" : ""}" data-act="${A.check.act}" data-id="${id}" aria-label="${esc(N.check)}"><i>${pay ? "<b>$</b>" : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>'}</i></button>`
@@ -1086,16 +1117,16 @@ let DAYLIST = [], WRAP = null, FIT = null;
 const DP_FROM = 7, DP_TO = 22, DP_GAP = 30;
 // "45 min", "1 h", "2 h 15 min"
 const durText = (m) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
-const dpClock = (ms) => WHEN_TIME.format(ms).replace(/\s/g, " ");
+const dpClock = (ms, c = HERE) => hereClock(ms, c).replace(/\s/g, " ");
 // list: today's list (todayList); t: today. null when nothing timed is on, or once the day's line is over
 function dayPlan(list, now, t) {
   now = Math.floor(now / 60e3) * 60e3;
-  const d0 = +denverAt(t + "T00:00:00"), d1 = +denverAt(plusDay(t, 1) + "T00:00:00");
+  const d0 = hereAt(t + "T00:00:00"), d1 = hereAt(plusDay(t, 1) + "T00:00:00");
   const blocks = list.filter(e => e.start?.dateTime).map(e => { const s = Date.parse(e.start.dateTime), x = e.end?.dateTime ? Date.parse(e.end.dateTime) : 0;
     return { id: e.id, name: nice(e), s: Math.max(s, d0), e: Math.min(x > s ? x : s + 30 * 60e3, d1) }; })
     .filter(b => b.e > b.s).sort((a, b) => a.s - b.s || a.e - b.e);
   if (!blocks.length) return null;
-  const from = Math.min(+denverAt(`${t}T${String(DP_FROM).padStart(2, "0")}:00:00`), blocks[0].s), to = Math.max(+denverAt(`${t}T${DP_TO}:00:00`), ...blocks.map(b => b.e));
+  const from = Math.min(hereAt(`${t}T${String(DP_FROM).padStart(2, "0")}:00:00`), blocks[0].s), to = Math.max(hereAt(`${t}T${DP_TO}:00:00`), ...blocks.map(b => b.e));
   if (now >= to) return null;
   const busy = []; for (const b of blocks) { const l = busy[busy.length - 1]; if (l && b.s <= l.e) l.e = Math.max(l.e, b.e); else busy.push({ s: b.s, e: b.e }); }
   const free = []; let cur = Math.max(now, from);
@@ -1106,16 +1137,26 @@ function dayPlan(list, now, t) {
   const upTo = (ms) => ms >= d1 ? "midnight" : dpClock(ms);
   const head = run ? `Busy until ${upTo(run.e)} · ${blocks.filter(b => b.s <= now && now < b.e).pop().name}`
     : next ? `Free until ${dpClock(next.s)} · ${durText(Math.round((next.s - Math.max(now, d0)) / 60e3))}` : "Free for the rest of the day";
-  const sum = freeMin ? `${durText(freeMin)} free before ${upTo(to)}` : `No free half hour left before ${upTo(to)}`;
+  const sum = (freeMin ? `${durText(freeMin)} free before ${upTo(to)}` : `No free half hour left before ${upTo(to)}`) + (!hereCity(now) ? "" : isThere(to - 1) ? ` · ${hereCity(now)} time` : ` · ${HOME_CITY} time after the flight home`);
   return { from, to, blocks, free: gaps, freeMin, busy: !!run, head, sum };
+}
+// the hour marks under the line: every 3 hours ("9 AM", "12 PM"); on a trip by the clock where you are, and every 6 on a
+// flight day that is longer than 18 hours: [{ ms, say }]
+const hourText = (h) => h % 24 === 0 ? "12 AM" : h % 12 === 0 ? "12 PM" : (h % 12) + (h % 24 < 12 ? " AM" : " PM");
+function dayTicks(P) {
+  const out = [];
+  if (HERE) { const step = P.to - P.from > 18 * 36e5 ? 6 : 3;
+    for (let ms = Math.ceil(P.from / 9e5) * 9e5; ms <= P.to; ms += 9e5) { const w = hereISO(ms); if (w.slice(14, 16) === "00" && +w.slice(11, 13) % step === 0) out.push({ ms, say: hourText(+w.slice(11, 13)) }); }
+    return out; }
+  const d0 = +denverAt(localDate(new Date(P.from)) + "T00:00:00");
+  for (let h = Math.ceil((P.from - d0) / 36e5); d0 + h * 36e5 <= P.to; h++) if (h % 3 === 0) out.push({ ms: d0 + h * 36e5, say: hourText(h) });
+  return out;
 }
 // the card at the top of Today's list: the line (a block lands on its card), the free stretches tinted, a "now" mark
 function dayCard(P, now = Date.now()) {
   if (!P) return "";
   const span = P.to - P.from, pct = (ms) => (Math.min(Math.max(ms, P.from), P.to) - P.from) / span * 100, at = (s, e) => `left:${pct(s).toFixed(2)}%;width:${(pct(e) - pct(s)).toFixed(2)}%`;
-  const ticks = []; for (let h = Math.ceil((P.from - +denverAt(localDate(new Date(P.from)) + "T00:00:00")) / 36e5); ; h++) {
-    const ms = +denverAt(localDate(new Date(P.from)) + "T00:00:00") + h * 36e5; if (ms > P.to) break;
-    if (h % 3 === 0) ticks.push(`<span style="left:${pct(ms).toFixed(2)}%">${esc(h % 24 === 0 ? "12 AM" : h % 12 === 0 ? "12 PM" : (h % 12) + (h % 24 < 12 ? " AM" : " PM"))}</span>`); }
+  const ticks = dayTicks(P).map(k => `<span style="left:${pct(k.ms).toFixed(2)}%">${k.say}</span>`);
   const nowIn = now > P.from && now < P.to;
   return `<div class="card dayplan" aria-label="Your day"><div class="dp-head"><b class="dp-st${P.busy ? " busy" : ""}">${esc(P.head)}</b><span class="dp-sum">${esc(P.sum)}</span></div>`
     + `<div class="dp-bar">${now > P.from ? `<i class="dp-past" style="width:${pct(now).toFixed(2)}%"></i>` : ""}${P.free.map(g => `<button class="dp-free" data-gs="${g.s}" style="${at(g.s, g.e)}" title="Free ${esc(dpClock(g.s))}–${esc(dpClock(g.e))}: tap to put something here" aria-label="Free ${esc(dpClock(g.s))} to ${esc(dpClock(g.e))}: put something here"></button>`).join("")}`
@@ -1134,8 +1175,8 @@ function dayDragTo(P, id, frac) {
   const at = Math.min(Math.max(Math.round((b.s + frac * (P.to - P.from)) / DP_SNAP) * DP_SNAP, lo), hi);
   return at === b.s ? null : at;
 }
-const dayMovable = (e, t) => !!e?.start?.dateTime && !/^✅/.test(e.summary || "") && localISO(new Date(Date.parse(e.start.dateTime))).slice(0, 10) === t
-  && (!e.end?.dateTime || Date.parse(e.end.dateTime) <= +denverAt(plusDay(t, 1) + "T00:00:00"));
+const dayMovable = (e, t) => !!e?.start?.dateTime && !/^✅/.test(e.summary || "") && evDay(e) === t
+  && (!e.end?.dateTime || Date.parse(e.end.dateTime) <= hereAt(plusDay(t, 1) + "T00:00:00"));
 // the label while you drag: "Dentist → 3:15 PM"
 const dayDragSay = (name, at) => `${name} → ${dpClock(at)}`;
 // ---- Your day: tap a free stretch to fill it (phone first: no drag needed). The half hour a tap offers: from the quarter
@@ -1150,16 +1191,16 @@ function dayGapAt(P, frac) {
   return { s, e: s + L, gs: g.s, ge: g.e };
 }
 // the sheet's words: "What goes at 2:15 PM?" / "Free 2:00 PM–4:00 PM. It gets 30 minutes."
-const dayGapText = (G) => ({ head: `What goes at ${dpClock(G.s)}?`, body: `Free ${dpClock(G.gs)}–${dpClock(G.ge)}. It gets 30 minutes.` });
+const dayGapText = (G) => ({ head: `What goes at ${dpClock(G.s)}?`, body: `Free ${dpClock(G.gs)}–${dpClock(G.ge)}${hereCity(G.s) ? ` ${hereCity(G.s)} time` : ""}. It gets 30 minutes.` });
 // ---- Wrap up today (Today, from 5 PM): what you got done, what's still open (with one tap to move it to tomorrow) and
 // how tomorrow starts. Same rules as Android's WrapUp.kt; both are held to appcheck/fixtures/wrap-cases.json.
 // Still open: today's reminders, bills, returns and upkeep that aren't done, all-day or already past (an appointment,
 // a trip item or a tee time happened, so it isn't moved; something on again tomorrow isn't either). Done today: marked
 // done today (dropped ones don't count). Tomorrow: what's on it, and its first timed thing.
 const WRAP_AT = 17, WRAP_MOVE = ["reminder", "pay", "ret", "upkeep"];
-const wrapWhen = (ms) => WHEN_TIME.format(ms).replace(/\s/g, " ");
+const wrapWhen = (ms) => hereTime(+ms).replace(/\s/g, " ");
 function wrapUp(events, now, t) {
-  if (localISO(new Date(now)).slice(0, 10) !== t || +localISO(new Date(now)).slice(11, 13) < WRAP_AT) return null;
+  if (hereToday(now) !== t || +hereISO(now).slice(11, 13) < WRAP_AT) return null;
   const tm = plusDay(t, 1);
   const left = todayList(events, t).filter(e => WRAP_MOVE.includes(kindOf(e)) && !isTee(e) && !coversDay(e, tm) && (!e.start?.dateTime || +evStart(e) < now));
   const done = events.filter(e => isDone(e) && String(e.description || "").split("\n").some(l => l.startsWith(`DONE ${t}`) && !/– dropped\b/.test(l))).length;
@@ -1184,11 +1225,11 @@ const FIT_NOT = /\b(birthday|bday|anniversary|holiday|closed|day off|vacation|ou
 // today's to-dos with no time yet that could be given one (also what a tap on a free stretch of Your day offers)
 const fitTodo = (list, t) => list.filter(e => e.start?.date && WRAP_MOVE.includes(kindOf(e)) && !isTee(e) && !coversDay(e, plusDay(t, 1)) && !FIT_NOT.test(title(e)));
 function dayFit(events, now, t) {
-  if (localISO(new Date(now)).slice(0, 10) !== t || +localISO(new Date(now)).slice(11, 13) >= WRAP_AT) return null;
+  if (hereToday(now) !== t || +hereISO(now).slice(11, 13) >= WRAP_AT) return null;
   const list = todayList(events, t), todo = fitTodo(list, t);
   if (!todo.length) return null;
   const P = dayPlan(list, now, t), n = Math.floor(now / 60e3) * 60e3;
-  const end = +denverAt(`${t}T${DP_TO}:00:00`), gaps = P ? P.free : n < end ? [{ s: Math.max(n, +denverAt(`${t}T${String(DP_FROM).padStart(2, "0")}:00:00`)), e: end }] : [];
+  const end = hereAt(`${t}T${DP_TO}:00:00`), gaps = P ? P.free : n < end ? [{ s: Math.max(n, hereAt(`${t}T${String(DP_FROM).padStart(2, "0")}:00:00`)), e: end }] : [];
   const fit = [], Q = 15 * 60e3, L = FIT_MIN * 60e3;
   for (const g of gaps) for (let at = Math.ceil(g.s / Q) * Q; at + L <= g.e && fit.length < Math.min(todo.length, FIT_MAX); at += L) {
     const e = todo[fit.length]; fit.push({ id: e.id, name: nice(e), s: at, e: at + L });
@@ -1196,7 +1237,7 @@ function dayFit(events, now, t) {
   if (!fit.length) return null;
   const more = todo.length - fit.length;
   return { fit, more, head: `Fit ${fit.length === 1 ? "1 thing" : fit.length + " things"} into your free time`,
-    rows: fit.map(f => `${f.name} · ${dpClock(f.s)}`), foot: more ? `${more} more won't fit today` : "" };
+    rows: fit.map(f => `${f.name} · ${wrapWhen(f.s)}`), foot: more ? `${more} more won't fit today` : "" };
 }
 function fitCard(F) {
   if (!F) return "";
@@ -1214,7 +1255,7 @@ const leftKey = (e) => title(e).toLowerCase().replace(/\$[\d,.]+/g, "").replace(
 function leftBehind(older, events, t) {
   const near = new Set(events.map(e => e.id)), all = [...older.filter(e => !near.has(e.id)), ...events], last = new Map();
   for (const e of all) { const k = leftKey(e), at = +evStart(e); if (!(last.get(k) >= at)) last.set(k, at); }
-  return older.filter(e => !near.has(e.id) && !isDone(e) && evDate(e) < plusDay(t, -13) && WRAP_MOVE.includes(kindOf(e)) && !isTee(e)
+  return older.filter(e => !near.has(e.id) && !isDone(e) && evDay(e) < plusDay(t, -13) && WRAP_MOVE.includes(kindOf(e)) && !isTee(e)
     && !FIT_NOT.test(title(e)) && !NOTICE_RE.test(e.summary || "") && !(e.start?.dateTime && new Date(e.end?.dateTime || e.start.dateTime) - evStart(e) > 30 * 60e3)
     && last.get(leftKey(e)) === +evStart(e)).sort((a, b) => evStart(b) - evStart(a)).slice(0, LEFT_SHOW);
 }
@@ -1243,10 +1284,10 @@ function leftCard(list) {
 // both stay current between loads (a reload redraws the tab every 5 minutes)
 function tickNow(now = Date.now()) {
   document.querySelectorAll("#tab-today .nextup[data-at] .until").forEach(s => { s.textContent = untilText(+s.parentNode.dataset.at - now); });
-  document.querySelectorAll("#tab-today .nowline span").forEach(s => { s.textContent = "Now · " + WHEN_TIME.format(now); });
+  document.querySelectorAll("#tab-today .nowline span").forEach(s => { s.textContent = "Now · " + hereTime(now); });
   // Your day: the "now" mark, what's free and the line above it move on too (not while a block has focus)
   const dp = document.querySelector("#tab-today .dayplan");
-  if (dp && !dp.contains(document.activeElement)) { const h = dayCard(dayPlan(DAYLIST, now, today()), now); if (h) dp.outerHTML = h; else dp.remove(); }
+  if (dp && !dp.contains(document.activeElement)) { const h = dayCard(dayPlan(DAYLIST, now, hereToday(now)), now); if (h) dp.outerHTML = h; else dp.remove(); }
   // a trip: the clocks there and at home
   if (TRIP) document.querySelectorAll("#tab-today .tp-clk").forEach(s => { s.textContent = tripClock(TRIP, now); });
   document.querySelectorAll(".full .tp-t[data-z]").forEach(b => { b.textContent = tpTime(now, b.dataset.z); });
@@ -1293,20 +1334,20 @@ const isTee = (e) => /^Personal: ⛳ tee time/.test(title(e));
 const soonName = (e) => nice(e).replace(/^(pay|return window[:\s–-]*)\s*/i, "");
 // a Week row's name: a tee time is "⛳ Course" (the row already shows its time)
 const weekName = (e) => isTee(e) ? title(e).replace(/^Personal: ⛳ tee time\s*[–-]\s*/, "⛳ ").replace(/\s+\d{1,2}:\d{2}\s*[AP]M$/i, "") : soonName(e);
-// an event's last Denver day: all day, the day before its end date (the calendar's end is the day after); timed, the day
+// an event's last day (by the screen's clock; c = null: Denver's): all day, the day before its end date (the calendar's end is the day after); timed, the day
 // of the last minute before its end (11 PM-1 AM reaches the next day, 10 PM-midnight doesn't); no end or end <= start: its first day
-const evLastDay = (e) => { const d = evDate(e);
+const evLastDay = (e, c = HERE) => { const d = evDay(e, c);
   const last = e.start?.date ? (e.end?.date ? plusDay(e.end.date, -1) : d)
-    : e.end?.dateTime && Date.parse(e.end.dateTime) > Date.parse(e.start.dateTime) ? evDate({ start: { dateTime: new Date(Date.parse(e.end.dateTime) - 1).toISOString() } }) : d;
+    : e.end?.dateTime && Date.parse(e.end.dateTime) > Date.parse(e.start.dateTime) ? evDay({ start: { dateTime: new Date(Date.parse(e.end.dateTime) - 1).toISOString() } }, c) : d;
   return last > d ? last : d; };
 // is it on day d? A multi-day event is on every day it covers (a 3-day trip, an overnight shift), not just its first
-const coversDay = (e, d) => { const f = evDate(e); return f === d || (f < d && evLastDay(e) >= d); };
+const coversDay = (e, d, c = HERE) => { const f = evDay(e, c); return f === d || (f < d && evLastDay(e, c) >= d); };
 // Today's list for day t: not done, no briefs or fresh alerts, every event on that day, all-day first, then by time
 const todayList = (events, t, alerts = []) => events.filter(e => !BRIEFS.includes(kindOf(e)) && !alerts.includes(e) && !isDone(e) && coversDay(e, t)).sort(dayOrder);
 // [{ d: "YYYY-MM-DD", list }] from day t on: what's not done on each day (no briefs, logs or alerts), all-day first, then by time
-function weekDays(events, t = today(), n = 7) {
+function weekDays(events, t = hereToday(), n = 7, c = HERE) {
   const items = events.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)));
-  return Array.from({ length: n }, (_, i) => { const d = plusDay(t, i); return { d, list: items.filter(e => coversDay(e, d)).sort(dayOrder) }; });
+  return Array.from({ length: n }, (_, i) => { const d = plusDay(t, i); return { d, list: items.filter(e => coversDay(e, d, c)).sort(dayOrder) }; });
 }
 const plural = (k, one, many = one + "s") => `${k} ${k === 1 ? one : many}`;
 // "9 things · 2 bills, $129 · 1 tee time · 2 free days"
@@ -1317,17 +1358,19 @@ function weekSummary(days) {
   return [plural(all.length, "thing"), bills.length ? plural(bills.length, "bill") + (total ? ", " + money(total) : "") : "",
     tees ? plural(tees, "tee time") : "", free ? plural(free, "free day") : ""].filter(Boolean).join(" · ");
 }
-const weekDayName = (d, t = today()) => { const w = new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const weekDayName = (d, t = hereToday()) => { const w = new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   return d === t ? "Today · " + w : d === plusDay(t, 1) ? "Tomorrow · " + w : w; };
+// whose clock the week is on while you're away
+const hereWeekNote = (now) => `Times are ${hereCity(now)}'s` + (HERE.to < now + 7 * 864e5 ? ", and Denver's once you fly home." : ".");
 function openWeek() {
-  const t = today(), now = Date.now(), days = weekDays(EV, t);
+  const now = Date.now(), t = hereToday(now), days = weekDays(EV, t);
   // a row whose card is on a tab (Today, Golf, Admin…) lands on it; anything else just shows here
   const tabOf = (id) => Object.keys(TABS).find(k => [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].some(c => c.dataset.ev === id));
   const row = (e, d) => { const k = tabOf(e.id) || (isTee(e) ? "golf" : null), lab = isTee(e) ? "tee time" : SOON_LABEL[kindOf(e)] || "", past = !!e.start?.dateTime && +evStart(e) < now - 10 * 60e3;
     // a row's spoken name is what it shows: "7:00 PM Water the plants bill"; a timed one that began on an earlier day: "Until 1:00 AM"
-    const inner = `<span class="d">${e.start?.date ? "All day" : evDate(e) < d ? "Until " + esc(WHEN_TIME.format(new Date(e.end.dateTime))) : esc(WHEN_TIME.format(evStart(e)))}</span> <span class="n">${esc(weekName(e))}</span>${lab || k ? ` <span class="k">${esc(lab)}${k ? `<span aria-hidden="true"> ›</span>` : ""}</span>` : ""}`;
+    const inner = `<span class="d">${e.start?.date ? "All day" : evDay(e) < d ? "Until " + esc(hereClock(Date.parse(e.end.dateTime))) : esc(hereClock(+evStart(e)))}</span> <span class="n">${esc(weekName(e))}</span>${lab || k ? ` <span class="k">${esc(lab)}${k ? `<span aria-hidden="true"> ›</span>` : ""}</span>` : ""}`;
     return k ? `<button class="${past ? "past" : ""}" data-wk="${k}" data-ev="${esc(e.id)}">${inner}</button>` : `<div class="${past ? "past" : ""}">${inner}</div>`; };
-  openFull(`<div class="kicker">Next 7 days</div><div class="big">Your week</div><div class="when wk-sum">${esc(weekSummary(days))}</div><div class="acts wk-free-b"><button data-open="free">Send my free times</button><button class="g" data-open="copyday">Copy a day</button><button class="g" data-open="load">Workload</button></div>${clashCard(clashes(EV, now, t), t)}`
+  openFull(`<div class="kicker">Next 7 days</div><div class="big">Your week</div><div class="when wk-sum">${esc(weekSummary(days))}</div>${hereCity(now) ? `<div class="when">${esc(hereWeekNote(now))}</div>` : ""}<div class="acts wk-free-b"><button data-open="free">Send my free times</button><button class="g" data-open="copyday">Copy a day</button><button class="g" data-open="load">Workload</button></div>${clashCard(clashes(EV, now, t), t)}`
     + days.map(x => `<h2 class="wk-h${x.list.length ? "" : " free"}"><span>${esc(weekDayName(x.d, t))}</span>${x.list.length ? `<small>${x.list.length}</small>` : ""}</h2>`
       + (x.list.length ? `<div class="card soon week">${x.list.map(e => row(e, x.d)).join("")}</div>` : `<div class="empty wk-free">Nothing on. A free day.</div>`)).join("")
     + `<div class="acts" style="margin-top:14px">${askBtn("Look at my calendar for the next 7 days: how does my week look, what should I get ahead of, and which day is best for a round of golf?", "Ask Claude about my week")}<button class="g" data-cmd="task">+ Add a reminder</button></div>`);
@@ -1336,15 +1379,15 @@ function openWeek() {
 // ---- Send my free times (Your week, or "free" in Go to or do): the next 7 days' open hours as a message for a friend. ----
 // 9 AM–9 PM, an hour or more, from now on. Anything timed counts as busy except bills, returns, upkeep and dates to know;
 // nothing about what you're doing goes in the message. Days on a trip (the flights on your calendar) are left out, and
-// while you're away the 7 days start the day after you land. Same rules as Android's FreeTimes.kt; both answer
+// while you're away the 7 days start the day after you land, so these are always Denver's days and times. Same rules as Android's FreeTimes.kt; both answer
 // appcheck/fixtures/free-cases.json.
 const FREE_FROM = 9, FREE_TO = 21, FREE_MIN = 60, NOT_BUSY = ["pay", "ret", "upkeep", "yearly", "expires", "renewal"];
 // what holds a stretch of time on day d (not done, no briefs, logs or alerts), clipped to that day: [{ e, s, x }]
-const timedOn = (events, d) => { const d0 = +denverAt(d + "T00:00:00"), d1 = +denverAt(plusDay(d, 1) + "T00:00:00");
-  return weekDays(events, d, 1)[0].list.filter(e => e.start?.dateTime).map(e => { const s = Date.parse(e.start.dateTime), x = e.end?.dateTime ? Date.parse(e.end.dateTime) : 0;
+const timedOn = (events, d, c = HERE) => { const d0 = hereAt(d + "T00:00:00", c), d1 = hereAt(plusDay(d, 1) + "T00:00:00", c);
+  return weekDays(events, d, 1, c)[0].list.filter(e => e.start?.dateTime).map(e => { const s = Date.parse(e.start.dateTime), x = e.end?.dateTime ? Date.parse(e.end.dateTime) : 0;
     return { e, s: Math.max(s, d0), x: Math.min(x > s ? x : s + 30 * 60e3, d1) }; }).filter(b => b.x > b.s).sort((a, b) => a.s - b.s || a.x - b.x); };
 // "9 AM", "2:30 PM"
-const freeClock = (ms) => dpClock(ms).replace(":00", "");
+const freeClock = (ms) => dpClock(ms, null).replace(":00", "");
 function freeTimes(events, now, t, n = 7) {
   const away = tripsOf(events).map(T => { const S = tripState(T, now); return { a: S.depDay || "0000", b: S.homeDay || "9999" }; });
   const gone = (d) => away.find(w => d >= w.a && d <= w.b);
@@ -1354,11 +1397,11 @@ function freeTimes(events, now, t, n = 7) {
     const d = plusDay(start, i); if (gone(d)) continue;
     const a = +denverAt(`${d}T${String(FREE_FROM).padStart(2, "0")}:00:00`), b = +denverAt(`${d}T${FREE_TO}:00:00`), half = 30 * 60e3;
     let cur = Math.max(a, d === t ? Math.ceil(now / half) * half : a); const spans = [];
-    for (const k of timedOn(events, d).filter(k => !NOT_BUSY.includes(kindOf(k.e))).concat({ s: b, x: b })) {
+    for (const k of timedOn(events, d, null).filter(k => !NOT_BUSY.includes(kindOf(k.e))).concat({ s: b, x: b })) {
       const s = Math.min(k.s, b); if (s - cur >= FREE_MIN * 60e3) spans.push({ s: cur, e: s }); cur = Math.max(cur, k.x); }
     const text = !spans.length ? "" : spans.length === 1 && spans[0].s === a && spans[0].e === b ? "any time"
       : spans.map(p => p.e === b ? `after ${freeClock(p.s)}` : p.s === a ? `before ${freeClock(p.e)}` : `${freeClock(p.s)}–${freeClock(p.e)}`).join(" or ");
-    days.push({ d, name: weekDayName(d, d).replace("Today · ", ""), spans, text, allDay: weekDays(events, d, 1)[0].list.filter(e => e.start?.date && !NOT_BUSY.includes(kindOf(e))).map(nice) });
+    days.push({ d, name: weekDayName(d, d).replace("Today · ", ""), spans, text, allDay: weekDays(events, d, 1, null)[0].list.filter(e => e.start?.date && !NOT_BUSY.includes(kindOf(e))).map(nice) });
   }
   return { days, back: w0 ? w0.b : null };
 }
@@ -1388,11 +1431,11 @@ const clashFixed = (e) => ["appt", "travel"].includes(kindOf(e)) || isTee(e);
 function clashes(events, now, t, n = 7) {
   const out = [], Q = 15 * 60e3;
   for (let i = 0; i < n; i++) {
-    const d = plusDay(t, i), L = timedOn(events, d), solid = (b) => clashFixed(b.e) || b.x - b.s > 30 * 60e3, end = +denverAt(`${d}T${DP_TO}:00:00`);
+    const d = plusDay(t, i), L = timedOn(events, d), solid = (b) => clashFixed(b.e) || b.x - b.s > 30 * 60e3, end = hereAt(`${d}T${DP_TO}:00:00`);
     for (let p = 0; p < L.length; p++) for (let q = p + 1; q < L.length; q++) {
       const a = L[p], b = L[q], s = Math.max(a.s, b.s), x = Math.min(a.x, b.x);
       if (x <= s || x <= now || !(solid(a) || solid(b)) || (kindOf(a.e) === "travel" && kindOf(b.e) === "travel")) continue;
-      if (evDate(a.e) < d && evDate(b.e) < d) continue;   // already said on the day it began
+      if (evDay(a.e) < d && evDay(b.e) < d) continue;   // already said on the day it began
       const can = [b, a].filter(k => !clashFixed(k.e) && dayMovable(k.e, d) && k.s > now), m = can.find(k => !solid(k)) || can[0], other = m === a ? b : a;
       let at = null;
       if (m) { const len = m.x - m.s, rest = L.filter(k => k !== m);
@@ -1405,7 +1448,7 @@ function clashes(events, now, t, n = 7) {
 }
 // the ones you said are fine stay quiet on this device until one of the two moves
 const clashOk = () => { try { return JSON.parse(localStorage.getItem("clashOk") || "[]"); } catch { return []; } };
-function clashCard(list, t = today()) {
+function clashCard(list, t = hereToday()) {
   const L = list.filter(c => !clashOk().includes(c.key)).slice(0, 3); if (!L.length) return "";
   return `<div class="card clash" aria-label="Two things at once"><div class="t">Two things at once</div>` + L.map(c => `<div class="cl"><div><b>${esc(c.line)}</b><div class="when">${esc((c.d === t ? "Today" : weekDayName(c.d, t).replace(/ · .*/, "")) + ", " + c.when)}</div></div>`
     + `<div class="acts">${c.move ? `<button data-clash="${esc(c.key)}">Move ${esc(short(c.move.name, 22))} to ${esc(dpClock(c.move.at))}</button>` : ""}<button class="g" data-clashok="${esc(c.key)}" aria-label="That's fine: ${esc(c.line)}">That's fine</button></div></div>`).join("") + `</div>`;
@@ -1426,17 +1469,17 @@ function dayLoad(events, d, now = 0) {
   const n = Math.floor(now / 60e3) * 60e3, held = timedOn(events, d).filter(k => !LOAD_NOT.includes(kindOf(k.e)));
   let ms = 0, cur = n;
   for (const k of held) { const s = Math.max(k.s, cur); if (k.x > s) { ms += k.x - s; cur = k.x; } }
-  const late = held.filter(k => k.x <= n && WRAP_MOVE.includes(kindOf(k.e)) && !isTee(k.e) && evDate(k.e) === d && loadShort(k.e)).length;
+  const late = held.filter(k => k.x <= n && WRAP_MOVE.includes(kindOf(k.e)) && !isTee(k.e) && evDay(k.e) === d && loadShort(k.e)).length;
   return Math.round(ms / 60e3) + FIT_MIN * (late + fitTodo(weekDays(events, d, 1)[0].list, d).length);
 }
 // the next 7 days: [{ d, name, min, over }] (over: minutes past the limit, 0 when under it or there's no limit)
 const weekLoad = (events, now, t, limit) => Array.from({ length: 7 }, (_, i) => { const d = plusDay(t, i), min = dayLoad(events, d, i ? 0 : now);
   return { d, name: i === 0 ? "Today" : i === 1 ? "Tomorrow" : weekDayName(d, t), min, over: limit ? Math.max(0, min - limit) : 0 }; });
 function dayOver(events, now, t, limit) {
-  if (!limit || localISO(new Date(now)).slice(0, 10) !== t || +localISO(new Date(now)).slice(11, 13) >= WRAP_AT) return null;
+  if (!limit || hereToday(now) !== t || +hereISO(now).slice(11, 13) >= WRAP_AT) return null;
   const have = dayLoad(events, t, now); if (have <= limit) return null;
   const days = Array.from({ length: 6 }, (_, i) => plusDay(t, i + 1)), again = new Set(days.flatMap(d => weekDays(events, d, 1)[0].list).map(leftKey));
-  const can = weekDays(events, t, 1)[0].list.filter(e => CAN_WAIT.includes(kindOf(e)) && !isTee(e) && !FIT_NOT.test(title(e)) && evDate(e) === t && !coversDay(e, days[0]) && !again.has(leftKey(e))
+  const can = weekDays(events, t, 1)[0].list.filter(e => CAN_WAIT.includes(kindOf(e)) && !isTee(e) && !FIT_NOT.test(title(e)) && evDay(e) === t && !coversDay(e, days[0]) && !again.has(leftKey(e))
     && (e.start?.date || (loadShort(e) && !(+evStart(e) <= now && now < (Date.parse(e.end?.dateTime || "") || 0)))));
   let left = have, rest = events; const move = [];
   for (const e of [...can.filter(e => e.start?.date).reverse(), ...can.filter(e => !e.start?.date).reverse()]) {
@@ -1456,7 +1499,7 @@ function overCard(O) {
 }
 let OVER = null;
 function openLoad() {
-  const lim = loadLimit(), W = weekLoad(EV, Date.now(), today(), lim), top = Math.max(lim, 60, ...W.map(x => x.min)), pct = (m) => (m / top * 100).toFixed(2);
+  const lim = loadLimit(), W = weekLoad(EV, Date.now(), hereToday(), lim), top = Math.max(lim, 60, ...W.map(x => x.min)), pct = (m) => (m / top * 100).toFixed(2);
   const f = openFull(`<div class="kicker">Next 7 days</div><div class="big">Your workload</div><div class="when">Timed things for as long as they last, and half an hour for each to-do with no time.</div>`
     + `<div class="card ld" role="list">${W.map(x => `<div class="ld-r${x.over ? " over" : ""}" role="listitem"><span class="n">${esc(x.name)}</span><span class="v">${esc(x.min ? durText(x.min) : "Free")}${x.over ? ` <b>· ${esc(durText(x.over))} over</b>` : ""}</span>`
       + `<span class="b" aria-hidden="true"><i style="width:${pct(x.min)}%"></i>${lim ? `<u style="left:${pct(lim)}%"></u>` : ""}</span></div>`).join("")}</div>`
@@ -1470,17 +1513,17 @@ function openLoad() {
 // trips, tee times and birthdays aren't copied. What's on the other day already (the same name) is left out. A copy is a
 // new event that happens once, with its notes; done marks and ticked boxes come off. Same rules as Android's DayLoad.kt.
 const COPY_KINDS = ["reminder", "appt", "upkeep"];
-const copyable = (events, d) => events.filter(e => COPY_KINDS.includes(kindOf(e)) && !isTee(e) && !FIT_NOT.test(title(e)) && !NOTICE_RE.test(title(e)) && evDate(e) === d && evLastDay(e) === d
+const copyable = (events, d) => events.filter(e => COPY_KINDS.includes(kindOf(e)) && !isTee(e) && !FIT_NOT.test(title(e)) && !NOTICE_RE.test(title(e)) && evDay(e) === d && evLastDay(e) === d
   && !(isDone(e) && /^DONE .*– dropped\b/m.test(e.description || ""))).sort(dayOrder);
 const copyRows = (events, d, to) => { const on = new Set(events.filter(e => coversDay(e, to)).map(leftKey));
   return copyable(events, d).map(e => ({ id: e.id, name: nice(e), when: e.start?.date ? "All day" : dpClock(+evStart(e)), have: on.has(leftKey(e)) })); };
 // the notes a copy keeps: no "DONE …" lines, and every box open again
 const copyNotes = (s) => String(s || "").split("\n").filter(l => !/^DONE \d{4}-\d\d-\d\d\b/.test(l)).map(l => l.replace(/☑(.*?)( – done \d{4}-\d\d-\d\d)?$/, "☐$1")).join("\n").trim();
-// a copy, in create_event's words: the same Denver clock time and length on day `to`, or all day
+// a copy, in create_event's words: the same clock time (sameTimeOn) and length on day `to`, or all day
 function copyEvent(e, to) {
   const out = { summary: title(e), description: copyNotes(e.description) || "Copied in the My Life app.", notificationLevel: "NONE" };
   if (e.start?.date) return { ...out, allDay: true, startTime: to + "T00:00:00", endTime: plusDay(to) + "T00:00:00" };
-  const s0 = evStart(e), s = denverAt(to + "T" + localISO(s0).slice(11)), len = Math.max(0, (Date.parse(e.end?.dateTime || "") || +s0) - s0);
+  const s0 = evStart(e), s = new Date(sameTimeOn(e, to)), len = Math.max(0, (Date.parse(e.end?.dateTime || "") || +s0) - s0);
   return { ...out, startTime: calTime(s), endTime: calTime(new Date(+s + len)) };
 }
 // the days to copy from (a week back to a week ahead, only those with something to copy) and to (the next 2 weeks)
@@ -1490,7 +1533,7 @@ const copyTo = (t, from) => Array.from({ length: 15 }, (_, i) => plusDay(t, i)).
 const copyNext = (t, from) => { let d = plusDay(from, 7); while (d < t) d = plusDay(d, 7); return copyTo(t, from).includes(d) ? d : plusDay(t, 1); };
 const copyDayName = (d, t) => d === t ? "Today" : d === plusDay(t, 1) ? "Tomorrow" : d === plusDay(t, -1) ? "Yesterday" : weekDayName(d, t);
 function openCopyDay() {
-  const t = today(), froms = copyFrom(EV, t); let from = froms.includes(t) ? t : froms.filter(d => d < t).pop() || froms[0], to = from && copyNext(t, from), off = new Set();
+  const t = hereToday(), froms = copyFrom(EV, t); let from = froms.includes(t) ? t : froms.filter(d => d < t).pop() || froms[0], to = from && copyNext(t, from), off = new Set();
   const f = openFull(`<div class="kicker">Your week</div><div class="big">Copy a day</div><div class="cd"></div>`), box = f.querySelector(".cd");
   const chips = (k, list, on) => `<div class="chips" role="group" aria-label="${k === "from" ? "Copy from" : "Copy to"}">${list.map(d => `<button type="button" data-cd="${k}" data-d="${d}" aria-pressed="${d === on}">${esc(copyDayName(d, t))}</button>`).join("")}</div>`;
   const draw = () => {
@@ -1861,18 +1904,20 @@ function foldCards(cards, n, what) {
 // Sunday's reset on Today: on Sunday and Monday, or later in the week while it still has stale items to drop
 const resetShown = (e, t) => !!e && (evDate(e) >= plusDay(t, -1) || (evDate(e) >= plusDay(t, -6) && /STALE-SET:/.test(e.description || "") && !/STALE-DROPPED/.test(e.description || "")));
 const yearCta = (t) => { const Y = recapYear(t); return Y === null ? "" : `<button class="yr-cta" data-open="year"><span class="n"><b>Your ${Y}</b><small>${t.slice(0, 4) > Y ? "Last year" : "The year"} in golf, skiing, pool, bets and bills</small></span><span class="go" aria-hidden="true">›</span></button>`; };
+// the trip, and the clock the screen goes by (every tab's days come from it, so before the first one draws)
+function setTrip() { TRIP = tripNow(EV); AWAY = TRIP && tripState(TRIP).phase === "away" && TRIP.zone !== TZ ? TRIP : null; HERE = hereOf(AWAY); }
 function renderToday() {
-  const t = today();
-  TRIP = tripNow(EV); AWAY = TRIP && tripState(TRIP).phase === "away" && TRIP.zone !== TZ ? TRIP : null;
-  const brief = latest("brief", e => onDay(e, t));
-  const todos = of("todo").filter(e => !isDone(e) && /☐/.test(e.description || "") && evDate(e) <= localDate(addDays(1)));
+  setTrip();
+  const t = hereToday(), td = today();   // td: Denver's day, for what runs on its clock (the brief, the evening routine, golf)
+  const brief = latest("brief", e => onDay(e, td));
+  const todos = of("todo").filter(e => !isDone(e) && /☐/.test(e.description || "") && evDay(e) <= plusDay(t, 1));
   const ALERTK = ["alert", "powder", "tickets", "prices", "shows"];
   const alerts = EV.filter(e => ALERTK.includes(kindOf(e)) && !isDone(e) && Date.now() - new Date(e.created || evStart(e)) < 48 * 3600e3);
   const reminders = todayList(EV, t, alerts);   // a trip or overnight event that's still on today is here, not overdue
-  const overdueAll = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && !isDone(e) && evDate(e) < t && !coversDay(e, t) && kindOf(e) !== "yearly").sort((a, b) => evStart(a) - evStart(b));
+  const overdueAll = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && !isDone(e) && evDay(e) < t && !coversDay(e, t) && kindOf(e) !== "yearly").sort((a, b) => evStart(a) - evStart(b));
   // read-once notices (picks reviews, weekly recaps) older than yesterday fold into one card instead of a wall of "overdue"
-  const yest = localDate(addDays(-1));
-  OLD_NOTICES = overdueAll.filter(e => NOTICE_RE.test(e.summary || "") && evDate(e) < yest);
+  const yest = plusDay(t, -1);
+  OLD_NOTICES = overdueAll.filter(e => NOTICE_RE.test(e.summary || "") && evDay(e) < yest);
   const overdue = OVERDUE = overdueAll.filter(e => !OLD_NOTICES.includes(e));
   const left = leftCard(leftBehind(OLDER, EV, t));
   const noticeCard = OLD_NOTICES.length ? `<div class="card"><b>${OLD_NOTICES.length} older notice${OLD_NOTICES.length === 1 ? "" : "s"}</b>
@@ -1880,12 +1925,12 @@ function renderToday() {
     <details><summary class="when">Show them</summary>${OLD_NOTICES.map(e => card(e, { acts: [{ act: "done", label: "Read" }] })).join("")}</details>
     <div class="acts"><button data-cmd="clearnotices">Mark all read</button></div></div>` : "";
   // a quick look ahead: bills, return deadlines, trips and dated reminders in the next 3 days
-  const in3 = localDate(addDays(3));
-  const soon = EV.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && evDate(e) > t && evDate(e) <= in3).sort((a, b) => evStart(a) - evStart(b)).slice(0, 8);
+  const in3 = plusDay(t, 3);
+  const soon = EV.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && evDay(e) > t && evDay(e) <= in3).sort((a, b) => evStart(a) - evStart(b)).slice(0, 8);
   // the whole week is a tap away ("Week ›"); with nothing in 3 days the section still shows when days 4–6 have something
   const weekLater = weekDays(EV, t).slice(4).reduce((k, x) => k + x.list.length, 0);
   const weekBtn = `<button class="l" data-open="week" aria-label="Week: the next 7 days, day by day">Week ›</button>`;
-  const ton = tonightOf(t);   // the evening routine: what's done and what's still to do
+  const ton = tonightOf(td);   // the evening routine: what's done and what's still to do
   const reset = latest("reset");
   const resetActs = reset && /STALE-SET:/.test(reset.description || "") && !/STALE-DROPPED/.test(reset.description || "") ? [{ act: "dropstale", label: "Drop stale items", cls: "" }] : [];
   const qaFocus = document.activeElement?.id === "qaIn";   // a redraw while you type keeps your words and the cursor
@@ -1900,7 +1945,7 @@ function renderToday() {
     + section("Today", clashCard(clashes(EV, Date.now(), t, 2), t) + wrapCard(WRAP = wrapUp(EV, Date.now(), t)) + dayCard(dayPlan(DAYLIST = reminders, Date.now(), t)) + overCard(OVER = dayOver(EV, Date.now(), t, loadLimit())) + fitCard(FIT = dayFit(EV, Date.now(), t)) + todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
     + section("Tonight", tonightCard(ton), tonightSum(ton))
-    + (typeof golfToday === "function" ? golfToday(t) : "")
+    + (typeof golfToday === "function" ? golfToday(td) : "")
     + (soon.length || weekLater ? section("Next 3 days", soon.length ? `<div class="card soon">${soon.map(e => { const k = kindOf(e), tee = isTee(e), lab = tee ? "tee time" : SOON_LABEL[k] || ""; const tag = lab ? "button" : "div"; return `<${tag}${lab ? ` data-goto="${tee ? "golf" : "life"}" data-ev="${esc(e.id)}"` : ""}><span class="d">${esc(soonDay(e))}</span><span class="n">${esc(soonName(e))}</span>${lab ? `<span class="k">${lab} ›</span>` : ""}</${tag}>`; }).join("")}</div>` : "",
       weekBtn, `<div class="empty">Nothing in the next 3 days. ${plural(weekLater, "thing")} later this week.</div>`) : "")
     + section("To-do", todos.map(e => card(e, { todo: true })).join(""), `<button class="l" data-cmd="task" aria-label="Add a to-do">+ Add</button>`,
@@ -1911,7 +1956,7 @@ function renderToday() {
     // the rest only when there's something in it: a quiet Today is short (an empty Overdue is the "0 overdue" tile and the
     // clear-day line; last week's reset on a Thursday was just scrolling)
     + (NOTES.length ? section("Queued for your processor", NOTES.map(n => `<div class="card"><span class="pill warn">pending</span> ${esc(queuedText(n.summary))}<div class="when">${esc(fmtWhen(n))}</div></div>`).join("")) : "")
-    + (resetShown(reset, t) ? section("Sunday reset", card(reset, { acts: resetActs })) : "");
+    + (resetShown(reset, td) ? section("Sunday reset", card(reset, { acts: resetActs })) : "");
   if (menuFor !== undefined) { const nb = [...$("#tab-today").querySelectorAll("[data-rmenu]")].find(x => x.dataset.rmenu === menuFor);
     if (nb && RMENU) { RMENU.btn = nb; nb.setAttribute("aria-expanded", "true"); } else closeRowMenu(); }
   // (and once more after wide.js has moved the cards into their groups, which takes focus away)
@@ -2051,17 +2096,17 @@ function renderPool() {
 }
 
 function renderLife() {
-  const t = today(), in14 = localDate(addDays(14)), in31 = localDate(addDays(31));
-  const upcoming = (k) => of(k).filter(e => !isDone(e) && evDate(e) >= t).sort((a, b) => evStart(a) - evStart(b));
+  const t = hereToday(), in31 = plusDay(t, 31);
+  const upcoming = (k) => of(k).filter(e => !isDone(e) && evDay(e) >= t).sort((a, b) => evStart(a) - evStart(b));
   const bills = latest("bills");
   // late ones too (not marked paid yet, up to 2 weeks back): they used to drop off here the day after they were due
   const pays = adminPays(EV, t);
   const renew = upcoming("renewal");
   const rets = upcoming("ret");
-  const deliv = latest("deliv", e => onDay(e, t));
+  const deliv = latest("deliv", e => onDay(e, today()));
   const travel = upcoming("travel");
   const appts = upcoming("appt");
-  const upkeep = of("upkeep").filter(e => !isDone(e) && evDate(e) <= in31).sort((a, b) => evStart(a) - evStart(b));
+  const upkeep = of("upkeep").filter(e => !isDone(e) && evDay(e) <= in31).sort((a, b) => evStart(a) - evStart(b));
   const yearly = upcoming("yearly").concat(upcoming("expires")).sort((a, b) => evStart(a) - evStart(b));
   const car = LOGS["Personal: car log"];
   const inbox = latest("inbox");
@@ -3145,6 +3190,11 @@ function gapNew(w, day, time) {
   const L = q.mins ? null : qaLen(" " + q.what + " "), what = L ? L.s.replace(/\s+/g, " ").trim() : "";
   return { ...q, day, time, off: undefined, away: undefined, ...(what ? { what, mins: L.mins } : {}) };
 }
+// the same for a free stretch of Your day (dayGapAt): written at its Denver wall time, said by the clock where you are
+function gapQuick(w, G) {
+  const at = localISO(new Date(G.s)), q = gapNew(w, at.slice(0, 10), at.slice(11, 16)); if (!q || !hereCity(G.s)) return q;
+  return { ...q, away: { day: "Today", time: `${dpClock(G.s)}${q.mins ? "–" + dpClock(G.s + q.mins * 60e3) : ""} ${hereCity(G.s)} (${homeTime(G.s)})` } };
+}
 // ---- quick add: the box on Today ----
 // Type or say one thing ("dentist tue 3pm") or several ("call mom tomorrow and pay rent friday"): the lines under the box
 // say what Add will do with each. 🎤 (where the browser can listen: Chrome, Edge, Safari; not the Windows app) fills
@@ -3174,7 +3224,7 @@ document.addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-clash],[data-clashok]"); if (!b) return;
   if (b.dataset.clashok) { try { localStorage.setItem("clashOk", JSON.stringify([...clashOk(), b.dataset.clashok].slice(-60))); } catch {}
     const week = !!b.closest(".full"); renderAll(); if (week) openWeek(); return; }
-  const c = clashes(EV, Date.now(), today()).find(c => c.key === b.dataset.clash), e = c?.move && EV.find(e => e.id === c.move.id);
+  const c = clashes(EV, Date.now(), hereToday()).find(c => c.key === b.dataset.clash), e = c?.move && EV.find(e => e.id === c.move.id);
   if (e) { closeFull(); moveAt(e, new Date(c.move.at)); }
 });
 document.addEventListener("click", (e) => {
@@ -3194,10 +3244,10 @@ document.addEventListener("click", (e) => {
 // card); it snaps to quarter hours and the line above it says where it will go; letting go moves it (Undo in the toast).
 // Keyboard: Alt+← / Alt+→ on a block moves it 15 minutes.
 let DP_DRAG = null;
-const dpRedraw = () => { const dp = document.querySelector("#tab-today .dayplan"); if (!dp) return; const h = dayCard(dayPlan(DAYLIST, Date.now(), today())); if (h) dp.outerHTML = h; else dp.remove(); };
+const dpRedraw = () => { const dp = document.querySelector("#tab-today .dayplan"); if (!dp) return; const h = dayCard(dayPlan(DAYLIST, Date.now(), hereToday())); if (h) dp.outerHTML = h; else dp.remove(); };
 document.addEventListener("pointerdown", (ev) => {
   const b = ev.target.closest(".dayplan .dp-blk[data-land]"); if (!b || ev.button > 0 || ev.isPrimary === false) return;
-  if (!dayMovable(DAYLIST.find(x => x.id === b.dataset.land), today())) return;
+  if (!dayMovable(DAYLIST.find(x => x.id === b.dataset.land), hereToday())) return;
   DP_DRAG = { b, id: b.dataset.land, x0: ev.clientX, w: b.parentNode.getBoundingClientRect().width, on: false, at: null, pid: ev.pointerId };
 });
 document.addEventListener("pointermove", (ev) => {
@@ -3205,7 +3255,7 @@ document.addEventListener("pointermove", (ev) => {
   const dx = ev.clientX - d.x0;
   if (!d.on) { if (Math.abs(dx) < 6) return; d.on = true; try { d.b.setPointerCapture(ev.pointerId); } catch {} d.b.classList.add("drag"); }
   ev.preventDefault();
-  const P = dayPlan(DAYLIST, Date.now(), today()), blk = P?.blocks.find(x => x.id === d.id); if (!blk) return;
+  const P = dayPlan(DAYLIST, Date.now(), hereToday()), blk = P?.blocks.find(x => x.id === d.id); if (!blk) return;
   d.at = dayDragTo(P, d.id, dx / d.w);
   const at = d.at ?? blk.s;
   d.b.style.left = ((at - P.from) / (P.to - P.from) * 100).toFixed(2) + "%";
@@ -3223,8 +3273,8 @@ document.addEventListener("click", (ev) => { const b = ev.target.closest?.(".dp-
 document.addEventListener("keydown", (ev) => {
   const b = ev.target.closest?.(".dayplan .dp-blk[data-land]"); if (!b || !ev.altKey || (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight")) return;
   ev.preventDefault();
-  const e = DAYLIST.find(x => x.id === b.dataset.land), P = dayPlan(DAYLIST, Date.now(), today());
-  if (!dayMovable(e, today()) || !P) return toast("That one can't move on the line.");
+  const e = DAYLIST.find(x => x.id === b.dataset.land), P = dayPlan(DAYLIST, Date.now(), hereToday());
+  if (!dayMovable(e, hereToday()) || !P) return toast("That one can't move on the line.");
   const at = dayDragTo(P, e.id, (ev.key === "ArrowLeft" ? -DP_SNAP : DP_SNAP) / (P.to - P.from));
   if (at != null) moveAt(e, new Date(at));
 });
@@ -3234,22 +3284,22 @@ document.addEventListener("keydown", (ev) => {
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest?.(".dayplan .dp-free"); if (!b) return;
   ev.preventDefault();
-  const t = today(), P = dayPlan(DAYLIST, Date.now(), t); if (!P) return;
+  const t = hereToday(), P = dayPlan(DAYLIST, Date.now(), t); if (!P) return;
   const r = b.parentNode.getBoundingClientRect(), gs = +b.dataset.gs;
   const frac = ev.detail === 0 || !r.width ? (gs - P.from) / (P.to - P.from) : (ev.clientX - r.left) / r.width;
   const G = dayGapAt(P, frac) || dayGapAt(P, (gs - P.from) / (P.to - P.from)); if (!G) return dpRedraw();
-  const todo = fitTodo(DAYLIST, t), { head, body } = dayGapText(G), hm = localISO(new Date(G.s)).slice(11, 16);
+  const todo = fitTodo(DAYLIST, t), { head, body } = dayGapText(G);
   const v = await confirmSheet({ heading: head, body, ok: "Put it here",
     fields: [...(todo.length ? [{ label: "Today's to-dos with no time", type: "chips", options: todo.map(e => ({ label: short(nice(e)), value: e.id })), go: true }] : []),
       { label: todo.length ? "Or something new" : "Something new", ph: "call mom" }],
     check: (v) => v.some(Boolean) ? "" : todo.length ? "Tap a to-do or type something new." : "Type what goes here.",
     preview: (v) => { const id = todo.length ? v[0] : "", w = v[v.length - 1]; const e = id && todo.find(x => x.id === id);
-      const q = w && gapNew(w, t, hm);
-      return e ? `Puts “${short(nice(e))}” at ${dpClock(G.s)}–${dpClock(G.e)}.` : w ? `Adds “${short(qaCap(q?.what || w))}” today at ${q?.mins ? qaSpan(q) : dpClock(G.s)}.` : ""; } });
+      const q = w && gapQuick(w, G);
+      return e ? `Puts “${short(nice(e))}” at ${dpClock(G.s)}–${dpClock(G.e)}.` : w ? `Adds “${short(qaCap(q?.what || w))}” today at ${q?.away ? q.away.time : q?.mins ? qaSpan(q) : dpClock(G.s)}.` : ""; } });
   if (!v) return;
   const id = todo.length ? v[0] : "", w = v[v.length - 1], e = id && todo.find(x => x.id === id);
-  if (e) return quickWrite(e, { start: { dateTime: new Date(G.s).toISOString() }, end: { dateTime: new Date(G.e).toISOString() } }, `Put “${short(nice(e))}” at ${dpClock(G.s)}.`);
-  const q = gapNew(w, t, hm); if (!q) return toast("Type what goes here.");
+  if (e) return quickWrite(e, { start: { dateTime: new Date(G.s).toISOString() }, end: { dateTime: new Date(G.e).toISOString() } }, `Put “${short(nice(e))}” at ${wrapWhen(G.s)}.`);
+  const q = gapQuick(w, G); if (!q) return toast("Type what goes here.");
   return addQuick(q);
 });
 
@@ -3261,7 +3311,7 @@ const CMDS = {
   snoozeall: () => snoozeAll(OVERDUE.slice()),
   // Left behind: open or close the list in place, or drop them all (one tap, one Undo, as Drop on one row does)
   leftshow: () => { LEFT_OPEN = !LEFT_OPEN; keepPlace(renderAll); $("#tab-today .left [data-cmd=leftshow]")?.focus({ preventScroll: true }); },
-  leftdrop: () => { const list = leftBehind(OLDER, EV, today()); if (list.length === 1) return markDone(list[0], "dropped");
+  leftdrop: () => { const list = leftBehind(OLDER, EV, hereToday()); if (list.length === 1) return markDone(list[0], "dropped");
     return quickWriteAll(list.map(e => ({ e, after: doneFields(liveEv(e), "dropped"), extra: { useDefaultReminders: false } })), `Let ${list.length} older things go.`); },
   // Wrap up today: what's still open goes to tomorrow, one Undo for the lot
   wrapmove: () => snoozeAll((WRAP?.left || []).map(id => EV.find(e => e.id === id)), "things"),
@@ -3271,7 +3321,7 @@ const CMDS = {
   // Fit into your day: give each its 30 minutes, one Undo for the lot
   fitday: () => { const f = (FIT?.fit || []).map(x => ({ x, e: EV.find(e => e.id === x.id) })).filter(o => o.e);
     if (!f.length) return; return quickWriteAll(f.map(({ x, e }) => ({ e, after: { start: { dateTime: new Date(x.s).toISOString() }, end: { dateTime: new Date(x.e).toISOString() } }, extra: {} })),
-      f.length === 1 ? `Scheduled “${short(f[0].x.name)}” at ${dpClock(f[0].x.s)}.` : `Scheduled ${f.length} things into your free time.`); },
+      f.length === 1 ? `Scheduled “${short(f[0].x.name)}” at ${wrapWhen(f[0].x.s)}.` : `Scheduled ${f.length} things into your free time.`); },
   clearnotices: async () => {
     const list = OLD_NOTICES.slice(); if (!list.length) return;
     const ok = await confirmSheet({ heading: `Mark ${list.length} older notices read?`, body: "They stay on your calendar with a ✅.", ok: "Mark all read" });
@@ -3885,14 +3935,14 @@ AFTER_RELOAD.push(() => { if ($("#askIn").value) showFound($("#askIn").value); }
 const busyTyping = () => { const a = document.activeElement; return !!a && (a.matches?.("input,textarea,select") || a.isContentEditable); };
 // "9:14 PM" today, else "yesterday 9:14 PM" ("Thu 9:14 PM" when short), else "Tue 9:14 PM": when the copy on screen was saved
 function savedWhen(ms, now = Date.now(), short = false) {
-  const t = WHEN_TIME.format(new Date(ms)), d = localDate(new Date(ms));
-  return d === localDate(new Date(now)) ? t : !short && d === localDate(new Date(now - 864e5)) ? "yesterday " + t
-    : new Date(ms).toLocaleDateString([], { timeZone: TZ, weekday: "short" }) + " " + t;
+  const t = hereClock(ms), d = hereToday(ms);
+  return d === hereToday(now) ? t : !short && d === hereToday(now - 864e5) ? "yesterday " + t
+    : new Date(d + "T12:00:00Z").toLocaleDateString([], { timeZone: "UTC", weekday: "short" }) + " " + t;
 }
 // the header's status after the date. s: { narrow, at (last live load, ms), snapAt (saved copy on screen, ms), loading, fail, offline, now }
 // Phones put it on its own short line under the date (the header buttons leave ~110 px); wider screens keep one line.
 function statusLine(s) {
-  const now = s.now || Date.now(), live = s.at ? WHEN_TIME.format(new Date(s.at)) : "", saved = s.snapAt ? savedWhen(s.snapAt, now, s.narrow) : "";
+  const now = s.now || Date.now(), live = s.at ? hereClock(s.at) : "", saved = s.snapAt ? savedWhen(s.snapAt, now, s.narrow) : "";
   const shown = live || saved, tag = (cls, t) => s.narrow ? `<span class="st ${cls}">${t}</span>` : ` · <span class="${cls}">${t}</span>`;
   if (s.offline) return tag("stale", s.narrow ? "📴 offline" : `📴 offline${shown ? ", showing " + esc(shown) : ""}`);
   if (s.fail) return tag("stale", shown || s.narrow ? "⚠ couldn't refresh" : "⚠ couldn't refresh – tap ↻");   // the strip under the header says why and from when
@@ -3903,7 +3953,7 @@ function statusLine(s) {
 // one strip under the header whenever the calendar can't be read and an older copy is on screen: offline (changes
 // wait until you're back), or online but the load failed (why, when the copy is from, and Try again). s.why: calWhy()
 function netBar(s) {
-  const when = s.at ? WHEN_TIME.format(new Date(s.at)) : s.snapAt ? savedWhen(s.snapAt, s.now || Date.now()) : "";
+  const when = s.at ? hereClock(s.at) : s.snapAt ? savedWhen(s.snapAt, s.now || Date.now()) : "";
   if (s.offline) return `<b>📴 You're offline.</b> ${when ? `Showing your calendar as of ${esc(when)}. ` : ""}Done, Paid and new reminders wait until you're back online; the page refreshes by itself then.`;
   if (!s.fail || !when) return "";
   return `<b>⚠ Couldn't reach your calendar.</b> ${s.why ? esc(s.why) + " " : ""}Showing your calendar as of ${esc(when)}; it keeps trying every 5 minutes.`
@@ -3911,7 +3961,7 @@ function netBar(s) {
 }
 function freshLine() {
   const narrow = innerWidth < 520;   // phones: "Thu, Dec 10 · 11:52 PM" fits on one line next to the header buttons
-  const day = new Date().toLocaleDateString([], { timeZone: TZ, weekday: narrow ? "short" : "long", month: narrow ? "short" : "long", day: "numeric" });
+  const day = new Date(hereToday() + "T12:00:00Z").toLocaleDateString([], { timeZone: "UTC", weekday: narrow ? "short" : "long", month: narrow ? "short" : "long", day: "numeric" });
   const el = $("#dateLine"); if (!el) return;
   const st = { narrow, at: lastLoad, snapAt, loading, fail: !!loadFail, offline: navigator.onLine === false, why: calWhy(loadFail) };
   el.innerHTML = esc(day) + statusLine(st);

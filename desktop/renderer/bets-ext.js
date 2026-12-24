@@ -73,6 +73,33 @@ function bhLineOf(bet) {
   if (t) return t[1]; if (/\bML\b|moneyline/i.test(b)) return null;
   return (b.match(/\s([+-]\d+(?:\.\d+)?)\b/) || [])[1] || null;
 }
+// Did a pick beat its close? true / false / null (can't tell). Worked out from the numbers in the note: a better line
+// wins, else a better price (an equal close counts as known but not beaten). A note often names both sides ("-125 /
+// BOS +105", "6.5, Over -112 / Under -108"), so only the pick's own price counts; "price not shown" at the same line
+// can't be told. With no numbers to compare, the note's own words decide ("– beat", "– did not beat"). The same rules in
+// game-price-watcher (bankroll.js) and My Life (check.js, bets-ext.js, Picks.kt); all answer clv-cases.json.
+function closeVerdict(bet, price, close) {
+  close = String(close || "").replace(/^close:\s*/i, "").trim();
+  if (!close || /^(pending|unknown)/i.test(close)) return null;
+  const said = /(did not|didn't|missed|worse than|lost to)\b/i.test(close) ? false : /\bbeat\b/i.test(close) ? true : null;
+  const c = close.replace(/\([^)]*\)/g, ""), b = String(bet || "").replace(/\([^)]*\)/g, ""), mine = parseFloat(price);
+  const pay = (o) => o > 0 ? o / 100 : 100 / -o, num = (m) => m ? parseFloat(m[1]) : null;
+  const tot = b.match(/\b(Over|Under)\s+(\d+(?:\.\d+)?)/i), spr = !tot && !/\bML\b|moneyline/i.test(b) ? num(b.match(/\s([+-]\d+(?:\.\d+)?)\b/)) : null;
+  const own = c.split(" / ")[0], odds = /([+-]\d{3,})\b/;
+  let cp = num(own.match(odds)), better = 0;   // cp: the close's price on the pick's own side; better: by how much its line beat the close's
+  if (tot) {
+    const over = /over/i.test(tot[1]), side = (s) => num(c.match(new RegExp(`\\b(?:${s})\\b[^/,]*?([+-]\\d{3,})\\b`, "i")));
+    const us = side(over ? "Over|O" : "Under|U"), them = side(over ? "Under|U" : "Over|O"), line = num(c.match(/(?:^|[^\d.+-])(\d{1,3}(?:\.\d+)?)(?![\d.]*:)/));
+    if (us !== null || them !== null) cp = us;
+    if (line !== null) better = over ? line - tot[2] : tot[2] - line;
+  } else if (spr !== null) {
+    let line = num(own.match(/([+-]\d{1,2}(?:\.\d+)?)(?![\d.])/));
+    if (line !== null && line * spr < 0 && Math.abs(line - spr) > 7) { line = -line; cp = null; }   // the other team's side of it
+    if (line !== null) better = spr - line;
+  } else if (/price not shown/i.test(c)) cp = null;   // the number there is the other team's
+  if (Math.abs(better) > 0.01) return better > 0;
+  return cp === null || isNaN(mine) ? said : pay(mine) > pay(cp);
+}
 function bhParseLog(desc) {
   const rows = [];
   for (const raw of String(desc || "").split("\n")) {
@@ -94,7 +121,7 @@ function bhParseLog(desc) {
       book: p[3] || "", conf: (find(/^(Low|Medium|High)/i).match(/^(Low|Medium|High)(-\w+)?/i) || [""])[0],
       stakeU: slip ? null : parseFloat(stake) || null, stake$: slip ? parseFloat(slipStake) || null : parseFloat((stake.match(/\$(\d+(?:\.\d+)?)/) || [])[1]) || null, placed,
       status, units: isNaN(units) ? null : units, dollars: dm && (slip || placed === "yes") ? (dm[1] === "-" ? -1 : 1) * parseFloat(dm[2]) : slip && /^push/i.test(slipSt) ? 0 : null,
-      clv: /(did not|didn't|missed|worse than|lost to)\b/i.test(close) ? false : /\bbeat\b/i.test(close) ? true : null,
+      clv: slip || parlay ? null : closeVerdict(bet, p[2], close),
       close: close.replace(/^close:\s*/i, ""), result: slip ? slipSt : res.replace(/^result:\s*/i, ""), sport, start: find(/\d{1,2}:\d{2} [AP]M/) });
   }
   return rows;
