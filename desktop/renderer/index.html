@@ -1998,6 +1998,13 @@ const resetShown = (e, t) => !!e && (evDate(e) >= plusDay(t, -1) || (evDate(e) >
 const yearCta = (t) => { const Y = recapYear(t); return Y === null ? "" : `<button class="yr-cta" data-open="year"><span class="n"><b>Your ${Y}</b><small>${t.slice(0, 4) > Y ? "Last year" : "The year"} in golf, skiing, pool, bets and bills</small></span><span class="go" aria-hidden="true">›</span></button>`; };
 // the trip, and the clock the screen goes by (every tab's days come from it, so before the first one draws)
 function setTrip() { TRIP = tripNow(EV); AWAY = TRIP && tripState(TRIP).phase === "away" && TRIP.zone !== TZ ? TRIP : null; HERE = hereOf(AWAY); }
+// Overdue on day t, split: read-once notices (picks reviews, recaps, powder mornings) fold into one card (`notices`), so they
+// never count as late (the tile, the list, "All to tomorrow"). Android's todayView answers the same cases
+// (appcheck/fixtures/notice-cases.json).
+function overdueSplit(events, t, now) {
+  const all = overdueOf(events, t, now), isNotice = e => NOTICE_RE.test(e.summary || "");
+  return { overdue: all.filter(e => !isNotice(e)), notices: all.filter(isNotice) };
+}
 function renderToday() {
   setTrip();
   const t = hereToday(), td = today();   // td: Denver's day, for what runs on its clock (the brief, the evening routine, golf)
@@ -2006,10 +2013,9 @@ function renderToday() {
   const ALERTK = ["alert", "powder", "tickets", "prices", "shows"];
   const alerts = EV.filter(e => ALERTK.includes(kindOf(e)) && !isDone(e) && !gameOver(e, td) && Date.now() - new Date(e.created || evStart(e)) < 48 * 3600e3);
   const reminders = todayList(EV, t, alerts);   // a trip or overnight event that's still on today is here, not overdue
-  const overdueAll = overdueOf(EV, t, Date.now());
-  // read-once notices (picks reviews, weekly recaps) from before today fold into one card: nothing to do on them, so never "late"
-  OLD_NOTICES = overdueAll.filter(e => NOTICE_RE.test(e.summary || ""));
-  const overdue = OVERDUE = overdueAll.filter(e => !OLD_NOTICES.includes(e));
+  const split = overdueSplit(EV, t, Date.now());
+  OLD_NOTICES = split.notices;
+  const overdue = OVERDUE = split.overdue;
   const left = leftCard(leftBehind(OLDER, EV, t));
   const noticeCard = OLD_NOTICES.length ? `<div class="card"><b>${OLD_NOTICES.length} notice${OLD_NOTICES.length === 1 ? "" : "s"} to read or clear</b>
     <div class="when">Picks reviews, recaps and powder mornings. Nothing to do on these: open one to read it, or clear them all.</div>
@@ -2254,6 +2260,9 @@ const POOL_PLANS = [
   { name: "The break", cue: "Cue ball a few inches off the side rail, full hit on the head ball, about 80% speed, just below center, stay down.", warm: "Two breaks from your one spot.", game: "Note where the cue ball stops after every break.", track: ["breaks"] },
   { name: "Running out", cue: "Name your key ball before your second-to-last ball and play shape on it.", warm: "Straight-in stop shots, moving back a diamond each make.", game: "Key ball every rack.", track: ["misses"] },
 ];
+// The logs' counters are the truth: the nightly jobs and the Pocket processor move them on, also past nights nobody logged
+// (rotations.js in game-price-watcher). Never count the "did ski workout" / "did betting lesson" lines instead: after 4
+// lessons that moved on by themselves, the first one logged would send lesson 5 back to 2.
 const evNum = (k, re) => { const e = latest(k, x => onDay(x, today())); const m = e && String(e.description || "").match(re); return m ? +m[1] : null; };
 const skiNum = () => evNum("workout", /WORKOUT\s+(\d+)\s+OF\s+6/i) || rot("Personal: ski workout log", "SKI-DAY:", 6, SKI_NAMES).n;
 const poolNum = () => evNum("pool", /FOCUS\s+(\d+)\s+OF\s+6/i) || rot("Personal: pool log", "POOL-DAY:", 6, POOL_NAMES).n;
