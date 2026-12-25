@@ -2081,7 +2081,13 @@ function practice(desc, t) {
   let streak = 0; for (let w = has.has(0) ? 0 : -1; has.has(w); w--) streak++;
   return { days: days.length, week, thisWeek: week.filter(Boolean).length, todayIdx: T - mon, streak, weeks8, best: Math.max(0, ...weeks8), ago: days.length ? T - days.at(-1) : null };
 }
-// numbers from "practiced pool: won 3 of 5 games, 4 makeable misses, 2 leaves within a foot, 1 breaks with a ball made"
+// one pool session in words, "won 3 of 5 games, 1 makeable miss"; an empty field = not given
+function poolBits(o) {
+  const t = (v) => String(v ?? "").trim(), some = (v, one, many) => t(v) && `${t(v)} ${Number(t(v)) === 1 ? one : many}`;
+  return [t(o.won) && t(o.played) && `won ${t(o.won)} of ${some(o.played, "game", "games")}`, some(o.misses, "makeable miss", "makeable misses"), some(o.leaves, "leave within a foot", "leaves within a foot"),
+    some(o.safeties, "deliberate safety", "deliberate safeties"), some(o.breaks, "break with a ball made", "breaks with a ball made"), t(o.notes)].filter(Boolean);
+}
+// numbers from "practiced pool: won 3 of 5 games, 4 makeable misses, 2 leaves within a foot, 1 break with a ball made"
 function poolNums(desc) {
   const n = (l, re) => { const m = l.match(re); return m ? +m[1] : null; };
   const rows = String(desc || "").split("\n").filter(l => /^\s*\d{4}-\d{2}-\d{2}:/.test(l)).map(l => {
@@ -2646,8 +2652,7 @@ function openPool() {
   };
   f.querySelector("#pNotes").oninput = (e) => { st.notes = e.target.value; savePool(st); };
   f.querySelector("#pLog").onclick = async () => {
-    const bits = [st.played ? `won ${st.won || 0} of ${st.played} games` : "", st.misses ? `${st.misses} makeable misses` : "", st.leaves ? `${st.leaves} leaves within a foot` : "",
-      st.safeties ? `${st.safeties} deliberate safeties` : "", st.breaks ? `${st.breaks} breaks with a ball made` : "", (st.notes || "").trim()].filter(Boolean);
+    const bits = poolBits({ ...st, won: st.won || 0, played: st.played || "", misses: st.misses || "", leaves: st.leaves || "", safeties: st.safeties || "", breaks: st.breaks || "" });
     const cmd = "practiced pool" + (bits.length ? ": " + bits.join(", ") : "");
     if (!(await confirmSheet({ heading: "Log this session?", body: cmd.replace("practiced pool", "Session").replace(/^Session$/, "Session (no numbers)"), ok: "Log it" }))) return;
     await queue(cmd); poolMem = {}; try { localStorage.removeItem(POOL_KEY()); } catch {} closeFull();
@@ -3442,7 +3447,7 @@ const CMDS = {
   pooldone: async () => {
     const v = await confirmSheet({ heading: "Log a pool session", fields: [{ label: "Games won", type: "number" }, { label: "Games played", type: "number" }, { label: "Makeable shots missed", type: "number" }, { label: "Leaves called within a foot", type: "number" }, { label: "Breaks with a ball made", type: "number" }, { label: "Notes", type: "textarea" }], ok: "Log it" });
     if (!v) return; const [w, p, m, l, b, n] = v;
-    const bits = [w && p ? `won ${w} of ${p} games` : "", m ? `${m} makeable misses` : "", l ? `${l} leaves within a foot` : "", b ? `${b} breaks with a ball made` : "", n].filter(Boolean);
+    const bits = poolBits({ won: w, played: p, misses: m, leaves: l, breaks: b, notes: n });
     queue("practiced pool" + (bits.length ? ": " + bits.join(", ") : ""));
   },
   poolnights: async () => { const v = await confirmSheet({ heading: "Which nights do you play?", fields: [{ label: "Days, or \"any\"", ph: "Tue Thu", required: true }], ok: "Save" }); if (v) queue("pool nights " + v[0]); },
