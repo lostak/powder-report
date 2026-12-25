@@ -15,7 +15,7 @@
   header{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 2px 12px}
   h1{font:700 30px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.5px;margin:0}
   h1 span{color:var(--acc)}
-  .sub{color:var(--mute);font-size:12.5px}
+  .sub{color:var(--mute);font-size:12.5px} header>div{min-width:0} header>div:last-child{flex:none;white-space:nowrap}
   h2{font:700 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.6px;margin:20px 4px 6px;color:var(--mute);display:flex;justify-content:space-between;align-items:center}
   h2 button{font:600 12.5px Inter;text-transform:none;letter-spacing:0}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin:8px 0}
@@ -41,9 +41,11 @@
   .pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--mute);margin-right:4px}
   .pill.warn{color:var(--warn)} .pill.good{color:var(--good)} .pill.bad{color:var(--bad)}
   .stat{display:flex;gap:6px;margin-top:8px}
-  .stat div{flex:1;background:var(--panel2);border-radius:10px;padding:8px;text-align:center}
+  .stat div{flex:1;min-width:0;background:var(--panel2);border-radius:10px;padding:8px;text-align:center}
   .stat b{display:block;font:700 22px/1 "Barlow Condensed";color:var(--acc)}
   .stat small{color:var(--mute);font-size:11px;text-transform:uppercase}
+  .tixl{list-style:none;margin:0;padding:0} .tixl li{padding:9px 0;border-top:1px solid var(--line)} .tixl li:first-child{border-top:0;padding-top:2px} .tixl li:last-child{padding-bottom:2px}
+  .tixl .g{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:14px} .tixl .g span{color:var(--mute);font-weight:400;font-size:12.5px;white-space:nowrap} .tixl p{margin:2px 0 0;font-size:13px;color:var(--mute)} .tixl p b{color:var(--ink)} .tixl p.lo b{color:var(--good)}
   .empty{color:var(--mute);font-size:13.5px;padding:4px 2px}
   .prac .pweek{display:flex;gap:5px;margin:10px 0 2px}
   .prac .pweek span{flex:1;text-align:center;font-size:11.5px;font-weight:700;padding:5px 0;border-radius:6px;background:var(--panel2);color:var(--mute);border:1.5px solid transparent}
@@ -456,7 +458,8 @@ const fmtWhen = (e) => {
 // Same rules as Android's HereClock.kt; both answer appcheck/fixtures/here-cases.json. c: the place (null: Denver's clock).
 let HERE = null;
 const hereOf = (T) => T ? { city: T.city, zone: T.zone, from: T.leave ?? -Infinity, to: T.homeLeg ? T.homeLeg.dep : Infinity, days: new Map() } : null;
-const isThere = (ms, c = HERE) => !!c && ms >= c.from && ms < c.to;
+// (the flight home itself leaves by the clock there: "10:40 AM Vienna", not "2:40 AM Denver")
+const isThere = (ms, c = HERE) => !!c && ms >= c.from && ms <= c.to;
 // an instant's wall time on the screen's clock ("2026-12-25T04:00:00"), and its day
 const hereISO = (ms, c = HERE) => { if (!isThere(+ms, c)) return localISO(new Date(ms)); const w = wallIn(+ms, c.zone); return `${w.day}T${w.hm}:00`; };
 const hereToday = (now = Date.now()) => hereISO(now).slice(0, 10);
@@ -609,25 +612,29 @@ async function listAll(q, start, end, maxPages = 3, refresh = false) {
   }
   return out;
 }
+const LOG_BACK = 1825;
 const LOG_TITLES = ["Personal: pool log", "Personal: ski workout log", "Personal: betting lesson log", "Personal: picks log",
   "Price watch: Broncos & Avs tickets (log)", "Personal: billers log", "Personal: car log", "Personal: ski season log", "Personal: WhoStarts log"];
 async function loadAll(refresh = false) {
-  const yr = localISO(addDays(-365)), tmr = localISO(addDays(1));
-  const logQ = (q) => listAll(q, yr, tmr, 1, refresh).catch(() => []);
+  // a log is one event that keeps its first day while its text grows, so the look for them goes back years, not one: at 365
+  // days the logs begun in November 2026 would have gone missing in November 2027
+  const yr = localISO(addDays(-LOG_BACK)), tmr = localISO(addDays(1));
+  const logQ = (q) => listAll(q, yr, tmr, 3, refresh).catch(() => []);
   const m0 = today().slice(0, 8) + "01", m1 = plusDay(m0, 32).slice(0, 8) + "01";   // this month, for "Bills this month"
-  const [main, l1, l2, l3, l4, l5, l6, l7, l8, pw, sw, notes, arch, paym] = await Promise.all([
+  const [main, l1, l2, l3, l4, l5, l6, l7, l8, l9, pw, sw, notes, arch, paym] = await Promise.all([
     listAll("Personal", localISO(addDays(-14)), localISO(addDays(31)), 3, refresh),
     logQ("POOL-LOG"), logQ("SKI-LOG"), logQ("BET-LOG"), logQ("PICKS-LOG"), logQ("TICKET-WATCH-LOG"), logQ("BILLERS-LOG"),
     logQ("car log"), logQ("WhoStarts log"),
+    logQ("BET-LESSON"),   // the lesson log says only this: found by "BET-LOG" alone it was lost after 14 days, and Tonight's lesson went back to 1
     logQ("PRICE-WATCH"), logQ("SHOW-WATCH"),
     listAll("Claude", localISO(addDays(-2)), localISO(addDays(7)), 1, refresh).catch(() => []),
     logQ("PICKS-ARCHIVE"),   // older picks/slips moved out of the picks log (Google cuts descriptions off at ~8,192 chars)
     listAll("Personal: pay", m0 + "T00:00:00", m1 + "T00:00:00", 1, refresh).catch(() => null),
   ]);
   ARCHIVES = arch.filter(e => /^Personal: picks archive/.test(e.summary || ""));
-  EV = main.filter(e => /^(✅\s*)?Personal/.test(e.summary || ""));
+  EV = oneOfEach(main.filter(e => /^(✅\s*)?Personal/.test(e.summary || "")));
   LOGS = {};
-  for (const e of [...l1, ...l2, ...l3, ...l4, ...l5, ...l6, ...l7, ...l8, ...main]) {
+  for (const e of [...l1, ...l2, ...l3, ...l4, ...l5, ...l6, ...l7, ...l8, ...l9, ...main]) {
     const t = title(e); if (LOG_TITLES.includes(t) && (!LOGS[t] || evStart(e) > evStart(LOGS[t]))) LOGS[t] = e;
   }
   WATCH.price = pw.filter(e => /^(✅\s*)?Price watch:/.test(e.summary || "") && /PRICE-WATCH/.test(e.description || "") && !/\(log\)$/.test(e.summary));
@@ -659,6 +666,85 @@ const BRIEFS = ["brief", "slate", "lesson", "workout", "pool", "outlook", "reset
 const of = (k) => EV.filter(e => kindOf(e) === k);
 const latest = (k, pred = () => true) => of(k).filter(pred).sort((a, b) => evStart(b) - evStart(a))[0];
 const onDay = (e, d) => evDate(e) === d;
+// ---- one of each, real deadlines, and what's over (same rules as Android's Tidy.kt; both answer appcheck/fixtures/tidy-cases.json) ----
+// The calendar can hold a thing twice: a codeshare flight (Austrian's and United's copy, each with its own check-in and
+// leave-by), a return written twice. Two copies are one thing when the start, the end and the name are the same; a flight
+// goes by its route and a check-in by its minute, whatever the airline. One is shown (a done one first, then the one with a
+// confirmation number, then the longest notes) and it carries the others as e.twins, so Done, Tomorrow and Undo reach every
+// copy (withTwins). Bills, to-do lists, logs and briefs are never put together.
+const TWIN_KINDS = ["travel", "ret", "renewal", "reminder", "appt", "yearly", "expires", "upkeep"];
+const twinName = (e) => { const t = title(e), f = t.match(/^Personal: ✈.*\b([A-Z]{3})\s*→\s*([A-Z]{3})\b/);
+  return f ? `✈ ${f[1]}→${f[2]}` : /^Personal: check in for /.test(t) ? "check in" : t.toLowerCase().replace(/\s+/g, " ").trim(); };
+const twinAt = (x) => x?.dateTime ? Math.round(Date.parse(x.dateTime) / 60e3) : x?.date || "";
+const twinRank = (e) => [isDone(e) ? 1 : 0, /^\s*(Confirmation:|TRIP: [A-Z\d]{5,7}\s*$)/m.test(e.description || "") ? 1 : 0, String(e.description || "").length];
+function oneOfEach(events) {
+  const by = new Map(), out = [];
+  for (const e of events) {
+    const key = TWIN_KINDS.includes(kindOf(e)) ? [twinName(e), twinAt(e.start), twinAt(e.end)].join("|") : e.id, g = by.get(key);
+    if (g) g.push(e); else { const n = [e]; by.set(key, n); out.push(n); }
+  }
+  return out.map(g => { if (g.length === 1) return g[0];
+    const best = g.reduce((a, b) => { const x = twinRank(a), y = twinRank(b), i = x.findIndex((v, k) => v !== y[k]); return i >= 0 && y[i] > x[i] ? b : a; });
+    best.twins = g.filter(e => e !== best && !(isDone(best) && isDone(e))); if (!best.twins.length) delete best.twins; return best; });
+}
+// a change to one copy, for every copy: Done and Tomorrow as they are, each with its own name and notes under the "DONE …"
+// line; a change to one copy's own notes (a ticked box) stays with it
+function withTwins(list) {
+  return list.flatMap(j => [j, ...(j.e.twins || []).map(w => {
+    const a = { ...j.after }, was = String(j.e.description || "");
+    if ("summary" in a) { if (a.summary !== "✅ " + title(j.e)) return null; a.summary = "✅ " + title(w); }
+    if ("description" in a) { if (!("summary" in a) || !a.description.endsWith(was)) return null; a.description = a.description.slice(0, a.description.length - was.length) + String(w.description || ""); }
+    return { ...j, e: w, after: a };
+  }).filter(Boolean)]);
+}
+// A return window or a renewal is a reminder set days before the date that counts, which its notes name ("RETURN-BY: Shop
+// Boots 2027-01-05"). That date is what's late, today or in 6 days; the reminder's own day only says when to bring it up.
+const DUE_LINE = /^\s*(?:RETURN-BY|RENEWAL):.*?(\d{4}-\d{2}-\d{2})\s*$/m;
+const deadlineOf = (e) => { const k = kindOf(e); if (k !== "ret" && k !== "renewal") return null; const m = String(e.description || "").match(DUE_LINE); return m && m[1] >= evDay(e) ? m[1] : null; };
+const dueDay = (e) => deadlineOf(e) || evDay(e);
+// the day a thing next asks for something: its own, or its deadline once the reminder's day has passed
+const nextDay = (e, t) => evDay(e) < t ? dueDay(e) : evDay(e);
+// A trip's items end by themselves: you can't check in after the flight or leave for the airport 5 days late. Leave-by is
+// over 12 hours on, a check-in when the flight it's for has left (24 hours on), a flight or a stay when it ends, and a last
+// day to cancel after that day.
+function travelOver(e, now, t) {
+  if (kindOf(e) !== "travel") return false;
+  const n = title(e), s = e.start?.dateTime ? Date.parse(e.start.dateTime) : null, h = 3600e3;
+  if (s !== null && /^Personal: leave for/.test(n)) return now >= s + 12 * h;
+  if (s !== null && /^Personal: check in for/.test(n)) return now >= s + 24 * h;
+  if (s !== null && /^Personal: (✈|🏨)/.test(n)) return now >= (Date.parse(e.end?.dateTime || "") || s);
+  return evLastDay(e) < t;
+}
+// what's behind you and still open, oldest first: never a trip item that's over, or a deadline still ahead
+const overdueOf = (events, t, now) => events.filter(e => !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)) && !isDone(e) && evDay(e) < t && !coversDay(e, t)
+  && kindOf(e) !== "yearly" && dueDay(e) < t && !travelOver(e, now, t)).sort((a, b) => evStart(a) - evStart(b));
+// "Personal: ticket drop – Avs vs Utah Mammoth Mon, Dec 14 – $31/ticket": the day of the game (the first one on or after the
+// alert's own day), or null. Once it's played the alert is history.
+const GAME_MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+function gameDay(e) {
+  const m = [...title(e).matchAll(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2})\b/gi)].at(-1); if (!m) return null;
+  const on = evDate(e), md = `-${String(GAME_MON.indexOf(m[1].toLowerCase()) + 1).padStart(2, "0")}-${m[2].padStart(2, "0")}`, y = +on.slice(0, 4);
+  return (y + md < on ? y + 1 : y) + md;
+}
+const gameOver = (e, t) => { const d = gameDay(e); return !!d && d < t; };
+// The ticket log's lines, one row for each game still to come: { day, game, rows: [[seats, price, the rest, at its low]] }.
+// "2026-12-25 Broncos vs Buffalo Bills | ALL today $441 confirmed low $287 on 2026-12-11 alerted none | LOWER none listed for 4 together"
+function tixRows(desc, t) {
+  const md = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const seats = (name, part) => { const now = part?.match(/today \$(\d[\d,]*)/)?.[1], low = part?.match(/\blow \$(\d[\d,]*)(?: on (\d{4}-\d{2}-\d{2}))?/);
+    if (!now) return [name, "", "none for 4 together" + (low ? ` · low $${low[1]}${low[2] ? " on " + md(low[2]) : ""}` : ""), false];
+    const n = (x) => +x.replace(/,/g, ""), at = !!low && n(now) <= n(low[1]);
+    return [name, "$" + now, !low ? "" : at ? "lowest yet" : `low $${low[1]}${low[2] ? " on " + md(low[2]) : ""}`, at]; };
+  return String(desc || "").split("\n").map(l => l.trim().match(/^(\d{4}-\d{2}-\d{2}) (.+? vs\.? [^|]+?)\s*(\|.*)?$/)).filter(m => m && m[1] >= t).sort((a, b) => a[1].localeCompare(b[1])).map(([, d, game, rest]) => {
+    const parts = String(rest || "").split("|").map(x => x.trim()), all = parts.find(x => /^ALL\b/.test(x)), lower = parts.find(x => /^LOWER\b/.test(x));
+    return { day: new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }), game, rows: [seats("Any seat", all), seats("Lower bowl", lower)] }; });
+}
+const tixCard = (rows) => !rows.length ? "" : `<div class="card"><div class="when" style="margin:0 0 6px">Cheapest price each for 4 together, fees included</div><ul class="tixl">${rows.map(r => `<li><div class="g">${esc(r.game)}<span>${esc(r.day)}</span></div>${
+  r.rows.map(([k, p, more, lo]) => `<p class="${lo ? "lo" : ""}">${esc(k)}${p ? ` <b>${esc(p)}</b>` : ":"}${more ? `${p ? " · " : " "}${esc(more)}` : ""}</p>`).join("")}</li>`).join("")}</ul></div>`;
+// a time a job posts at (Denver's clock) on the screen's clock: "6:47 AM", "2:47 PM Vienna"
+const postTime = (hm) => hereTime(+denverAt(`${today()}T${hm}:00`));
+// "Today's brief posts at 6:47 AM." until half an hour after that, then what's true instead
+const postLine = (hm, before, after, now = Date.now()) => now < +denverAt(`${today()}T${hm}:00`) + 30 * 60e3 ? `${before} ${postTime(hm)}.` : after;
 
 // ============ writes ============
 // fields: { label, type, ph, value, options, min, required, go }; a chips field with go: true sends the sheet on a tap.
@@ -716,7 +802,7 @@ async function queue(cmd, detail = "") {
   try {
     await mcp.callTool(CAL, "create_event", queueEvent(cmd, detail, now));
     const h = +parts(now).hour;
-    toast(h >= 8 && h < 19 ? "Queued. Your Pocket processor handles it at the top of the hour." : "Queued. Your Pocket processor handles it at 8 AM.");
+    toast(h >= 8 && h < 19 ? "Queued. Your Pocket processor handles it at the top of the hour." : "Queued. Your Pocket processor handles it at " + hereTime(+denverAt(`${h < 8 ? today() : plusDay(today(), 1)}T08:00:00`)) + ".");
     await mcp.invalidate(CAL).catch(() => {}); reload(true);
   } catch (e) { toast(writeErr(e)); }
 }
@@ -767,6 +853,7 @@ const quickWrite = (e, after, msg, extra = {}) => quickWriteAll([{ e, after, ext
 async function quickWriteAll(list, msg) {
   if (!mcp) return toast("Open this in Claude with Google Calendar connected.");
   if (offlineNow() || !list.length) return;
+  list = withTwins(list);
   let undone = false, prev = Promise.resolve();
   const jobs = list.map(({ e, after, extra = {} }) => {
     e = liveEv(e);
@@ -925,7 +1012,7 @@ const askBtn = (q, label = "Ask Claude") => `<button class="l" data-q="${esc(q)}
 const NOTICE_RE = /^Personal: (picks review|(betting|weekly) recap|powder morning)/i;
 let OLD_NOTICES = [], OVERDUE = [];
 const SOON_LABEL = { pay: "bill", ret: "return", travel: "trip", appt: "appt", renewal: "renewal", yearly: "date", expires: "expires", upkeep: "upkeep" };
-const soonDay = (e) => { const d = evDay(e); return d === plusDay(hereToday(), 1) ? "Tmrw" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }); };
+const soonDay = (e) => { const d = nextDay(e, hereToday()); return d === plusDay(hereToday(), 1) ? "Tmrw" : new Date(d + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }); };
 const doneActs = [{ act: "done", label: "Done", cls: "" }, { act: "drop", label: "Drop" }];
 // Today and Overdue reminders can also wait a day, or longer ("Later" picks the day)
 const snoozeActs = [doneActs[0], { act: "snooze", label: "Tomorrow", aria: "Move to tomorrow" }, { act: "later", label: "Later", aria: "Move to a later day" }, doneActs[1]];
@@ -939,12 +1026,14 @@ const queuedText = (summary) => cap1(String(summary || "").replace(/^Claude\b:?\
 // ---- Admin tab: how far off each deadline is, and a summary row at the top ----
 // whole days from today to the event's day (negative = already past)
 const adminPays = (events, t) => events.filter(e => kindOf(e) === "pay" && !isDone(e) && evDay(e) >= plusDay(t, -14) && evDay(e) <= plusDay(t, 14)).sort((a, b) => evStart(a) - evStart(b));
-const daysTo = (e) => Math.round((new Date(evDay(e) + "T12:00:00") - new Date(hereToday() + "T12:00:00")) / 864e5);
+const daysTo = (e) => Math.round((new Date(dueDay(e) + "T12:00:00") - new Date(hereToday() + "T12:00:00")) / 864e5);
 // a trail marker on each Admin card: ◆ today / late, ■ within 3 days, plain after that
 const duePill = (e) => { const n = daysTo(e);
-  const [txt, cls] = n < 0 ? [`${-n} day${n === -1 ? "" : "s"} late`, "bad"] : n === 0 ? ["today", "bad"] : n === 1 ? ["tomorrow", "warn"] : [`in ${n} days`, n <= 3 ? "warn" : ""];
-  return `<span class="pill ${cls}">${txt}</span>`; };
-const dueText = (e) => { const n = daysTo(e); return n < 0 ? `${-n} day${n === -1 ? "" : "s"} late` : n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; };
+  return `<span class="pill ${n <= 0 ? "bad" : n <= 3 ? "warn" : ""}">${dueText(e)}</span>`; };
+// "3 days late", "today", "in 5 days"; a return whose last day is known: "closed 3 days ago", "closes today", "closes in 5 days"
+const dueText = (e) => { const n = daysTo(e), k = deadlineOf(e) ? kindOf(e) : "", c = k === "ret" ? "closes " : "";
+  return n < 0 ? (k ? `${k === "ret" ? "closed" : "was"} ${-n} day${n === -1 ? "" : "s"} ago` : lateText(-n)) : n === 0 ? c + "today" : n === 1 ? c + "tomorrow" : `${c}in ${n} days`; };
+const lateText = (n) => `${n} day${n === 1 ? "" : "s"} late`;
 const billAmt = (e) => { const m = title(e).match(/\$\s?(\d[\d,]*(?:\.\d{1,2})?)/); return m ? +m[1].replace(/,/g, "") : 0; };
 const money = (x) => "$" + Math.round(x).toLocaleString("en-US");
 // g: { pays, renew, rets, booked, upkeep, dates } (lists of events, as the Admin sections show them)
@@ -959,7 +1048,7 @@ function adminGlance(g) {
     { c: g.dates.length, lab: pl(g.dates.length, "date", "dates"), sec: "Birthdays & expirations" }].filter((x, i) => i === 0 || x.c);
   if (items.length === 1 && !n) return `<div class="card glance-ok">✓ Nothing due: no bills in the next 14 days, no open returns, nothing booked or coming up.</div>`;
   // the one deadline to deal with first: bills, trials, returns and bookings, soonest first (late upkeep counts too)
-  const next = [...g.pays, ...g.renew, ...g.rets, ...g.booked, ...g.upkeep].filter(e => daysTo(e) <= 14).sort((a, b) => evStart(a) - evStart(b))[0];
+  const next = [...g.pays, ...g.renew, ...g.rets, ...g.booked, ...g.upkeep].filter(e => daysTo(e) <= 14).sort((a, b) => dueDay(a).localeCompare(dueDay(b)) || evStart(a) - evStart(b))[0];
   return tileRow(items, "Admin at a glance") + (next ? `<div class="when nextup">Next up: <b>${esc(nice(next))}</b> · ${esc(dueText(next))}</div>` : "");
 }
 // ---- Bills this month: what you've paid (the amount you entered on Paid, else the bill's own) and what's still due ----
@@ -1008,7 +1097,7 @@ function nextUpLine(list, now = Date.now()) {
 // today's cards with a "Now" line between what's past and what's still ahead (only when something timed is behind you)
 function todayCards(list, now = Date.now()) {
   let i = list.findIndex(x => ahead(x, now)); if (i < 0) i = list.length;
-  const cards = list.map(e => todayRow(e));
+  const cards = list.map(e => todayRow(e, evDay(e) < hereToday(now) && deadlineOf(e) ? { late: duePill(e) } : {}));
   if (list.slice(0, i).some(x => x.start?.dateTime)) cards.splice(i, 0, `<div class="nowline" role="separator" aria-label="Now"><span>Now · ${esc(hereTime(now))}</span></div>`);
   return cards.join("");
 }
@@ -1030,7 +1119,8 @@ const swipeAct = (dx, w) => dx >= swipeAt(w) ? "check" : dx <= -swipeAt(w) ? "sn
 // earlier) its day too
 const rowDay = (e) => new Date(evDay(e) + "T12:00:00Z").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const rowHome = (e) => e.start?.date ? "" : homeTime(+evStart(e));   // on a trip: what its time is in Denver
-const rowWhen = (e, t = hereToday()) => { const s = +evStart(e), here = evDay(e) === t, home = rowHome(e);
+const rowWhen = (e, t = hereToday()) => { const by = evDay(e) < t && deadlineOf(e); if (by) return `${kindOf(e) === "ret" ? "Last day " : ""}${rowDay({ start: { date: by } })}`;
+  const s = +evStart(e), here = evDay(e) === t, home = rowHome(e);
   if (home) return (here ? "" : rowDay(e) + ", ") + hereClock(s) + " · " + home;   // the clock there first; short, so both fit on a phone
   if (!here) return rowFull(e); if (e.start?.date) return "All day";
   const len = e.end?.dateTime ? Date.parse(e.end.dateTime) - s : 0;
@@ -1270,7 +1360,7 @@ let OLDER = [], OLDER_DAY = "", LEFT_OPEN = false;   // looked up once a day, af
 async function olderOnce() {
   const t = today(); if (OLDER_DAY === t) return;
   const list = await listAll("Personal", localISO(addDays(-LEFT_DAYS)), localISO(addDays(-14)), 6);
-  OLDER = list.filter(e => /^(✅\s*)?Personal/.test(e.summary || "")); OLDER_DAY = t;
+  OLDER = oneOfEach(list.filter(e => /^(✅\s*)?Personal/.test(e.summary || ""))); OLDER_DAY = t;
   if (leftBehind(OLDER, EV, t).length) keepPlace(renderAll);
 }
 function leftCard(list) {
@@ -1343,7 +1433,7 @@ const evLastDay = (e, c = HERE) => { const d = evDay(e, c);
 // is it on day d? A multi-day event is on every day it covers (a 3-day trip, an overnight shift), not just its first
 const coversDay = (e, d, c = HERE) => { const f = evDay(e, c); return f === d || (f < d && evLastDay(e, c) >= d); };
 // Today's list for day t: not done, no briefs or fresh alerts, every event on that day, all-day first, then by time
-const todayList = (events, t, alerts = []) => events.filter(e => !BRIEFS.includes(kindOf(e)) && !alerts.includes(e) && !isDone(e) && coversDay(e, t)).sort(dayOrder);
+const todayList = (events, t, alerts = []) => events.filter(e => !BRIEFS.includes(kindOf(e)) && !alerts.includes(e) && !isDone(e) && (coversDay(e, t) || (evDay(e) < t && deadlineOf(e) === t))).sort(dayOrder);
 // [{ d: "YYYY-MM-DD", list }] from day t on: what's not done on each day (no briefs, logs or alerts), all-day first, then by time
 function weekDays(events, t = hereToday(), n = 7, c = HERE) {
   const items = events.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)));
@@ -1486,6 +1576,8 @@ function dayOver(events, now, t, limit) {
     if (left <= limit) break;
     const r = rest.filter(x => x !== e), l = dayLoad(r, t, now); if (l < left) { move.push(e); left = l; rest = r; }
   }
+  // a day of flying is long and there's nothing to move: no point saying so
+  if (!move.length && weekDays(events, t, 1)[0].list.some(e => kindOf(e) === "travel" && flightOf(e))) return null;
   const at = days.map(d => dayLoad(events, d) + FIT_MIN * move.length), room = at.findIndex(m => m <= limit), i = room >= 0 ? room : at.indexOf(Math.min(...at)), k = move.length;
   return { have, left, move: move.map(e => e.id), names: move.map(e => cap1(soonName(e))), to: i + 1, day: days[i],
     head: `${durText(have)} still to do today`, line: `That's ${durText(have - limit)} over your ${durText(limit)} limit.` + (k ? ` ${k === 1 ? "This" : "These"} can wait:` : ""),
@@ -1657,7 +1749,7 @@ function tripState(T, now = Date.now()) {
 // to the day you land (the month after you leave when the flight home isn't on the calendar)
 // when it starts, an all-day item at noon in Denver wherever this runs (a laptop in Vienna too), as on Android
 const tpStart = (e) => e.start?.dateTime ? +new Date(e.start.dateTime) : +denverAt(e.start.date + "T12:00:00");
-const tripKeep = (e) => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)) && kindOf(e) !== "travel";
+const tripKeep = (e) => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)) && kindOf(e) !== "travel" && !NOTICE_RE.test(e.summary || "");
 function tripAway(events, T, S = tripState(T)) {
   const a = S.depDay || today(), b = S.homeDay || plusDay(a, 30);
   return events.filter(e => tripKeep(e) && evDate(e) >= a && evDate(e) <= b).sort((x, y) => tpStart(x) - tpStart(y));
@@ -1890,7 +1982,7 @@ async function openYear(Y = recapYear(today()) ?? +today().slice(0, 4)) {
 }
 
 // two or more overdue: how many and how late the oldest is, and one tap to move them all to tomorrow (one Undo)
-const overdueBulk = (list) => list.length < 2 ? "" : `<div class="bulk"><span>${list.length} items · oldest ${esc(dueText(list[0]))}</span>
+const overdueBulk = (list) => list.length < 2 ? "" : `<div class="bulk"><span>${list.length} items · oldest ${esc(lateText(Math.max(...list.map(e => -daysTo(e)))))}</span>
   <button class="g" data-cmd="snoozeall" aria-label="Move all ${list.length} overdue items to tomorrow">All to tomorrow</button></div>`;
 // December and January: "Your 2026" at the top of Today opens the year in review
 // a long run of cards: the first n, the rest behind "Show 3 more alerts" (one more than n just shows; a button for one
@@ -1912,21 +2004,20 @@ function renderToday() {
   const brief = latest("brief", e => onDay(e, td));
   const todos = of("todo").filter(e => !isDone(e) && /☐/.test(e.description || "") && evDay(e) <= plusDay(t, 1));
   const ALERTK = ["alert", "powder", "tickets", "prices", "shows"];
-  const alerts = EV.filter(e => ALERTK.includes(kindOf(e)) && !isDone(e) && Date.now() - new Date(e.created || evStart(e)) < 48 * 3600e3);
+  const alerts = EV.filter(e => ALERTK.includes(kindOf(e)) && !isDone(e) && !gameOver(e, td) && Date.now() - new Date(e.created || evStart(e)) < 48 * 3600e3);
   const reminders = todayList(EV, t, alerts);   // a trip or overnight event that's still on today is here, not overdue
-  const overdueAll = EV.filter(e => !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && !isDone(e) && evDay(e) < t && !coversDay(e, t) && kindOf(e) !== "yearly").sort((a, b) => evStart(a) - evStart(b));
-  // read-once notices (picks reviews, weekly recaps) older than yesterday fold into one card instead of a wall of "overdue"
-  const yest = plusDay(t, -1);
-  OLD_NOTICES = overdueAll.filter(e => NOTICE_RE.test(e.summary || "") && evDay(e) < yest);
+  const overdueAll = overdueOf(EV, t, Date.now());
+  // read-once notices (picks reviews, weekly recaps) from before today fold into one card: nothing to do on them, so never "late"
+  OLD_NOTICES = overdueAll.filter(e => NOTICE_RE.test(e.summary || ""));
   const overdue = OVERDUE = overdueAll.filter(e => !OLD_NOTICES.includes(e));
   const left = leftCard(leftBehind(OLDER, EV, t));
-  const noticeCard = OLD_NOTICES.length ? `<div class="card"><b>${OLD_NOTICES.length} older notice${OLD_NOTICES.length === 1 ? "" : "s"}</b>
+  const noticeCard = OLD_NOTICES.length ? `<div class="card"><b>${OLD_NOTICES.length} notice${OLD_NOTICES.length === 1 ? "" : "s"} to read or clear</b>
     <div class="when">Picks reviews, recaps and powder mornings. Nothing to do on these: open one to read it, or clear them all.</div>
     <details><summary class="when">Show them</summary>${OLD_NOTICES.map(e => card(e, { acts: [{ act: "done", label: "Read" }] })).join("")}</details>
     <div class="acts"><button data-cmd="clearnotices">Mark all read</button></div></div>` : "";
   // a quick look ahead: bills, return deadlines, trips and dated reminders in the next 3 days
   const in3 = plusDay(t, 3);
-  const soon = EV.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && evDay(e) > t && evDay(e) <= in3).sort((a, b) => evStart(a) - evStart(b)).slice(0, 8);
+  const soon = EV.filter(e => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERTK.includes(kindOf(e)) && nextDay(e, t) > t && nextDay(e, t) <= in3).sort((a, b) => nextDay(a, t).localeCompare(nextDay(b, t)) || evStart(a) - evStart(b)).slice(0, 8);
   // the whole week is a tap away ("Week ›"); with nothing in 3 days the section still shows when days 4–6 have something
   const weekLater = weekDays(EV, t).slice(4).reduce((k, x) => k + x.list.length, 0);
   const weekBtn = `<button class="l" data-open="week" aria-label="Week: the next 7 days, day by day">Week ›</button>`;
@@ -1940,7 +2031,7 @@ function renderToday() {
     + quickBar()
     + tripCard(TRIP)
     + yearCta(t)
-    + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">Today's brief posts at 6:47 AM.</div>`)
+    + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">${esc(postLine("06:47", "Today's brief posts at", "No brief has posted yet today."))}</div>`)
     + (alerts.length ? section("New alerts", foldCards(alerts.map(e => card(e, { acts: doneActs })), ALERTS_SHOW, "alert")) : "")
     + section("Today", clashCard(clashes(EV, Date.now(), t, 2), t) + wrapCard(WRAP = wrapUp(EV, Date.now(), t)) + dayCard(dayPlan(DAYLIST = reminders, Date.now(), t)) + overCard(OVER = dayOver(EV, Date.now(), t, loadLimit())) + fitCard(FIT = dayFit(EV, Date.now(), t)) + todayCards(reminders), `<button class="l" data-cmd="task" data-arg="today" aria-label="Add a reminder for today">+ Add</button>`,
       emptyMsg("Nothing else on today's calendar. Reminders, appointments and anything dated today land here.", cmdBtn("task", "Add a reminder", "", "today")))
@@ -2041,7 +2132,7 @@ function renderSki() {
     + section("Workout streak", practiceCard(practice(w.log?.description, t), { what: "Workouts", unit: "workout", n: skiNum(), names: SKI_NAMES,
       empty: "Tap \"I did it\" after a workout and this week's days, your streak and the last 8 weeks fill in here." }))
     + section("Ski days · 2026-27", ikonCard())
-    + section("Weekend outlook", outlook ? card(outlook) : `<div class="empty">Posts Thursdays at 4:37 PM (Nov–Apr).</div>`, askBtn("Where should I ski this weekend? Use my weekend outlook and powder alerts.", "Ask Claude"))
+    + section("Weekend outlook", outlook ? card(outlook) : `<div class="empty">Posts Thursdays at 4:37 PM${HERE ? ` ${HOME_CITY} time` : ""} (Nov–Apr).</div>`, askBtn("Where should I ski this weekend? Use my weekend outlook and powder alerts.", "Ask Claude"))
     + live
     + section("Powder", powder.map(e => card(e, { acts: [{ act: "done", label: "Seen", cls: "g" }] })).join(""), "",
       emptyMsg("No powder alerts right now. One lands here when a big storm is in the forecast or fresh snow fell overnight at your mountains.", askBtn("Any powder coming in the next week at my mountains?", "Check the forecast")))
@@ -2056,18 +2147,17 @@ function renderBets() {
   const L = rot("Personal: betting lesson log", "BET-LESSON:", 20, BET_NAMES);
   const picks = LOGS["Personal: picks log"];
   const tix = LOGS["Price watch: Broncos & Avs tickets (log)"];
-  const tixLines = String(tix?.description || "").split("\n").filter(l => /^\d{4}-\d{2}-\d{2} \S+.* vs /.test(l));
-  const drops = of("tickets").filter(e => !isDone(e)).sort((a, b) => evStart(b) - evStart(a)).slice(0, 4);
+  const drops = of("tickets").filter(e => !isDone(e) && !gameOver(e, t)).sort((a, b) => evStart(b) - evStart(a)).slice(0, 4);
   const shows = of("shows").filter(e => !isDone(e)).sort((a, b) => evStart(b) - evStart(a)).slice(0, 4);
   $("#tab-bets").innerHTML =
-    section("Today's slate", slate ? card(slate) : `<div class="empty">Posts at 6:13 AM.</div>`, askBtn("Walk me through today's betting slate and picks. Any line moves since this morning I should check?", "Ask Claude"))
+    section("Today's slate", slate ? card(slate) : `<div class="empty">${esc(postLine("06:13", "Posts at", "No slate has posted yet today."))}</div>`, askBtn("Walk me through today's betting slate and picks. Any line moves since this morning I should check?", "Ask Claude"))
     + section("Tonight's lesson", `<div class="card tap" data-open="bet"><button class="go" data-open="bet">Open<span class="sr-only"> the lesson</span> ›</button><div class="t">Lesson ${betNum()} of 20: ${esc(BET_NAMES[betNum() - 1])}</div>
       <div class="when">${L.sessions} lesson${L.sessions === 1 ? "" : "s"} logged${L.last ? " · last: " + esc(L.last) : ""}</div>
-      <div class="when" style="margin-top:6px">${lesson ? "Tonight's lesson is ready." : "Claude can teach it now, or it posts at 8:37 PM."}</div>
+      <div class="when" style="margin-top:6px">${lesson ? "Tonight's lesson is ready." : esc(postLine("20:37", "Claude can teach it now, or it posts at", "Claude can teach it now."))}</div>
       <div class="acts"><button data-open="bet">Start lesson</button><button class="g" data-open="bettools">Calculators</button></div></div>`)
-    + section("Picks log", picks ? (window.picksLogCard ? picksLogCard(picks) : card(picks)) : "", "", emptyMsg("No picks logged yet. Picks are logged here with each morning's slate (6:13 AM)."))
+    + section("Picks log", picks ? (window.picksLogCard ? picksLogCard(picks) : card(picks)) : "", "", emptyMsg("No picks logged yet. Picks are logged here with each morning's slate."))
     + section("Home-game tickets (4 together)", (drops.map(e => card(e, { acts: [{ act: "done", label: "Seen", cls: "g" }] })).join(""))
-      + (tixLines.length ? `<div class="card"><div class="desc">${fmtDesc(tixLines.join("\n"))}</div></div>` : ""),
+      + tixCard(tixRows(tix?.description, t)),
       askBtn("Which Broncos or Avs home game is the best value for 4 tickets right now? Use my ticket watch log.", "Ask Claude"),
       emptyMsg("No ticket price drops right now. When 4 seats together for a Broncos or Avs home game get cheaper, it shows up here."))
     + section("Show watches", WATCH.show.filter(e => !isDone(e)).map(e => card(e, { acts: [{ act: "stopshow", label: "Stop watching" }] })).join("") + shows.map(e => card(e)).join(""),
@@ -2101,8 +2191,10 @@ function renderLife() {
   const bills = latest("bills");
   // late ones too (not marked paid yet, up to 2 weeks back): they used to drop off here the day after they were due
   const pays = adminPays(EV, t);
-  const renew = upcoming("renewal");
-  const rets = upcoming("ret");
+  // these two stay until the day that counts, not just until the day of their reminder
+  const byDue = (k) => of(k).filter(e => !isDone(e) && dueDay(e) >= t).sort((a, b) => dueDay(a).localeCompare(dueDay(b)) || evStart(a) - evStart(b));
+  const renew = byDue("renewal");
+  const rets = byDue("ret");
   const deliv = latest("deliv", e => onDay(e, today()));
   const travel = upcoming("travel");
   const appts = upcoming("appt");
@@ -2684,7 +2776,7 @@ function openBet() {
       <div class="lessonbox hide" id="rAns" style="margin-top:8px"><b>Answer:</b> ${esc(P.answer || "Not in tonight's lesson.")}</div><div class="lessonbox" id="rFb"></div></div>` : ""}
     ${P ? sec("Why it matters", P.why, "why") + sec("The idea", P.idea) + (P.math ? `<div class="card mono"><div class="when">The math</div><div class="lessonbox">${esc(P.math)}</div></div>` : "") + sec("Real example", P.example)
       + sec("Common mistakes", P.mistakes, "mistakes") + sec("Rules of thumb", P.rules, "rules") + (P.review ? sec("Review of your picks", P.review) : "")
-      : `<div class="card"><div class="lessonbox" id="lBody"><span class="empty">Tonight's lesson posts at 8:37 PM. Want it now?</span></div><div class="acts"><button id="lTeach">Have Claude teach it now</button></div></div>`}
+      : `<div class="card"><div class="lessonbox" id="lBody"><span class="empty">${esc(postLine("20:37", "Tonight's lesson posts at", "Tonight's lesson hasn't posted."))} Want it now?</span></div><div class="acts"><button id="lTeach">Have Claude teach it now</button></div></div>`}
     <h2><span>Try it: live calculator</span></h2>
     <div class="when" style="margin:0 4px">Change any number. Prices take American (-110, +186) or decimal (2.86).</div>
     ${calcCard(ck, preset)}
@@ -3324,10 +3416,10 @@ const CMDS = {
       f.length === 1 ? `Scheduled “${short(f[0].x.name)}” at ${wrapWhen(f[0].x.s)}.` : `Scheduled ${f.length} things into your free time.`); },
   clearnotices: async () => {
     const list = OLD_NOTICES.slice(); if (!list.length) return;
-    const ok = await confirmSheet({ heading: `Mark ${list.length} older notices read?`, body: "They stay on your calendar with a ✅.", ok: "Mark all read" });
+    const ok = await confirmSheet({ heading: `Mark ${plural(list.length, "notice")} read?`, body: "They stay on your calendar with a ✅.", ok: "Mark all read" });
     if (!ok) return;
     let n = 0;
-    for (const e of list) { try { await updateEvent(e.id, { summary: "✅ " + title(e), description: `DONE ${today()} – read (Life app)\n` + (e.description || ""), useDefaultReminders: false }); n++; } catch (err) { toast(writeErr(err)); break; } }
+    for (const e of list.flatMap(e => [e, ...(e.twins || [])])) { try { await updateEvent(e.id, { summary: "✅ " + title(e), description: `DONE ${today()} – read (Life app)\n` + (e.description || ""), useDefaultReminders: false }); n++; } catch (err) { toast(writeErr(err)); break; } }
     if (n) { toast(`Marked ${n} read.`); reload(true); }
   },
   task: async (when = "") => { const v = await confirmSheet({ heading: "Add a reminder, bill or to-do", fields: [{ label: "What and when", ph: "dentist tue 3pm, pay rent on the 1st", required: true }, { label: "Day, if you didn't say one (none = a to-do)", type: "chips", options: WHEN_CHIPS, value: when }], ok: "Add",
@@ -3946,7 +4038,7 @@ function statusLine(s) {
   const shown = live || saved, tag = (cls, t) => s.narrow ? `<span class="st ${cls}">${t}</span>` : ` · <span class="${cls}">${t}</span>`;
   if (s.offline) return tag("stale", s.narrow ? "📴 offline" : `📴 offline${shown ? ", showing " + esc(shown) : ""}`);
   if (s.fail) return tag("stale", shown || s.narrow ? "⚠ couldn't refresh" : "⚠ couldn't refresh – tap ↻");   // the strip under the header says why and from when
-  if (live) return s.narrow ? ` · ${esc(live)}` : ` · updated ${esc(live)}`;
+  if (live) return s.narrow ? tag("live", `updated ${esc(live)}`) : ` · updated ${esc(live)}`;
   if (saved) return tag("saved", `saved ${esc(saved)}${s.loading && !s.narrow ? ", updating…" : ""}`);
   return s.loading ? (s.narrow ? "" : " · loading…") : "";
 }
@@ -3960,7 +4052,7 @@ function netBar(s) {
     + ` <button data-retry ${s.loading ? "disabled" : ""}>${s.loading ? "Trying…" : "Try again"}</button>`;
 }
 function freshLine() {
-  const narrow = innerWidth < 520;   // phones: "Thu, Dec 10 · 11:52 PM" fits on one line next to the header buttons
+  const narrow = innerWidth < 520;   // phones: "Thu, Dec 10" and under it "updated 11:52 PM", next to the header buttons
   const day = new Date(hereToday() + "T12:00:00Z").toLocaleDateString([], { timeZone: "UTC", weekday: narrow ? "short" : "long", month: narrow ? "short" : "long", day: "numeric" });
   const el = $("#dateLine"); if (!el) return;
   const st = { narrow, at: lastLoad, snapAt, loading, fail: !!loadFail, offline: navigator.onLine === false, why: calWhy(loadFail) };
@@ -3975,7 +4067,7 @@ function freshLine() {
 // replaces it. Copies older than a week aren't shown. Only the fields the page reads are kept.
 const SNAP_KEY = "life.snapshot.v1", SNAP_MAX_AGE = 7 * 864e5;
 const EV_KEEP = ["id", "summary", "description", "start", "end", "created", "updated", "reminders", "status", "location", "recurringEventId"];
-const slimEv = (e) => { const o = {}; for (const k of EV_KEEP) if (e?.[k] !== undefined) o[k] = e[k]; return o; };
+const slimEv = (e) => { const o = {}; for (const k of EV_KEEP) if (e?.[k] !== undefined) o[k] = e[k]; if (e?.twins) o.twins = e.twins.map(slimEv); return o; };
 const slimMap = (m) => Object.fromEntries(Object.entries(m || {}).map(([k, e]) => [k, slimEv(e)]));
 let snapAt = 0;           // when the copy on screen was saved (0 once live data is up)
 function snapSave(at = Date.now()) {

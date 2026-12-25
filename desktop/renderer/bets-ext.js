@@ -128,7 +128,7 @@ function bhParseLog(desc) {
 }
 function bhHeader(desc) {
   const d = String(desc || ""); const g = (re) => (d.match(re) || [])[1] || "";
-  return { placedBank: g(/placed bankroll \$([\d.,]+)/i), bankroll: g(/current \$([\d.,]+)/i), unit: g(/unit \$([\d.,]+)/i), mine: g(/^YOUR BETS[^:]*:\s*(.+)$/m), picks: g(/^PICKS RECORD[^:]*:\s*(.+)$/m) || g(/SEASON TOTALS:\s*(.+)/), clv: g(/^CLV:\s*(.+)$/m) };
+  return { placedBank: g(/placed bankroll \$(\d[\d,]*(?:\.\d+)?)/i), bankroll: g(/current \$(\d[\d,]*(?:\.\d+)?)/i), unit: g(/unit \$(\d[\d,]*(?:\.\d+)?)/i), mine: g(/^YOUR BETS[^:]*:\s*(.+)$/m), picks: g(/^PICKS RECORD[^:]*:\s*(.+)$/m) || g(/SEASON TOTALS:\s*(.+)/), clv: g(/^CLV:\s*(.+)$/m) };
 }
 async function bhLoad() {
   if (!BH.loaded) {
@@ -511,7 +511,7 @@ function bhTodayCard() {
   return `<h2><span>Today's picks</span>${T.n ? `<button class="l" data-jump="Picks log">Tick placed ›</button>` : ""}</h2><div class="card">
     <div class="bh-split" role="group" aria-label="Show Claude's picks or only your bets">${side("all", "Claude's picks", S.claude, "Every pick today, in units – tap to list them all")}${side("mine", "Your bets", S.you, "Only what you placed, in dollars – tap to list just yours")}</div>
     ${T.n ? list || `<div class="when" style="margin-top:10px">You haven't placed any of today's picks yet. Tick the ones you bet in the picks log.</div>`
-      : `<div class="when" style="margin-top:10px">${now < 6 * 60 + 13 ? "Today's picks post at 6:13 AM." : "No picks logged for today yet."}</div>`}
+      : `<div class="when" style="margin-top:10px">${now < 6 * 60 + 13 ? `Today's picks post at ${postTime("06:13")}.` : "No picks logged for today yet."}</div>`}
     ${notes.length ? `<ul class="bh-list">${notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`;
 }
 // tapping a half of the scoreboard lists just those bets
