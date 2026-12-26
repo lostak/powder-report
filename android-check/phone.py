@@ -1,7 +1,8 @@
 """Uses an app on an Android phone (the emulator) the way a person does: looks at the screen, taps, types, goes back.
 Every check reads what Android itself says is on screen, so it covers what a browser page can't: permissions, the bars,
 the keyboard, the Back button, no signal, and the app being closed and opened again."""
-import base64, re, subprocess, sys, time
+import base64, io, re, subprocess, sys, time
+from PIL import Image
 
 
 def adb(*a, out=False, t=60):
@@ -123,8 +124,9 @@ class Phone:
     def shot(self, name):
         """A picture in the log, small enough to read it back from there."""
         png = adb("exec-out", "screencap", "-p", out=True)
-        jpg = subprocess.run(["convert", "png:-", "-resize", "50%", "-quality", "80", "jpg:-"], input=png, capture_output=True).stdout or png
-        print(f"-----BEGIN {name}-----\n{base64.encodebytes(jpg).decode()}-----END {name}-----", flush=True)
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        jpg = io.BytesIO(); im.resize((im.width // 2, im.height // 2)).save(jpg, "JPEG", quality=80)
+        print(f"-----BEGIN {name}-----\n{base64.encodebytes(jpg.getvalue()).decode()}-----END {name}-----", flush=True)
 
     def finish(self):
         log = adb("logcat", "-d")

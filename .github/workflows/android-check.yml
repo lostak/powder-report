@@ -18,7 +18,7 @@ jobs:
           case "$APP" in golf_gps) f=golf-gps/GolfGPS.apk;; *) exit 1;; esac
           curl -fsSL --retry 4 -o /tmp/app.apk "https://github.com/lostak/powder-report/releases/download/$f"
           curl -fsSL --retry 4 "https://github.com/lostak/powder-report/releases/download/${f%/*}/version.json"; echo; sha256sum /tmp/app.apk
-          echo "APP=$APP" >> "$GITHUB_ENV"
+          echo "APP=$APP" >> "$GITHUB_ENV"; pip install -q pillow
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
