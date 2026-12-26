@@ -36,6 +36,12 @@ read -r x y _ < <(at 'Group'); adb shell input tap ${x:-0} ${y:-0}; sleep 2; dum
 press() { dump "\"$1\"" || fail "no $1 on screen"; read -r x y _ < <(at "$1\""); adb shell input tap ${x:-0} ${y:-0}; sleep 2; }
 press Scores; press 'Remove person'; press 'Alex *16 scores'; shot confirm; press Remove; dump 'Alex removed' || fail "no Undo offered"; press Group; dump 'text="110"' || fail "group total is not 110 after removing Alex"
 grep -q 'text="226"' /tmp/u.xml && fail "Alex's scores are still counted"; shot removed
+# Share hands the standings to Android's own share sheet, and Back returns to them
+for i in 1 2 3; do adb shell input swipe 540 1700 540 500 300; sleep 1; done
+press 'Share these standings'; sleep 3; shot share
+adb shell dumpsys activity activities | grep -E 'ResumedActivity' | head -2 | tee /tmp/top.txt; grep -qiE 'chooser|resolver' /tmp/top.txt || fail "no share sheet opened"
+dump 'Weekend activities' && dump 'Bowling \(32\)|Bowling' || fail "the share sheet does not show the standings"
+adb shell input keyevent 4; sleep 2; dump 'Share these standings' || fail "Back did not return to the standings"
 adb shell cmd uimode night yes; sleep 5; shot dark
 adb logcat -d | grep -E 'FATAL EXCEPTION|Process: com.lostak|VerifyError|PowerRankUpdate' | head
 adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -A12 $P | head -20
