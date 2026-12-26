@@ -97,9 +97,8 @@ if g.keyboard():
 g.press("Save round", wait=3); g.look(); g.shot("saved")
 g.ok(any(re.search(r"85 on 70\.1/125", w) for w in g.words()), "the round is saved with its score, rating and slope")
 g.ok(any("13.5" == w for w in g.words()), "its differential is 113 / 125 x (85 - 70.1) = 13.5")
-g.back(); g.ok(g.on_top() == g.p, "Back closes the panel, not the app")
 g.back(); g.look()
-g.ok(g.on_top() == g.p and g.find(r"Hole \d+"), "and then shows the hole")
+g.ok(g.on_top() == g.p and not g.find("Save round") and g.find(r"Hole \d+"), "Back closes the panel and shows the hole, not the home screen")
 
 # no signal: closed, opened again without any network
 sh("svc wifi disable"); sh("svc data disable"); time.sleep(4)
