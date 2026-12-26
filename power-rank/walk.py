@@ -2,7 +2,7 @@
 turned, dark mode, a new network and a Bluetooth keyboard while typing, Back, restart and no signal.
 phone.py (the hands and eyes) is in ../android-check."""
 import re, sys, time
-from phone import Phone, sh
+from phone import Phone, adb, sh
 
 g = Phone("com.lostak.powerrank", ".MainActivity")
 g.settle(); g.install(sys.argv[1]); g.open(12)
@@ -64,8 +64,9 @@ g.shot("scores")
 if g.keyboard():
     g.back()
 g.ok(total() == "28", f"the grand total is 9 + 4 + 7 + 8 = 28 ({total()})")
-g.ok(g.find("1st Lena, 15") or any("Lena" in w and "15" in w for w in g.words()) or (g.find("1st") and any(re.search("Lena", w) for w in g.words())), "Lena leads with 15")
+g.ok(g.find("1st Lena, 15"), "Lena leads with 15")
 g.press("Standings", wait=2); g.look(); print("standings:", g.words()); g.shot("standings")
+g.ok(all(g.find(x) for x in ("1Lena15", "2Marco13", "1Marco9", "2Lena7", "1Lena8", "2Marco4")), "the standings: overall, by taste, by price")
 g.back(2); g.ok(total() == "28", "Back goes from Standings to the scores, not out of the app")
 
 # ---- closed, opened with no signal, and a change of network while open
@@ -79,4 +80,5 @@ if g.find("Cancel") and g.look() and g.find("Cancel"):
     g.back(2)
 g.look(); g.ok(g.on_top() == g.p and g.find("Best pizza"), "Back closes the box, not the app, and the name is unchanged")
 g.back(2); g.ok(g.on_top() != g.p, "Back on the scores leaves the app")
+g.ok("Uncaught" not in adb("logcat", "-d"), "the page reports no errors")
 g.finish()
