@@ -27,17 +27,25 @@ if g.ok(n, "Android asks for the location"):
 g.ok(g.on_top() == g.p, f"the app is in front ({g.on_top()})")
 hole = g.wait(r"Hole \d+", 40)
 g.ok(hole, "the hole is on screen")
-yards = None
+
+
+def yards():
+    """Front, Center, Back as the numbers beside those words."""
+    w = [x for x in g.words()]
+    return [w[w.index(k) + 1] for k in ("Front", "Center", "Back") if k in w[:-1]]
+
+
 for _ in range(20):                    # GPS, then the course and its holes from the map server
-    g.look(); yards = [w for w in g.words() if re.fullmatch(r"\d{2,5}", w)]
-    if yards and g.find(r"[^▾]{3,} ▾") and not g.find("Course ▾"):
+    g.look()
+    if re.fullmatch(r"\d{1,5}", (yards() or ["", ""])[1]):
         break
     time.sleep(4)
+print("yards:", yards())
 name = g.find(r"[^▾]{3,} ▾")
 print("on screen:", g.words()[:40])
 g.ok(not g.find("Getting GPS…"), "the phone's GPS reaches the app")
-found = bool(name and name["text"] != "Course ▾")
-print("course found by itself:", name and name["text"], "| map server answered:", found)
+found = g.ok(all(re.fullmatch(r"\d{1,5}", y) for y in yards()), f"yards to the front, center and back of the green {yards()}")
+print("course:", name and name["text"])
 g.shot("open")
 
 top, nav = g.bars(); print("bars", top, nav)
@@ -99,7 +107,7 @@ g.close(); g.open(8)
 g.ok(g.wait(r"Hole \d+", 30), "opens with no signal")
 time.sleep(4); g.look(); print("no signal:", g.words()[:40]); g.shot("nosignal")
 if found:
-    g.ok([w for w in g.words() if re.fullmatch(r"\d{2,4}", w)], "yards to the green with no signal")
+    g.ok(all(re.fullmatch(r"\d{1,5}", y) for y in yards()), f"the same yards with no signal {yards()}")
 sh("svc wifi enable"); sh("svc data enable")
 g.back(); time.sleep(1)
 g.ok(g.on_top() != g.p, "Back on the hole leaves the app")

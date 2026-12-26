@@ -130,6 +130,8 @@ class Phone:
 
     def finish(self):
         log = adb("logcat", "-d")
+        for l in dict.fromkeys(re.sub(r"^.*?chromium\s*: ", "", x)[:300] for x in log.splitlines() if "CONSOLE" in x):
+            print("page said:", l)            # a refused or failed request of the page shows here
         self.ok(not re.search(rf"Process: {re.escape(self.p)}|ANR in {re.escape(self.p)}", log), "no crash and no hang")
         for l in re.findall(rf"FATAL EXCEPTION.*(?:\n.*){{0,14}}", log)[:2]:
             print(l)
