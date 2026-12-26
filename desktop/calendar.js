@@ -103,7 +103,7 @@ class Calendar {
   }
   async create_event(i) {
     // allDay: whole days (end = the day after the last day); recurrenceData: RRULE lines ("pay rent every 1st")
-    const body = { summary: i.summary, description: i.description || "",
+    const body = { summary: i.summary, description: i.description || "", ...(i.location ? { location: i.location } : {}),
       ...(i.allDay ? { start: { date: i.startTime.slice(0, 10) }, end: { date: (i.endTime || i.startTime).slice(0, 10) } }
         : { start: { dateTime: i.startTime, timeZone: TZ }, end: { dateTime: i.endTime, timeZone: TZ } }) };
     if (i.recurrenceData?.length) body.recurrence = i.recurrenceData;
@@ -119,7 +119,8 @@ class Calendar {
     const body = {};
     if (i.summary !== undefined) body.summary = i.summary;
     if (i.description !== undefined) body.description = i.description;
-    if (i.useDefaultReminders === false || i.overrideReminders) body.reminders = { useDefault: false, overrides: i.overrideReminders || [] };
+    if (i.useDefaultReminders === true) body.reminders = { useDefault: true };   // Undo: back to the calendar's own reminders
+    else if (i.useDefaultReminders === false || i.overrideReminders) body.reminders = { useDefault: false, overrides: i.overrideReminders || [] };
     // a move ("Tomorrow", a tee time): local times like the connector takes them; allDay = whole days, end = the day after
     if (i.startTime) {
       const end = i.endTime || i.startTime;

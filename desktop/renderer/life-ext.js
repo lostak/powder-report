@@ -652,7 +652,7 @@ document.addEventListener("click", async (ev) => {
   if (k === "msggroup") { const e = EV.find(x => x.id === v); if (!e) return; const d = String(e.description || ""), who = ((d.match(/^WITH:\s*(.+)$/m) || [])[1] || "").split(/,\s*/).filter(Boolean);
     const t2 = new Date(evStart(e)); teeShare(`${who.length ? "Hey " + (who.length > 1 ? who.slice(0, -1).join(", ") + " and " + who.at(-1) : who[0]) + " – r" : "R"}eminder: tee time at ${title(e).replace(/^Personal: ⛳ tee time – /, "").replace(/\s+\d{1,2}:\d{2}\s*[AP]M$/i, "")}, ${t2.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })} at ${t2.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Get there 30 min early.`); }
   if (k === "skip") { const e = REG[v] || EV.find(x => x.id === v); if (e) markDone(e, "dropped"); }
-  if (k === "cancelbooked") { const e = EV.find(x => x.id === v); if (e && await confirmSheet({ heading: "Tee time cancelled?", body: title(e), ok: "Mark cancelled" })) { try { await updateEvent(e.id, { summary: "✅ CANCELLED – " + e.summary, useDefaultReminders: false, overrideReminders: [] }); toast("Marked cancelled."); reload(true); } catch (er) { toast(writeErr(er)); } } }
+  if (k === "cancelbooked") { const e = EV.find(x => x.id === v); if (e) quickWrite(e, { summary: "✅ CANCELLED – " + e.summary }, `Marked “${short(nice(e).replace(/^⛳ tee time – /, ""))}” cancelled.`, { useDefaultReminders: false }); }
   if (k === "rmcourse" && await confirmSheet({ heading: `Stop watching ${v}?`, ok: "Remove" })) saveGolf(s => { s.courses = s.courses.filter(c => c !== v); });
   if (k === "addwant") {
     if (!golfState().courses.length) return toast("Add a course first.");

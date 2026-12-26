@@ -415,6 +415,7 @@
   <button type="button" class="tm-bar" id="tmBar" data-open="timer" hidden></button>
   <main id="main">
   <div id="netbar" class="card netbar hide" role="status"></div>
+  <div id="waitbar" class="card netbar hide" role="status"></div>
   <div id="setup" class="card hide"></div>
 
   <div class="card ask" id="askCard">
@@ -481,6 +482,8 @@ const isThere = (ms, c = HERE) => !!c && ms >= c.from && ms <= c.to;
 // an instant's wall time on the screen's clock ("2026-12-25T04:00:00"), and its day
 const hereISO = (ms, c = HERE) => { if (!isThere(+ms, c)) return localISO(new Date(ms)); const w = wallIn(+ms, c.zone); return `${w.day}T${w.hm}:00`; };
 const hereToday = (now = Date.now()) => hereISO(now).slice(0, 10);
+// "Sun, Dec 27, 11:00 AM Vienna": an event's day and time by the screen's clock
+const dayAt = (e) => e.start?.date ? fmtWhen(e) : WHEN_DAY.format(denverAt(evDay(e) + "T12:00:00")) + ", " + hereTime(+evStart(e));
 // a wall time on the screen's clock as an instant (ms); one the flights skip is the moment of the flight
 const hereAt = (local, c = HERE) => { const home = +denverAt(local); if (!c) return home; const a = wallAt(local, c.zone);
   return isThere(a, c) ? a : a < c.from ? Math.min(home, c.from) : Math.max(home, c.to); };
@@ -815,6 +818,7 @@ async function confirmSheet({ heading, body = "", fields = [], ok = "Confirm", n
 const queueEvent = (cmd, detail = "", now = new Date()) => ({ summary: `Claude: personal ${cmd}`, description: (detail ? detail + "\n\n" : "") + "Sent from the Life app.",
   startTime: localISO(now), endTime: localISO(new Date(now.getTime() + 15 * 60e3)), useDefaultReminders: false, notificationLevel: "NONE" });
 async function queue(cmd, detail = "") {
+  if (navigator.onLine === false) { const id = obId(); if (obAdd([{ ...obOp("note", [id], `For your processor: ${short(cmd, 60)}`, { body: queueEvent(cmd, detail) }) }], "Kept here for your Pocket processor.")) return; }
   if (!mcp) return toast("Open this in Claude with Google Calendar connected.");
   if (offlineNow()) return;
   const now = new Date();
@@ -870,8 +874,13 @@ const quickWrite = (e, after, msg, extra = {}) => quickWriteAll([{ e, after, ext
 // after another (no burst of calendar calls), one toast, and its Undo puts every one back. A write that fails puts
 // only its own card back.
 async function quickWriteAll(list, msg) {
+  if (!list.length) return;
+  // no connection, or an earlier change to one of them still waits: this one waits behind it
+  if (navigator.onLine === false || list.some(j => obHas(j.e.id))) {
+    const one = msg.replace(/\.$/, ""), ops = list.map(({ e, after }) => obOf(liveEv(e), after, list.length === 1 ? one : ""));
+    return ops.every(Boolean) ? void obAdd(ops, msg) : void offlineNow();
+  }
   if (!mcp) return toast("Open this in Claude with Google Calendar connected.");
-  if (offlineNow() || !list.length) return;
   list = withTwins(list);
   let undone = false, prev = Promise.resolve();
   const jobs = list.map(({ e, after, extra = {} }) => {
@@ -911,6 +920,201 @@ function markDone(e, how = "done", label = "") {
   return quickWrite(e, doneFields(e, how), what, { useDefaultReminders: false });
 }
 const doneFields = (e, how) => ({ summary: "✅ " + title(e), description: `DONE ${today()} – ${how} (Life app)\n` + (e.description || "") });
+// ---- changes made offline ----
+// Done, Paid, Tomorrow, Later, a to-do tick, a new reminder or trip money with no connection is written down on this device,
+// shown at once, and goes to the calendar by itself when you're back online, in the order it was made; closing the page in
+// between loses nothing. A change is what you did ("done", "move it to Friday"), not a copy of the event, so what the briefs
+// or another device wrote in the meantime stays. Same rules as Android's Outbox.kt; both answer appcheck/fixtures/outbox-cases.json.
+// One change: { n, at (ms), k: done | tick | move | tee | add | note | log | back (Undo of one already sent), ids, say, j, tried, sent, bad }
+const OB_KEY = "life.outbox.v1", OB_GONE = "It isn't on your calendar any more.";
+const obRead = () => { try { const v = JSON.parse(localStorage.getItem(OB_KEY) || "[]"); return Array.isArray(v) ? v.filter(o => o && o.n && o.k && o.j) : []; } catch { return []; } };
+let OUTBOX = obRead(), OB_BASE = null, OB_STUCK = OUTBOX.length > 0;
+const OB_UNDO = {}, OB_DROP = new Set();   // each sent change's Undo; the ones taken back while they were being sent
+// kept on this device before anything else happens; false where nothing can be kept (storage off or full)
+function obSave(list) { try { list.length ? localStorage.setItem(OB_KEY, JSON.stringify(list)) : localStorage.removeItem(OB_KEY); OUTBOX = list; return true; } catch { return false; } }
+const obWaits = (o) => !o.sent && !o.bad, obRoot = (id) => String(id).split("_")[0];
+const obHas = (id) => OUTBOX.some(o => obWaits(o) && (o.ids.includes(id) || (o.k === "add" && o.ids.includes(obRoot(id)))));
+const obId = () => "w" + Date.now().toString(32) + Math.random().toString(32).slice(2, 8);
+const obOp = (k, ids, say, j) => ({ n: obId(), at: Date.now(), k, ids, say, j });
+// what quickWrite was about to write, as what you did; null for a change this page can't keep
+function obOf(e, after, say) {
+  const ids = [e.id, ...(e.twins || []).map(t => t.id)], seen = evDate(e); let m;
+  if (after.start) return obOp("move", ids, say || `Moved “${short(nice(e))}” to ${dayAt({ start: after.start })}`, { start: after.start, end: after.end, from: e.start, seen });
+  if (/^✅ CANCELLED – /.test(after.summary || "")) return obOp("tee", ids, say || `Marked “${short(nice(e))}” cancelled`, { seen });
+  if (/^✅/.test(after.summary || "") && (m = String(after.description).match(/^DONE (\d{4}-\d\d-\d\d) – (.*?) \(Life app\)/))) return obOp("done", ids, say || `“${short(nice(e))}” marked ${m[2]}`, { how: m[2], day: m[1], seen });
+  if (after.description !== undefined && after.summary === undefined) {
+    const a = String(e.description || "").split("\n"), b = String(after.description).split("\n"), i = a.findIndex((l, k) => l !== b[k]);
+    if (i >= 0 && a.length === b.length && a[i].includes("☐") && b[i].includes("☑")) return obOp("tick", [e.id], say || `Checked off “${short(a[i].replace("☐", ""))}”`, { line: a[i].trim(), day: today(), seen });
+  }
+  return null;
+}
+const obSame = (a, b) => !a?.dateTime && !b?.dateTime ? a?.date === b?.date : !!a?.dateTime && !!b?.dateTime && Date.parse(a.dateTime) === Date.parse(b.dateTime);
+const obBare = (l) => l.trim().replace(/^[☐☑]\s*/, "");
+function obTick(op, desc) { const L = String(desc || "").split("\n"), i = L.findIndex(l => l.trim() === op.j.line && l.includes("☐")); if (i < 0) return null; L[i] = L[i].replace("☐", "☑") + ` – done ${op.j.day}`; return L.join("\n"); }
+// what a change writes over the event as the calendar has it now: { put }, "same" (nothing to do) or { why } it can't
+function obBody(op, live) {
+  if (!live || live.status === "cancelled") return { why: OB_GONE };
+  const S = String(live.summary || ""), D = String(live.description || ""), j = op.j;
+  if (op.k === "done") return isDone(live) ? "same" : { put: { summary: "✅ " + S.trim(), description: `DONE ${j.day} – ${j.how} (Life app)\n${D}` } };
+  if (op.k === "tee") return isDone(live) ? "same" : { put: { summary: "✅ CANCELLED – " + S } };
+  if (op.k === "tick") { const d = obTick(op, D), w = obBare(j.line); return d !== null ? { put: { description: d } } : D.split("\n").some(l => l.includes("☑") && (obBare(l) === w || obBare(l).startsWith(w + " – done"))) ? "same" : { why: "That line isn't on the list any more." }; }
+  if (op.k === "move") {
+    if (obSame(live.start, j.start) && obSame(live.end, j.end)) return "same";
+    // moved somewhere else after you moved it here: the newer one stays
+    if (!obSame(live.start, j.from) && !obSame(live.start, j.start) && (Date.parse(live.updated) || 0) > op.at) return { why: `It was moved to ${dayAt(live)} after this, so that stays.` };
+    return { put: { start: j.start, end: j.end } };
+  }
+  return "same";
+}
+// the money log's text after a change (add, put back, drop, budget), or null when there's nothing to do: the line is off the
+// list already, or it went through the first time though its answer got lost
+function obLog(x, desc, tried = 0) {
+  const lines = x.lines || [];
+  if (x.how === "drop") { let d = desc, hit = false; for (const l of lines) { const t = tmDrop(d, l); if (t !== null) { d = t; hit = true; } } return hit ? d : null; }
+  if (x.how === "budget") { const d = tmBudget(desc, x.n); return d === desc ? null : d; }
+  const have = String(desc).split("\n").map(l => l.trim()); if (tried && lines.length && lines.every(l => have.includes(l))) return null;
+  return tmPut(tmAdd(desc, [], x.rates || {}), lines);
+}
+const obLogIs = (op, L) => !!L.for && (L.for === op.j.day || (!op.j.dated && Math.abs(ymdDiff(L.for, op.j.day)) <= 60));
+// a new thing as it shows before the calendar has it; a repeating one is its first time, under the id that one will get
+function obNew(op) {
+  const a = op.j.body, at = (t) => a.allDay ? { date: t.slice(0, 10) } : { dateTime: /(Z|[+-]\d\d:\d\d)$/.test(t) ? t : denverAt(t).toISOString() }, start = at(a.startTime);
+  const id = op.ids[0] + (a.recurrenceData?.length ? "_" + (start.date ? start.date.replace(/-/g, "") : new Date(start.dateTime).toISOString().replace(/[-:]|\.\d+/g, "")) : "");
+  return { id, summary: a.summary, description: a.description || "", ...(a.location ? { location: a.location } : {}), start, end: at(a.endTime) };
+}
+function obEv(op, e) {
+  if (op.k === "back") return { ...e, ...(op.j.put?.[e.id] || {}) };
+  if (op.k === "move") return { ...e, start: op.j.start, end: op.j.end };
+  const o = obBody(op, e); return o.put ? { ...e, ...o.put } : e;
+}
+// the calendar's copy B ({ EV, OLDER, PAYM, NOTES, LOGS }) with everything you did since laid over it, oldest first
+function obShow(B, ops) {
+  const out = { ...B };
+  for (const op of ops) { if (op.bad) continue;
+    if (op.k === "add" || op.k === "note") { const k = op.k === "add" ? "EV" : "NOTES", e = obNew(op); if (!out[k].some(x => x.id === e.id)) out[k] = [...out[k], e].sort((a, b) => evStart(a) - evStart(b)); }
+    else if (op.k === "log") { const had = out.LOGS[TM_TITLE], e = had && obLogIs(op, tmRead(had.description)) ? had : { id: op.n, summary: TM_TITLE, description: tmNew(op.j.day, op.j.city), start: { date: op.j.day }, end: { date: plusDay(op.j.day) } };
+      const d = obLog(op.j, e.description, op.tried || op.sent); if (d !== null) out.LOGS = { ...out.LOGS, [TM_TITLE]: { ...e, description: d } }; }
+    else { const del = op.j.del || []; for (const k of ["EV", "OLDER", "PAYM", "NOTES"]) if (out[k].some(e => op.ids.includes(e.id) || del.includes(obRoot(e.id)))) out[k] = out[k].filter(e => !del.includes(obRoot(e.id))).map(e => op.ids.includes(e.id) ? obEv(op, e) : e); }
+  }
+  return out;
+}
+const obTake = () => { OB_BASE = { EV, OLDER, PAYM, NOTES, LOGS }; };   // what was just read is what your changes are laid over
+function obLay() { if (!OB_BASE) return; ({ EV, OLDER, PAYM, NOTES, LOGS } = obShow(OB_BASE, OUTBOX)); }
+function obDraw() { obLay(); keepPlace(renderAll); freshLine(); TM_DRAW?.(); OB_PAGE?.(); }
+// Keep these and show them now; they go out at once with a connection. False (and why) where nothing can be kept.
+function obAdd(ops, msg) {
+  const off = navigator.onLine === false;
+  if (!mcp && !lastLoad && !snapAt) { toast("Open this in Claude with Google Calendar connected."); return false; }
+  if (!obSave([...OUTBOX, ...ops])) { toast("You're offline. Nothing was changed; try again when you're back online."); return false; }
+  if (off) OB_STUCK = true;
+  obDraw(); toast(msg + (off ? " Saves when you're back online." : ""), { label: "Undo", fn: () => { obTakeBack(ops.map(o => o.n)); toast("Undone."); } });
+  if (!off) reload(true);
+  return true;
+}
+// Without these changes, and whatever was done since to a thing they added
+const obLess = (list, ns) => { const made = list.filter(o => ns.includes(o.n) && obWaits(o) && o.k === "add").flatMap(o => o.ids); return list.filter(o => !ns.includes(o.n) && !o.ids.some(id => made.includes(obRoot(id)))); };
+// Undo: one that hasn't gone out just goes; one that has gets its opposite, which waits its turn too
+function obTakeBack(ns) {
+  const back = [];
+  for (const n of ns) { const u = OB_UNDO[n]; if (u) { delete OB_UNDO[n]; back.push({ ...u, n: obId(), at: Date.now() }); } else if (OB_BUSY && OUTBOX.some(o => o.n === n && obWaits(o) && o.tried)) OB_DROP.add(n); }
+  obSave([...obLess(OUTBOX, ns), ...back]); obDraw(); if (back.length && navigator.onLine !== false) reload(true);
+}
+const obSet = (n, f) => obSave(OUTBOX.map(o => o.n === n ? { ...o, ...f } : o));
+// an error that isn't about this one change (no connection, a sign-in, a calendar that doesn't answer): everything keeps its place
+const obGone = (e) => /not found|has been deleted|\b(404|410)\b/i.test(e?.message || "");
+const obStops = (e) => navigator.onLine === false || !(obGone(e) || e?.code === "tool_error" || /invalid|bad request|\b400\b/i.test(e?.message || "")) || /rate limit|quota|\b(403|429|5\d\d)\b/i.test(e?.message || "");
+async function obSend(op, L) {
+  const undo = (k, ids, j) => ({ k, ids, say: "Undo: " + op.say[0].toLowerCase() + op.say.slice(1), j });
+  const make = async (args) => { const r = await payload(mcp.callTool(CAL, "create_event", args)); return (r?.event || r)?.id; };
+  if (op.k === "add" || op.k === "note") {
+    let a = op.j.body, id = null;
+    if (op.k === "note") { const now = new Date(); a = { ...a, startTime: localISO(now), endTime: localISO(new Date(+now + 15 * 60e3)) }; }   // the processor reads the notes around now
+    // sent once already and its answer got lost: look before making a second one
+    if (op.tried) { const s = obNew(op).start, near = op.k === "note" ? await listAll("Claude", localISO(new Date(op.at - 36e5)), localISO(new Date(Date.now() + 36e5)), 1, true)
+      : await listAll(a.summary.replace(/^Personal: /, ""), localISO(new Date(evStart({ start: s }) - 864e5)), localISO(new Date(+evStart({ start: s }) + 864e5)), 1, true);
+      const had = near.find(e => e.summary === a.summary && (op.k === "note" || obSame(e.start, s)) && !(Date.parse(e.created) < op.at - 60e3)); id = had && (had.recurringEventId || obRoot(had.id)); }
+    id = id || await make(a);
+    if (id && op.k === "add") { const was = op.ids[0], to = (x) => obRoot(x) === was ? id + x.slice(was.length) : x;   // what you did to it since goes by its real id
+      obSave(OUTBOX.map(o => ({ ...o, ids: o.ids.map(to) }))); }
+    return id ? undo("back", [id], { del: [id] }) : null;
+  }
+  if (op.k === "back") {
+    for (const id of op.j.del || []) try { await mcp.callTool(CAL, "delete_event", { eventId: id, notificationLevel: "NONE" }); } catch (e) { if (!obGone(e)) throw e; }
+    for (const [id, f] of Object.entries(op.j.put || {})) { const { reminders, ...x } = f; try { await updateEvent(id, { ...calArgs(x), ...remindersArgs(reminders) }); } catch (e) { if (!obGone(e)) throw e; } }
+    return null;
+  }
+  if (op.k === "log") {
+    const got = L.log || (await listAll(TM_MARK, plusDay(op.j.day, -61) + "T00:00:00", plusDay(op.j.day, 62) + "T00:00:00", 1, true)).filter(e => title(e) === TM_TITLE && obLogIs(op, tmRead(e.description))).sort((a, b) => evStart(b) - evStart(a))[0];
+    const was = got ? got.description : tmNew(op.j.day, op.j.city), now = obLog(op.j, was, op.tried);
+    if (now === null) return null;
+    if (now.length > TM_MAX && now.length > was.length) throw { stop: "This trip's list is full. Take something off it first." };
+    if (got) await updateEvent(got.id, { description: now });
+    const id = got ? got.id : await make({ summary: TM_TITLE, description: now, notificationLevel: "NONE", allDay: true, startTime: op.j.day + "T00:00:00", endTime: plusDay(op.j.day) + "T00:00:00" });
+    L.log = { ...(got || { summary: TM_TITLE, start: { date: op.j.day }, end: { date: plusDay(op.j.day) } }), id, description: now };
+    return undo("log", [], { ...op.j, how: op.j.how === "drop" ? "put" : op.j.how === "budget" ? "budget" : "drop", n: tmRead(was).budget });
+  }
+  const put = {}; let why = "";
+  for (const [i, id] of op.ids.entries()) {
+    let e = L.by.get(id);   // out of the usual two weeks back and a month ahead: look around the day it was on
+    if (!e) { const d = op.j.seen || today(); e = (await listAll("Personal", plusDay(d, -2) + "T00:00:00", plusDay(d, 3) + "T00:00:00", 2, true)).find(x => x.id === id); }
+    const o = obBody(op, e); if (o === "same") continue; if (o.why) { if (!i) why = o.why; continue; }
+    const quiet = op.k === "done" || op.k === "tee", back = Object.fromEntries(Object.keys(o.put).map(k => [k, e[k] ?? ""])); if (quiet && e.reminders) back.reminders = e.reminders;
+    try { await updateEvent(id, { ...calArgs(o.put), ...(quiet ? { useDefaultReminders: false } : {}) }); } catch (err) { if (!obGone(err)) throw err; if (!i) why = OB_GONE; continue; }
+    L.by.set(id, { ...e, ...o.put }); put[id] = back;
+  }
+  if (why && !Object.keys(put).length) throw { stop: why };
+  return Object.keys(put).length ? undo("back", Object.keys(put), { put }) : null;
+}
+// Send what waits, oldest first (before each load, so the load has it). Another tab of this page may be at it: one at a time.
+let OB_BUSY = false;
+async function obFlush() {
+  OUTBOX = obRead(); if (OB_BUSY || !mcp || !OUTBOX.some(obWaits)) { if (!OUTBOX.some(obWaits)) OB_STUCK = false; return; }
+  if (navigator.onLine === false) { OB_STUCK = true; return; }
+  const locks = (() => { try { return navigator.locks; } catch { return null; } })();
+  const run = async () => {
+    OB_BUSY = true; let late = 0, bad = null;
+    try {
+      OUTBOX = obRead();
+      const L = { by: new Map((await listAll("Personal", localISO(addDays(-14)), localISO(addDays(31)), 3, true)).map(e => [e.id, e])) };
+      for (let op; (op = OUTBOX.find(obWaits));) {
+        try {
+          const go = op; obSet(op.n, { tried: Date.now() });
+          const back = await obSend(go, L);   // as it was: what "tried" says is about the time before
+          if (back) { if (OB_DROP.delete(op.n)) obSave([...OUTBOX, { ...back, n: obId(), at: Date.now() }]); else OB_UNDO[op.n] = back; }
+          obSet(op.n, { sent: Date.now() }); if (Date.now() - op.at > 60e3) late++;
+        } catch (e) { if (!e?.stop && obStops(e)) throw e; bad = { ...op, bad: e.stop || (obGone(e) ? OB_GONE : `The calendar said: ${String(e.message || "no").replace(/\.$/, "")}.`) }; obSet(op.n, { bad: bad.bad }); }
+      }
+      OB_STUCK = false;
+    } catch { OB_STUCK = true; } finally { OB_BUSY = false; await mcp.invalidate(CAL).catch(() => {}); }
+    if (bad) toast(`Couldn't save: ${bad.say}. ${bad.bad}`); else if (late) toast(`${plural(late, "change")} saved to your calendar.`);
+  };
+  try { if (locks) await locks.request("life-outbox", run); else await run(); } catch { if (!OB_BUSY) await run().catch(() => {}); }
+}
+// the strip under the header: what waits or couldn't be saved. null: nothing to say
+function obNote(ops, offline, stuck) {
+  const bad = ops.filter(o => o.bad).length, n = ops.filter(obWaits).length, ch = (k) => plural(k, "change");
+  if (bad) return { t: `⚠ ${ch(bad)} couldn't be saved.`, b: "Your calendar has something newer, or the thing is gone." + (n ? ` ${n} more waiting.` : ""), go: "See why" };
+  if (!n || !(offline || stuck)) return null;
+  return { t: `⏳ ${ch(n)} waiting.`, b: offline ? `Kept here. ${n === 1 ? "It saves by itself" : "They save by themselves"} when you're back online.` : "Your calendar didn't answer. It keeps trying by itself.", go: n === 1 ? "See it" : "See them" };
+}
+// the page behind it: each change with when, and Take back; one that couldn't be saved says why
+let OB_PAGE = null;
+function openWaiting() {
+  const f = openFull(`<div class="kicker">My Life</div><div class="big">Changes waiting</div><div class="ob"></div>`), box = f.querySelector(".ob");
+  const row = (o, acts) => `<div class="card ob-r"><div class="t">${esc(o.say)}</div>${o.bad ? `<div class="when bad">${esc(o.bad)}</div>` : ""}<div class="ob-f"><span class="when">${esc(savedWhen(o.at))}</span>${acts.map(([k, t]) => `<button class="g" data-ob="${k}" data-n="${esc(o.n)}" aria-label="${esc(t + ": " + o.say)}">${t}</button>`).join("")}</div></div>`;
+  OB_PAGE = () => { if (!box.isConnected) { OB_PAGE = null; return; }
+    const bad = OUTBOX.filter(o => o.bad), wait = OUTBOX.filter(obWaits);
+    box.innerHTML = `<div class="when">${!bad.length && !wait.length ? "Everything you did is on your calendar." : !wait.length ? "These couldn't be saved, so your calendar stays as it was."
+      : navigator.onLine === false ? "You're offline. These are kept on this device and go to your calendar in this order the next time this page is open online." : "These go to your calendar in this order, by themselves."}</div>`
+      + bad.map(o => row(o, [["again", "Try again"], ["forget", "Forget it"]])).join("") + wait.map(o => row(o, [["back", "Take back"]])).join(""); };
+  OB_PAGE();
+  box.addEventListener("click", (ev) => { const b = ev.target.closest("[data-ob]"); if (!b) return; const n = b.dataset.n;
+    if (b.dataset.ob === "back") obTakeBack([n]); else if (b.dataset.ob === "forget") { obSave(obLess(OUTBOX, [n])); obDraw(); }
+    else { obSet(n, { bad: undefined, at: Date.now() }); obDraw(); if (navigator.onLine !== false) reload(true); }
+    (box.querySelector("[data-ob]") || f.querySelector("[data-close]")).focus({ preventScroll: true }); });
+}
+addEventListener("storage", (e) => { if (e.key === OB_KEY) { OUTBOX = obRead(); obDraw(); } });   // another tab of this page
+
 // ---- "Tomorrow": move a reminder to tomorrow at the same time of day (an all-day one stays all-day), one tap + Undo ----
 // a YYYY-MM-DD plus n calendar days (noon UTC, so no DST edge can change the day)
 const plusDay = (ymd, n = 1) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -1392,6 +1596,7 @@ async function olderOnce() {
   const t = today(); if (OLDER_DAY === t) return;
   const list = await listAll("Personal", localISO(addDays(-LEFT_DAYS)), localISO(addDays(-14)), 6);
   OLDER = oneOfEach(list.filter(e => /^(✅\s*)?Personal/.test(e.summary || ""))); OLDER_DAY = t;
+  if (OB_BASE) { OB_BASE.OLDER = OLDER; obLay(); }
   if (leftBehind(OLDER, EV, t).length) keepPlace(renderAll);
 }
 function leftCard(list) {
@@ -1678,8 +1883,8 @@ function openCopyDay() {
 }
 // write the copies one after another: one toast, and its Undo takes back every one
 async function addCopies(list, day) {
+  if (navigator.onLine === false) return obAdd(list.map(a => obOp("add", [obId()], `Copied “${short(nice(a))}”`, { body: a })), `Copied ${plural(list.length, "thing")} to ${day}.`);
   if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
-  if (offlineNow()) return false;
   const made = []; let err = null;
   for (const args of list) try { const r = await payload(mcp.callTool(CAL, "create_event", args)); made.push({ id: (r?.event || r)?.id, args }); } catch (e) { err = err || e; }
   if (!made.length) { toast(writeErr(err)); return false; }
@@ -1945,12 +2150,14 @@ const TM_WHEN = /\b(?:due|by (?:the )?\d|until|till|every|each|tomorrow|tonight 
 // "ft", "won", "lei" are everyday words too: money only where they pay with it; "kr" and "pesos" go by where you are
 const TM_LOCAL = ["ft", "won", "lei", "leu", "rand", "tl", "lira", "liras"];
 const tmWhich = (w, cur) => { const lw = w.toLowerCase(), c = TM_SIGN[w] || TM_WORD[lw]; return TM_LOCAL.includes(lw) && c !== cur ? "" : c === "KR" ? (["SEK", "NOK", "DKK", "ISK"].includes(cur) ? cur : "") : c === "PESO" ? (["MXN", "PHP"].includes(cur) ? cur : "MXN") : c || ""; };
+// "spent 12 coffee" on a trip is money too; "spent 2 hours" isn't
+const TM_BARE = new RegExp(`^(${TM_NUM})(?= (?!(?:hours?|hrs?|h|min(?:ute)?s?|sec(?:ond)?s?|days?|weeks?|months?|years?|nights?|mornings?|evenings?|afternoons?|times?|people|of|to|or|and|percent|more|less|miles?|km)(?: |$))\\p{L})`, "iu");
 function tmOne(text, C) {
   let s = text.trim().replace(/[.!]+$/, "").replace(/’/g, "'"), spent = false;
-  if (TM_OPEN.test(s)) { spent = true; s = s.replace(TM_OPEN, ""); }
+  const said = /^\D*spent /i.test(s); if (TM_OPEN.test(s)) { spent = true; s = s.replace(TM_OPEN, ""); }
   let m = s.match(TM_AMT), amt, cur, rest;
   if (m) { amt = tmNum(m[2] || m[3] || m[7]); cur = tmWhich(m[1] || m[4] || m[5] || m[6], C.cur); rest = [s.slice(0, m.index), s.slice(m.index + m[0].length)]; if (TM_AMT.test(rest[0] + " | " + rest[1])) return null; }
-  else if (spent && (m = s.match(new RegExp(`^(${TM_NUM})(?= (?:on|for|at) |$)`)))) { amt = tmNum(m[1]); cur = C.cur || "USD"; rest = ["", s.slice(m[0].length)]; }
+  else if (spent && (m = s.match(new RegExp(`^(${TM_NUM})(?= (?:on|for|at) |$)`)) || (said && C.cur && s.match(TM_BARE)))) { amt = tmNum(m[1]); cur = C.cur || "USD"; rest = ["", s.slice(m[0].length)]; }
   else return null;
   if (!cur || !amt || amt > 9999999) return null;
   let what = (rest[0] + " " + rest[1]).replace(/\s+/g, " ").trim(), day = C.day;
@@ -2015,11 +2222,12 @@ const tmLog = (T = TRIP, S = T && tripState(T)) => { const e = T && LOGS[TM_TITL
 const tmCtx = (T = TRIP) => ({ cur: T ? tmCur(T.zone) : "", log: !!T, day: T && tripState(T).phase !== "soon" ? tpYmd(Date.now(), T.zone) : hereToday() });
 const qaMoney = (t) => { const M = tmParse(t, tmCtx()); return M && tmPreview(M, tmCtx().day, tmLog()) ? M : null; };
 // Change the log: read from the calendar first (the phone may have added to it a minute ago), then written whole. A trip's
-// first thing makes the log, on the day you leave. edit(text) → the new text, or null when there's nothing to change.
-function tmWrite(edit, msg, undo = null) {
+// first thing makes the log, on the day you leave. x: { how: "add" | "put" | "drop" | "budget", lines, rates, n } (obLog)
+function tmWrite(x, msg, undo = null) {
+  if (!TRIP) return Promise.resolve(false);
+  const T = TRIP, S = tripState(T), edit = (d) => obLog(x, d);
+  if (navigator.onLine === false || OUTBOX.some(o => obWaits(o) && o.k === "log")) return Promise.resolve(obAdd([obOp("log", [], msg.replace(/\.$/, ""), { ...x, day: S.depDay || today(), city: T.city, dated: !!S.depDay })], msg));
   if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return Promise.resolve(false); }
-  if (!TRIP || offlineNow()) return Promise.resolve(false);
-  const T = TRIP, S = tripState(T);
   return chainWrite(TM_TITLE, async () => {
     try {
       const got = (await listAll(TM_MARK, localISO(addDays(-90)), localISO(addDays(31)), 1, true)).filter(e => title(e) === TM_TITLE && tmFits(tmRead(e.description), S, Date.now())).sort((a, b) => evStart(b) - evStart(a))[0];
@@ -2039,7 +2247,7 @@ let TM_DRAW = null;   // redraws the Trip page's money while it's open
 function tmLogRows(list) {
   const L = tmLog(), rows = tmPriced(list, L); if (!rows) { toast("There's no exchange rate for that here."); return Promise.resolve(false); }
   const rates = Object.fromEntries(rows.map(r => [r.cur, tmRate(r.cur, L)])), lines = rows.map(tmLine);
-  return tmWrite((d) => tmAdd(d, rows, rates), tmToast(rows), (d) => lines.reduce((x, l) => tmDrop(x, l) ?? x, d));
+  return tmWrite({ how: "add", lines, rates }, tmToast(rows), { how: "drop", lines });
 }
 // Add in the quick box: log it; a sum on its own is only turned into dollars
 const qaMoneyAdd = (M) => { if (M.list) return tmLogRows(M.list); toast(TRIP ? "Say what it was for to log it: “€45 dinner”." : tmPreview(M, today())); return false; };
@@ -2059,7 +2267,7 @@ async function tmBudgetForm() {
   const v = await confirmSheet({ heading: "What this trip may cost", ok: "Save", note: "In dollars. Leave it empty for no budget.", fields: [{ label: "Budget ($)", ph: "2000", value: was ? String(was) : "" }],
     check: (v) => !v[0]?.trim() || tmNum(v[0].trim().replace(/^\$\s?/, "")) ? null : "Type a number, like 2000." });
   if (!v) return; const n = Math.min(9999999, Math.round(tmNum((v[0] || "").trim().replace(/^\$\s?/, "")) || 0)); if (n === was) return;
-  return tmWrite((d) => tmBudget(d, n), n ? `Budget set to ${money(n)}.` : "No budget now.", (d) => tmBudget(d, was));
+  return tmWrite({ how: "budget", n }, n ? `Budget set to ${money(n)}.` : "No budget now.", { how: "budget", n: was });
 }
 // the Trip page's Trip money: what it has cost, what's left, where it went, both monies side by side, each thing with ✕
 function tmBox(T, S, all) {
@@ -2128,7 +2336,7 @@ function openTrip() {
   mBox.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-mny]"); if (!b) return; const a = b.dataset.mny;
     if (a === "log") return tmForm(); if (a === "budget") return tmBudgetForm(); if (a === "all") { all = true; return drawMoney(); }
-    const r = tmLog(T, S)?.rows[+b.dataset.i]; if (r) tmWrite((d) => tmDrop(d, r.line), `Took off ${r.what || TM_NAME[r.cat]}, ${tmSay(r.amt, r.cur)}.`, (d) => tmPut(d, [r.line]));
+    const r = tmLog(T, S)?.rows[+b.dataset.i]; if (r) tmWrite({ how: "drop", lines: [r.line] }, `Took off ${r.what || TM_NAME[r.cat]}, ${tmSay(r.amt, r.cur)}.`, { how: "put", lines: [r.line] });
   });
   f.addEventListener("click", async (ev) => {
     const b = ev.target.closest("button"); if (!b || !f.querySelector("#tpPack").contains(b)) return;
@@ -3107,7 +3315,7 @@ function openBetTools() {
   const f = openFull(`<div class="kicker">Bet math</div><div class="big">Calculators</div>${Object.keys(CALCS).map(k => calcCard(k)).join("")}`);
   wireCalcs(f);
 }
-const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip, money: openMoney, free: openFree, timer: openTimer, load: openLoad, copyday: openCopyDay };
+const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip, money: openMoney, free: openFree, timer: openTimer, load: openLoad, copyday: openCopyDay, waiting: openWaiting };
 
 // ============ quick add: "dentist tue 3pm", "pay rent $1850 on the 1st" → the right calendar event ============
 // The words are read here, on the page: a day and a time put it straight on your calendar (no wait for the Pocket
@@ -3725,15 +3933,15 @@ function qaEvent(q, msg = null) {
 }
 // Put it on the calendar: at its time (30 minutes unless you said how long, the calendar's own reminders) or all day, repeating when you said so.
 // The card shows up at once; Undo deletes it (or, where the page may not delete, drops it).
+const qaSaid = (q) => `Added “${short(qaCap(q.what))}” – ${[(q.away ? q.away.day : qaDay(q.day, today())).replace(/^To(day|morrow)$/, "to$1"), q.away ? q.away.time : q.time ? qaSpan(q) : "", qaRepeat(q.repeat, today())].filter(Boolean).join(", ")}`;
 async function addQuick(q, msg = null) {
-  if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
-  if (offlineNow()) return false;
   const args = qaEvent(q, msg);
+  if (navigator.onLine === false) return obAdd([obOp("add", [obId()], qaSaid(q), { body: args })], qaSaid(q) + ".");
+  if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
   let made;
   try { made = await payload(mcp.callTool(CAL, "create_event", args)); } catch (e) { toast(writeErr(e)); return false; }
   const id = (made?.event || made)?.id;
-  const when = [(q.away ? q.away.day : qaDay(q.day, today())).replace(/^To(day|morrow)$/, "to$1"), q.away ? q.away.time : q.time ? qaSpan(q) : "", qaRepeat(q.repeat, today())].filter(Boolean).join(", ");
-  toast(`Added “${short(qaCap(q.what))}” – ${when}.`, id ? { label: "Undo", fn: () => unAdd(id, args) } : null);
+  toast(qaSaid(q) + ".", id ? { label: "Undo", fn: () => unAdd(id, args) } : null);
   await mcp.invalidate(CAL).catch(() => {}); reload(true);
   return true;
 }
@@ -3754,8 +3962,12 @@ const undoMade = (made) => { const back = made.filter(m => m.id); return !back.l
 // Several at once (said or typed as a run-on: splitQuick): each with a day goes on the calendar, each without one is a
 // to-do for the Pocket processor. One toast for the lot; its Undo takes the calendar ones back.
 async function addMany(pieces) {
+  if (navigator.onLine === false) {
+    const qs = pieces.map(p => [p, qaRead(p)]).filter(([, q]) => q?.what); if (!qs.length) { toast("Say what it is, too."); return false; }
+    const n = qs.filter(([, q]) => q.day).length;
+    return obAdd(qs.map(([p, q]) => q.day ? obOp("add", [obId()], qaSaid(q), { body: qaEvent(q) }) : obOp("note", [obId()], `For your processor: ${short(taskText(p, ""), 60)}`, { body: queueEvent(taskText(p, "")) })), qaManyToast(n, qs.length - n));
+  }
   if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
-  if (offlineNow()) return false;
   const made = []; let todo = 0, failed = 0, err = null;
   for (const p of pieces) {
     const q = qaRead(p); if (!q || !q.what) continue;
@@ -3944,9 +4156,7 @@ const CMDS = {
     const list = OLD_NOTICES.slice(); if (!list.length) return;
     const ok = await confirmSheet({ heading: `Mark ${plural(list.length, "notice")} read?`, body: "They stay on your calendar with a ✅.", ok: "Mark all read" });
     if (!ok) return;
-    let n = 0;
-    for (const e of list.flatMap(e => [e, ...(e.twins || [])])) { try { await updateEvent(e.id, { summary: "✅ " + title(e), description: `DONE ${today()} – read (Life app)\n` + (e.description || ""), useDefaultReminders: false }); n++; } catch (err) { toast(writeErr(err)); break; } }
-    if (n) { toast(`Marked ${n} read.`); reload(true); }
+    return quickWriteAll(list.map(e => ({ e, after: doneFields(liveEv(e), "read"), extra: { useDefaultReminders: false } })), `Marked ${plural(list.length, "notice")} read.`);
   },
   task: async (when = "") => { const v = await confirmSheet({ heading: "Add a reminder, bill or to-do", fields: [{ label: "What and when", ph: "dentist tue 3pm, pay rent on the 1st", required: true }, { label: "Day, if you didn't say one (none = a to-do)", type: "chips", options: WHEN_CHIPS, value: when }], ok: "Add",
     preview: (v) => qaPreview(qaRead(v[0], v[1]), today()), check: (v) => qaRead(v[0], v[1])?.what ? "" : "Say what it is, too.",
@@ -5061,7 +5271,7 @@ function statusLine(s) {
 // wait until you're back), or online but the load failed (why, when the copy is from, and Try again). s.why: calWhy()
 function netBar(s) {
   const when = s.at ? hereClock(s.at) : s.snapAt ? savedWhen(s.snapAt, s.now || Date.now()) : "";
-  if (s.offline) return `<b>📴 You're offline.</b> ${when ? `Showing your calendar as of ${esc(when)}. ` : ""}Done, Paid and new reminders wait until you're back online; the page refreshes by itself then.`;
+  if (s.offline) return `<b>📴 You're offline.</b> ${when ? `Showing your calendar as of ${esc(when)}. ` : ""}What you do here is kept and saved when you're back online.`;
   if (!s.fail || !when) return "";
   return `<b>⚠ Couldn't reach your calendar.</b> ${s.why ? esc(s.why) + " " : ""}Showing your calendar as of ${esc(when)}; it keeps trying every 5 minutes.`
     + ` <button data-retry ${s.loading ? "disabled" : ""}>${s.loading ? "Trying…" : "Try again"}</button>`;
@@ -5073,6 +5283,8 @@ function freshLine() {
   const st = { narrow, at: lastLoad, snapAt, loading, fail: !!loadFail, offline: navigator.onLine === false, why: calWhy(loadFail) };
   el.innerHTML = esc(day) + statusLine(st);
   const bar = $("#netbar"), nb = netBar(st); if (bar) { bar.innerHTML = nb; bar.classList.toggle("hide", !nb); bar.classList.toggle("fail", !!nb && !st.offline); }
+  const wb = $("#waitbar"), W = obNote(OUTBOX, st.offline, OB_STUCK);
+  if (wb) { wb.classList.toggle("hide", !W); wb.classList.toggle("fail", !!W && W.t[0] === "⚠"); wb.innerHTML = W ? `<b>${esc(W.t)}</b> ${esc(W.b)} <button data-open="waiting">${esc(W.go)}</button>` : ""; }
   el.title = loadFail ? (navigator.onLine === false ? "No connection. The page reloads by itself when you're back online." : calErr(loadFail))
     : snapAt ? "Showing the copy saved on this device while your calendar loads." : "";
 }
@@ -5085,7 +5297,9 @@ const EV_KEEP = ["id", "summary", "description", "start", "end", "created", "upd
 const slimEv = (e) => { const o = {}; for (const k of EV_KEEP) if (e?.[k] !== undefined) o[k] = e[k]; if (e?.twins) o.twins = e.twins.map(slimEv); return o; };
 const slimMap = (m) => Object.fromEntries(Object.entries(m || {}).map(([k, e]) => [k, slimEv(e)]));
 let snapAt = 0;           // when the copy on screen was saved (0 once live data is up)
+const LIVE = () => ({ EV, LOGS, NOTES, PAYM });
 function snapSave(at = Date.now()) {
+  const { EV, LOGS, NOTES, PAYM } = OB_BASE || LIVE();   // without what still waits: that's kept on its own (OUTBOX)
   const full = { v: 1, at, EV: EV.map(slimEv), LOGS: slimMap(LOGS), WATCH: { price: WATCH.price.map(slimEv), show: WATCH.show.map(slimEv) }, NOTES: NOTES.map(slimEv), PAYM: PAYM.map(slimEv) };
   // too big for this device's storage: keep today's events without the long logs; failing that, keep nothing stale
   for (const v of [full, { ...full, LOGS: {} }]) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(v)); return true; } catch {} }
@@ -5100,7 +5314,7 @@ function snapRead(now = Date.now()) {
 function snapShow() {
   if (lastLoad) return false;
   const v = snapRead(); if (!v) return false;
-  EV = v.EV; LOGS = v.LOGS || {}; WATCH = { price: v.WATCH?.price || [], show: v.WATCH?.show || [] }; NOTES = v.NOTES || []; PAYM = v.PAYM || []; snapAt = v.at;
+  EV = v.EV; LOGS = v.LOGS || {}; WATCH = { price: v.WATCH?.price || [], show: v.WATCH?.show || [] }; NOTES = v.NOTES || []; PAYM = v.PAYM || []; snapAt = v.at; obTake(); obLay();
   renderAll(); freshLine();
   if (loadFail) $("#setup").classList.add("hide");   // the strip under the header says why, over the copy
   return true;
@@ -5112,9 +5326,11 @@ async function reload(refresh = true) {
   loading = true; $("#refresh").disabled = true; $("#refresh").classList.add("spin"); freshLine();
   try {
     // a load that never settles (phone slept mid-request) used to leave loading = true forever, so no reload ever ran again
+    await Promise.race([obFlush(), new Promise(r => setTimeout(r, LOAD_TIMEOUT))]);   // yours goes first, so the load has it
     const t0 = Date.now();
     await Promise.race([loadAll(refresh), new Promise((_, no) => setTimeout(() => no(new Error("calendar load timed out after 2 min")), LOAD_TIMEOUT))]);
     applyOverlay(t0);   // a Done / tick you just made stays done even if this load began before it was saved
+    obTake(); if (OUTBOX.some(o => o.sent && o.sent <= t0)) obSave(OUTBOX.filter(o => !(o.sent && o.sent <= t0))); obLay();
     lastLoad = Date.now(); loadFail = null; snapAt = 0; $("#setup").classList.add("hide"); keepPlace(renderAll);
     setTimeout(() => snapSave(lastLoad), 0);   // after the paint: the next visit opens on this copy
     for (const f of AFTER_RELOAD) { try { await f(); } catch {} }
@@ -5124,7 +5340,9 @@ async function reload(refresh = true) {
 }
 let loadedDay = new Date().toDateString();
 function maybeReload(maxAge) {
-  if (document.hidden || loading || busyTyping()) return;
+  if (document.hidden || loading) return;
+  // the cursor is in a box: the page stays put, but what you did still goes out
+  if (busyTyping()) { if (OUTBOX.some(obWaits)) obFlush().then(freshLine); return; }
   if (new Date().toDateString() !== loadedDay) { loadedDay = new Date().toDateString(); return reload(true); }   // new day: "today" changed
   if (Date.now() - lastLoad > maxAge) reload(true);
 }
