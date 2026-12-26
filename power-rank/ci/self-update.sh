@@ -35,6 +35,8 @@ echo "install permission on leaving: $(adb shell appops get $P REQUEST_INSTALL_P
 adb shell input keyevent 3
 for i in $(seq 1 20); do [ "$(vc)" = 901 ] && break; sleep 2; done
 [ "$(vc)" = 901 ] && echo "updated to $(vc) with no taps after leaving the app" || fail "still $(vc)"
-adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; t=$(total); echo "after the update, total $t"; [ "$t" = 110 ] || { fail "scores lost in the update"; adb exec-out screencap -p > /tmp/x.png; echo "-----BEGIN lost-----"; base64 -w 200 /tmp/x.png; echo "-----END lost-----"; }
+# Android closes the old copy a moment after the new version number shows, and with it an app opened in that moment
+front() { adb shell dumpsys window | grep mCurrentFocus | grep -q $P; }
+for i in 1 2 3; do sleep 3; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 8; front && break; echo "opened during the update, opening it again"; done; t=$(total); echo "after the update, total $t"; [ "$t" = 110 ] || { fail "scores lost in the update"; adb exec-out screencap -p > /tmp/x.png; echo "-----BEGIN lost-----"; base64 -w 200 /tmp/x.png; echo "-----END lost-----"; }
 adb logcat -d | grep PowerRankUpdate | tail -8; adb logcat -d | grep -qE "Process: $P|ANR in $P" && fail "the app crashed or hung"
 [ $ok = 1 ] && echo "SELF-UPDATE CHECK PASSED" || exit 1
