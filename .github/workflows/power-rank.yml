@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: ${{ fromJSON(github.ref == 'refs/heads/main' && '["update-check.sh"]' || '["check.sh", "ci/self-update.sh"]') }}
+        script: ${{ fromJSON(github.ref == 'refs/heads/main' && '["update-check.sh"]' || '["check.sh", "walk.sh", "ci/self-update.sh"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
