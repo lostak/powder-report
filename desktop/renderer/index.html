@@ -35,6 +35,7 @@
   .todo.done span{color:var(--mute);text-decoration:line-through}
   .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
   button{font:600 13.5px Inter,sans-serif;border:0;border-radius:10px;padding:9px 13px;background:var(--btn);color:#fff;cursor:pointer}
+  @media (pointer:coarse){button{-webkit-user-select:none;user-select:none}}   /* a slow press with a thumb is a press, not a word picked; with a mouse, text on a row still copies */
   button.g{background:var(--panel2);color:var(--ink)}
   button.l{background:none;color:var(--acc);padding:6px 4px}
   button:disabled{opacity:.5}
@@ -63,7 +64,12 @@
   .prac .prot span small{display:block;font-weight:400;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .prac .prot span.dn{color:var(--good)} .prac .prot span.on{background:var(--acc);color:var(--btn-ink,#0b1d38)}
   .bulk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:0 2px;color:var(--mute);font-size:13.5px}
-  .bulk button{flex:none;white-space:nowrap}
+  .bulk{flex-wrap:wrap} .bulk button{flex:none;white-space:nowrap} .bk-b{display:flex;gap:8px}
+  /* one by one: the item, then what to do with it, big enough for a thumb */
+  .so-bar{height:6px;border-radius:3px;background:var(--panel2,var(--line));overflow:hidden;margin:10px 0 14px} .so-bar i{display:block;height:100%;background:var(--good);border-radius:3px;transition:width .25s}
+  .so-card{padding:18px 16px} .so-card .t{font-size:22px;line-height:1.25;overflow-wrap:anywhere} .so-card .when{margin-top:6px}
+  .so-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px} .so-g button{min-height:52px;font-size:15.5px;padding:8px 6px} .so-g .wide{grid-column:1/-1}
+  @media (prefers-reduced-motion:reduce){.so-bar i{transition:none}}
   .err{color:var(--bad);font-size:13px}
   nav{position:fixed;left:0;right:0;bottom:0;background:#0b1220f2;border-top:1px solid var(--line);backdrop-filter:blur(8px);z-index:5}
   nav .in{max-width:600px;margin:0 auto;display:flex}
@@ -121,11 +127,21 @@
   h2 .tn-sum.ok{color:var(--good)}
   .wk-sum{margin:2px 0 4px}
   .trip-cta{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:8px 0;padding:11px 14px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--acc);font-weight:400}
+  .fly{border-left:5px solid var(--acc);padding:14px} .fly-top{color:var(--mute);font-size:13px;font-weight:600}
+  .fly-say{text-wrap:balance;font:900 25px/1.1 var(--disp,"Barlow Condensed"),sans-serif;margin:6px 0 2px;color:var(--ink)} .fly-wait{color:var(--acc);font-weight:600;font-size:14px}
+  .fly-bar{height:6px;border-radius:3px;background:var(--line);margin:12px 0 2px;overflow:hidden} .fly-bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+  .fly-steps{list-style:none;margin:12px 0 0;padding:0} .fly-steps li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);font-size:14.5px;color:var(--ink)}
+  .fly-steps .t{font-weight:inherit;font-size:inherit;color:inherit;font-variant-numeric:tabular-nums;white-space:nowrap} .fly-steps .past{color:var(--mute)} .fly-steps .next{font-weight:700}
+  .fly-in{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--btn);color:var(--btn-ink,#fff);font-weight:700;text-decoration:none}
+  .fly-id{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:8px;font-size:14px;color:var(--ink)} .fly-id .l{min-height:44px;padding-left:0} .fly .acts{margin-top:10px}
   .trip-cta .ic{flex:none;font-size:22px} .trip-cta .n{flex:1;min-width:0}
   .trip-cta b{display:block;font:800 19px/1.15 var(--disp,"Barlow Condensed"),sans-serif;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .trip-cta small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px} .trip-cta .tp-clk{color:var(--acc);font-weight:600}
   .trip-cta .go{color:var(--acc);font-size:22px;font-weight:700} .trip-cta.tp-back{border-left-color:var(--good)}
   .trip-now b{font-size:15.5px}
+  .full.drv-page{background:#fff} .drv-page .top .g{color:#0b0b0b;border-color:#8a8a8a;background:#fff}
+  .drv{color:#0b0b0b;padding:8px 4px 24px} .drv p{font-size:22px;line-height:1.3;margin:0 0 18px;overflow-wrap:anywhere}
+  .drv-a{font:800 clamp(28px,calc(160vw / var(--n)),84px)/1.1 var(--disp,"Barlow Condensed"),sans-serif;margin:0 0 22px} .drv-a div{overflow-wrap:anywhere;margin-bottom:.2em}
   .trip-clk2 div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--panel2);border-radius:10px;padding:10px 2px 9px}
   .trip-clk2 b{font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums} .trip-clk2 small{font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap}
   .tp-off{margin:0 4px 4px}
@@ -137,13 +153,14 @@
   .tp-asum{margin:0 4px 2px}
   .trip-pack{padding:4px 14px} .trip-pack .tp-del{flex:none;padding:4px 8px;color:var(--mute)}
   .mny{padding:14px} .mny-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap} .mny-top b{font:900 36px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums} .mny-top span{color:var(--mute);font-size:13.5px}
+  .buys>b{display:block;font-size:15.5px;margin:2px 0 4px} .buys .trip-tl{padding:0;margin-bottom:8px} .buys .trip-tl+.when,.buys .when+.when{margin-top:8px} .buys .when+b{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)} .fly-tax{margin-top:10px;font-size:14.5px;color:var(--ink)}
   .mny-bar{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden;margin:10px 0 6px} .mny-bar i{display:block;height:100%;border-radius:4px;background:var(--good)} .mny-bar.over i{background:var(--acc)}
   .mny-cats{margin-top:10px} .mny-cats>div{display:flex;align-items:center;gap:10px;height:28px;font-size:13.5px} .mny-cats .n{flex:0 0 84px} .mny-cats .b{flex:1;min-width:0} .mny-cats .b i{display:block;height:8px;border-radius:4px;background:var(--gold)} .mny-cats .k{flex:none;min-width:52px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
   .mny-cv{display:flex;align-items:center;gap:10px;margin:14px 0 6px} .mny-cv label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:48px} .mny-cv label span{color:var(--mute);font-weight:600;font-size:15px}
   .mny-cv input{flex:1;min-width:0;width:100%;margin:0;padding:10px 0;border:0;background:none;color:var(--ink);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums} .mny-cv label:focus-within{outline:2px solid var(--acc);outline-offset:1px} .mny-cv input:focus{outline:0}
   .mny .acts{margin-top:12px}
   .mny-rows{margin-top:10px} .mny-rows>div{display:flex;align-items:center;gap:10px;height:48px;border-top:1px solid var(--line)} .mny-rows .d{flex:0 0 48px;color:var(--acc);font-size:13px;font-weight:600} .mny-rows .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px} .mny-rows .k{flex:none;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums} .mny-rows .tp-del{flex:none;min-width:44px;min-height:44px;padding:0;color:var(--mute)}
-  .trip-cta .mny-line{color:var(--ink)}
+  .trip-cta .mny-line,.trip-cta .jet-line{color:var(--ink)} .jet-bed{margin-top:10px} .jet-bed button{min-height:44px}
   .tp-pkh{display:flex;align-items:center;gap:8px}
   .yr-cta{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--gold,var(--acc))}
   .yr-cta .n{flex:1;min-width:0} .yr-cta b{display:block;font:800 19px/1.1 var(--disp,"Barlow Condensed"),sans-serif;text-transform:uppercase;letter-spacing:.4px}
@@ -380,6 +397,7 @@
   .toast-act{background:none;color:var(--gold,var(--acc));padding:2px 0 2px 12px;font-weight:800;text-decoration:underline;text-underline-offset:3px;border-radius:0;box-shadow:none}
   .found{margin-top:8px}
   .found-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);padding:2px 2px 2px 4px}
+  .found-m{font-size:13.5px;line-height:1.35;color:var(--ink);padding:4px 2px 2px 4px;overflow-wrap:anywhere}
   .found-h button.l{padding:4px 2px;font-size:13px}
   .found-g{font-size:11.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.5px;margin:10px 4px 0}
   .found .hit{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;color:var(--ink);font:inherit;text-align:left;padding:0 4px;height:58px;overflow:hidden}
@@ -1139,7 +1157,7 @@ function snoozeTimes(e, n = 1) {
   return { start: { dateTime: s1.toISOString() }, end: { dateTime: new Date(+s1 + dur).toISOString() } };
 }
 // n days from today in words: "tomorrow", then "Wed, Dec 16"
-const dayWords = (n) => n === 1 ? "tomorrow" : new Date(plusDay(hereToday(), n) + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const dayWords = (n) => n === 0 ? "today" : n === 1 ? "tomorrow" : new Date(plusDay(hereToday(), n) + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 function snooze(e, n = 1) {
   if (!e) return;
   return quickWrite(e, snoozeTimes(liveEv(e), n), `Moved “${short(nice(e))}” to ${dayWords(n)}.`);
@@ -1351,7 +1369,7 @@ function evWhere(loc) {
   if (/^(?:microsoft teams|teams|zoom|google meet|webex|phone|online|virtual|remote|tbd|tba|n\/a)\b/i.test(s)) return { short: name, say: s, url: "" };
   return { short: name, say: s, url: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s) };
 }
-const whereLine = (e) => { const w = evWhere(e.location); return !w ? "" : w.url ? `<a class="ev-where" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">${/^(?:Join the call|Open the link)$/.test(w.say) ? "🔗" : "📍"}</span><span>${esc(w.say)}</span></a>` : `<div class="when">${esc(w.say)}</div>`; };
+const whereLine = (e) => { const w = evWhere(e.location); return !w ? "" : w.url ? `<a class="ev-where" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">${/^(?:Join the call|Open the link)$/.test(w.say) ? "🔗" : "📍"}</span><span>${esc(w.say)}</span></a>${AWAY && /maps/.test(w.url) && e.id && !/^Personal: ✈/.test(title(e)) ? `<button type="button" class="l" data-drv="${esc(e.id)}">Show a driver</button>` : ""}` : `<div class="when">${esc(w.say)}</div>`; };
 const rowDay = (e) => new Date(evDay(e) + "T12:00:00Z").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const rowHome = (e) => e.start?.date ? "" : homeTime(+evStart(e));   // on a trip: what its time is in Denver
 const rowWhen = (e, t = hereToday()) => { const by = evDay(e) < t && deadlineOf(e); if (by) return `${kindOf(e) === "ret" ? "Last day " : ""}${rowDay({ start: { date: by } })}`;
@@ -1604,8 +1622,63 @@ function leftCard(list) {
   const T = leftText(list), n = list.length;
   return `<div class="card left" aria-label="Left behind"><div class="t">${esc(T.head)}</div><div class="when">${esc(T.line)}</div>`
     + `<div class="acts"><button class="g" data-cmd="leftshow" aria-expanded="${LEFT_OPEN}">${LEFT_OPEN ? "Hide" : "Show"} ${n === 1 ? "it" : "them"}</button>`
+    + (n > 1 && !OVERDUE.length ? `<button class="g" data-open="sort">One by one</button>` : "")   // with something overdue, its own button takes these too
     + `<button class="g" data-cmd="leftdrop">Let ${n === 1 ? "it" : "them all"} go</button></div></div>`
     + (LEFT_OPEN ? list.map(e => todayRow(e, { late: duePill(e) })).join("") : "");
+}
+// ---- One by one: what's overdue, and what was left behind, one thing at a time with everything you can do with it. ----
+// The list is what was open when the page was opened. Nothing is kept beside the calendar: a thing is dealt with once it's
+// no longer open, so Undo brings it straight back here. Same rules as Android's SortOut.kt (appcheck/fixtures/sort-cases.json).
+const SORT_WORDS = [["done", "done"], ["moved", "moved"], ["gone", "let go"], ["skip", "left as it is"]];
+// ids: the list; open: those still open; picks: { id: "done" | "moved" | "gone" | "skip" } → what's next, "3 of 9", what became of the rest
+function sortNow(ids, open, picks) {
+  const on = new Set(open), left = ids.filter(id => on.has(id) && picks[id] !== "skip"), n = { done: 0, moved: 0, gone: 0, skip: 0 };
+  // closed with no pick of ours (on another device, or an Undo followed by a tap somewhere else): done
+  for (const id of ids) if (on.has(id)) n.skip += picks[id] === "skip" ? 1 : 0; else n[["moved", "gone"].includes(picks[id]) ? picks[id] : "done"]++;
+  return { cur: left[0] || null, next: left[1] || null, at: ids.length - left.length + 1, of: ids.length, say: SORT_WORDS.filter(([k]) => n[k]).map(([k, w]) => `${n[k]} ${w}`).join(" · "), skipped: n.skip };
+}
+// where it can go with one tap: today, tomorrow, then the coming Saturday and Monday while they're 2 to 6 days off
+function sortDays(t) {
+  const d0 = new Date(t + "T12:00:00Z").getUTCDay(), off = (d) => (d - d0 + 7) % 7;
+  return [["Today", 0], ["Tomorrow", 1], ...[["Saturday", off(6)], ["Monday", off(1)]].filter(([, n]) => n >= 2).sort((a, b) => a[1] - b[1])];
+}
+let SORT = null;   // { f: its page, ids, picks, cur }
+const sortOpen = () => { const t = hereToday(); return [...overdueSplit(EV, t, Date.now()).overdue, ...leftBehind(OLDER, EV, t)]; };
+function openSort() {
+  const list = sortOpen(); if (!list.length) return toast("Nothing overdue.");
+  const f = openFull(`<div id="soBody"></div>`);
+  SORT = { f, ids: list.map(e => e.id), picks: {}, cur: "" };
+  f.addEventListener("click", ev => { const b = ev.target.closest("[data-so]"); if (b) sortDo(b.dataset.so); });
+  sortDraw();
+}
+function sortDraw() {
+  if (!SORT || SORT.f !== fullEl) { SORT = null; return; }
+  const all = sortOpen(), S = sortNow(SORT.ids, all.map(e => e.id), SORT.picks), e = all.find(x => x.id === S.cur), nx = all.find(x => x.id === S.next), box = SORT.f.querySelector("#soBody");
+  const bar = `<div class="so-bar" aria-hidden="true"><i style="width:${((S.at - 1) / S.of * 100).toFixed(1)}%"></i></div>`;
+  if (!e) box.innerHTML = `<div class="kicker">${plural(S.of, "thing")}</div><div class="big" id="soT" tabindex="-1">${S.skipped ? "That's all of them" : "All sorted out"}</div><div class="when" role="status">${esc(S.say)}</div>${bar}`
+    + `<div class="acts">${S.skipped ? `<button data-so="again">Go through the ${S.skipped === 1 ? "one" : S.skipped} you left</button>` : ""}<button class="${S.skipped ? "g" : ""}" data-so="close">Back to Today</button></div>`;
+  else {
+    REG[e.id] = e;
+    const pay = kindOf(e) === "pay", d = fmtDesc(e.description), notes = d && d !== '<div class="rich"></div>', days = sortDays(hereToday());
+    box.innerHTML = `<div class="kicker" role="status">${S.at} of ${S.of}${S.say ? " · " + esc(S.say) : ""}</div>${bar}`
+      + `<div class="card so-card"><div class="t" id="soT" tabindex="-1">${esc(nice(e))}</div><div class="when">${duePill(e)} · ${esc(rowFull(e))}</div>${whereLine(e)}${notes ? `<div class="desc clip tall" id="soN">${d}</div><button class="more" data-more="soN">Show all</button>` : ""}</div>`
+      + `<div class="so-g"><button class="wide" data-so="${pay ? "paid" : "done"}">${pay ? "Paid" : "Done"}</button>`
+      + days.map(([w, n]) => `<button class="g" data-so="d${n}" aria-label="Move to ${w === "Today" || w === "Tomorrow" ? w.toLowerCase() : w}">${w}</button>`).join("")
+      + `<button class="g" data-so="later">Another day</button><button class="g" data-so="gone">Let it go</button><button class="g${days.length % 2 ? "" : " wide"}" data-so="skip">Leave it</button></div>`
+      + (nx ? `<div class="when" style="margin-top:14px">Next: ${esc(short(nice(nx)))}</div>` : "");
+    const N = box.querySelector("#soN"); if (N && N.scrollHeight <= N.clientHeight + 4) { N.classList.remove("clip"); N.nextElementSibling.remove(); }
+  }
+  if (SORT.cur !== (S.cur || "end")) { SORT.cur = S.cur || "end"; SORT.f.scrollTop = 0; box.querySelector("#soT").focus({ preventScroll: true }); }
+}
+function sortDo(what) {
+  if (what === "close") return closeFull();
+  if (what === "again") { for (const [id, w] of Object.entries(SORT.picks)) if (w === "skip") delete SORT.picks[id]; return sortDraw(); }
+  const e = REG[SORT.cur]; if (!e) return;
+  SORT.picks[e.id] = what === "skip" ? "skip" : what === "gone" ? "gone" : what === "done" || what === "paid" ? "done" : "moved";
+  if (what === "skip") return sortDraw();
+  if (what === "paid") return ACTS.paid(e);
+  if (what === "later") return later(e);
+  return what === "gone" ? markDone(e, "dropped") : what === "done" ? markDone(e) : snooze(e, +what.slice(1));
 }
 // both stay current between loads (a reload redraws the tab every 5 minutes)
 function tickNow(now = Date.now()) {
@@ -1615,6 +1688,7 @@ function tickNow(now = Date.now()) {
   const dp = document.querySelector("#tab-today .dayplan");
   if (dp && !dp.contains(document.activeElement)) { const h = dayCard(dayPlan(DAYLIST, now, hereToday(now)), now); if (h) dp.outerHTML = h; else dp.remove(); }
   // a trip: the clocks there and at home
+  drawFly(now);
   if (TRIP) document.querySelectorAll("#tab-today .tp-clk").forEach(s => { s.textContent = tripClock(TRIP, now); });
   document.querySelectorAll(".full .tp-t[data-z]").forEach(b => { b.textContent = tpTime(now, b.dataset.z); });
 }
@@ -1735,18 +1809,24 @@ function freeTimes(events, now, t, n = 7) {
 const freeText = (days) => days.length ? "When I'm free:\n" + days.map(x => `${x.name}: ${x.text}`).join("\n") : "";
 function openFree() {
   const F = freeTimes(EV, Date.now(), today()), open = F.days.filter(x => x.spans.length), busy = F.days.filter(x => !x.spans.length);
-  const f = openFull(`<div class="kicker">${F.back ? "After your trip" : "Next 7 days"}</div><div class="big">When you're free</div>`
-    + (open.length ? `<div class="when">Tap a day to leave it out. What you're doing is never in the message.</div><div class="card soon free-l">${open.map((x, i) => `<button type="button" aria-pressed="true" data-free="${i}"><span class="ck" aria-hidden="true"></span><span class="n"><span class="h"><b>${esc(x.name)}</b>${x.allDay.length ? ` <small>· ${esc(x.allDay.join(", "))}</small>` : ""}</span> <span class="w">${esc(x.text)}</span></span></button>`).join("")}</div>`
-      + (busy.length ? `<div class="when">No free hour: ${esc(busy.map(x => x.name).join(", "))}</div>` : "")
+  return openSend({ kicker: F.back ? "After your trip" : "Next 7 days", title: "When you're free", note: "Tap a day to leave it out. What you're doing is never in the message.", none: "No free hour between 9 AM and 9 PM in these days.", pick: "Pick at least one day.",
+    rows: open.map(x => ({ name: x.name, more: x.allDay.join(", "), sub: x.text, on: true, x })), after: busy.length ? `No free hour: ${busy.map(x => x.name).join(", ")}` : "", text: (l) => freeText(l.map(r => r.x)) });
+}
+// a message made of the rows you leave on: tap one to take it out or put it in, then send or copy the message
+function openSend({ kicker, title, note, none, pick, rows, after, text }) {
+  const f = openFull(`<div class="kicker">${esc(kicker)}</div><div class="big">${esc(title)}</div>`
+    + (rows.length ? `<div class="when">${esc(note)}</div><div class="card soon free-l">${rows.map((x, i) => `<button type="button" aria-pressed="${x.on}" data-free="${i}"><span class="ck" aria-hidden="true"></span><span class="n"><span class="h"><b>${esc(x.name)}</b>${x.more ? ` <small>· ${esc(x.more)}</small>` : ""}</span> <span class="w">${esc(x.sub)}</span></span></button>`).join("")}</div>`
+      + (after ? `<div class="when">${esc(after)}</div>` : "")
       + `<h2 class="wk-h"><span>Your message</span></h2><div class="card"><div class="desc free-msg" aria-live="polite"></div></div><div class="acts" style="margin-top:14px">${navigator.share ? `<button class="free-send">Send</button>` : ""}<button class="${navigator.share ? "g " : ""}free-copy">Copy</button></div>`
-      : `<div class="empty">No free hour between 9 AM and 9 PM in these days.</div>`));
-  const picked = () => open.filter((_, i) => f.querySelector(`[data-free="${i}"]`)?.getAttribute("aria-pressed") === "true"), msg = f.querySelector(".free-msg");
-  const show = () => { if (!msg) return; const t = freeText(picked()); msg.textContent = t || "Pick at least one day."; f.querySelectorAll(".free-send,.free-copy").forEach(b => { b.disabled = !t; }); }; show();
+      : `<div class="empty">${esc(none)}</div>`));
+  const picked = () => text(rows.filter((_, i) => f.querySelector(`[data-free="${i}"]`)?.getAttribute("aria-pressed") === "true")), msg = f.querySelector(".free-msg");
+  const show = () => { if (!msg) return; const t = picked(); msg.textContent = t || pick; f.querySelectorAll(".free-send,.free-copy").forEach(b => { b.disabled = !t; }); }; show();
   f.querySelector(".free-l")?.addEventListener("click", ev => { const b = ev.target.closest("[data-free]"); if (!b) return; b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); show(); });
-  const copy = async () => { try { await navigator.clipboard.writeText(freeText(picked())); toast("Copied. Paste it in your message."); } catch { toast("Couldn't copy. Select the message and copy it."); } };
+  const copy = async () => { try { await navigator.clipboard.writeText(picked()); toast("Copied. Paste it in your message."); } catch { toast("Couldn't copy. Select the message and copy it."); } };
   // where the page may not open the share sheet (inside claude.ai) Send copies instead; closing the sheet does nothing
-  f.querySelector(".free-send")?.addEventListener("click", () => navigator.share({ text: freeText(picked()) }).catch(e => e?.name === "AbortError" ? 0 : copy()));
+  f.querySelector(".free-send")?.addEventListener("click", () => navigator.share({ text: picked() }).catch(e => e?.name === "AbortError" ? 0 : copy()));
   f.querySelector(".free-copy")?.addEventListener("click", copy);
+  return f;
 }
 // ---- Two things at once: what overlaps, and one tap to move the one that can move. ----
 // A clash is two timed things that overlap where at least one is solid (an appointment, travel, a tee time, or longer than
@@ -1979,7 +2059,7 @@ function tripState(T, now = Date.now()) {
   const total = depDay && homeDay ? ymdDiff(depDay, homeDay) + 1 : null, there = tpYmd(now, T.zone);
   return { phase: T.leave !== null && now < T.leave ? "soon" : T.home !== null && now >= T.home ? "back" : "away", depDay, homeDay, total,
     day: depDay ? Math.max(1, Math.min(total ?? Infinity, ymdDiff(depDay, there) + 1)) : null,
-    left: homeDay ? Math.max(0, ymdDiff(there, homeDay)) : null, toGo: depDay ? ymdDiff(tpYmd(now, TZ), depDay) : null };
+    left: homeDay ? Math.max(0, ymdDiff(there, T.homeLeg ? tpYmd(T.homeLeg.dep, T.zone) : homeDay)) : null, toGo: depDay ? ymdDiff(tpYmd(now, TZ), depDay) : null };
 }
 // at home while you're away: not done, not a brief, log, alert or the trip's own travel items, from the day you leave
 // to the day you land (the month after you leave when the flight home isn't on the calendar)
@@ -2050,9 +2130,9 @@ function tripWeather(T) {
 function packDefaults(T, S = tripState(T)) {
   const intl = !DOMESTIC_TZ.test(T.zone), eu = /^Europe\//.test(T.zone), m = +(S.depDay || today()).slice(5, 7);
   return [intl ? "Passport and boarding passes" : "ID and boarding passes", "Phone, charger and a power bank",
-    ...(intl ? [eu ? "Plug adapter (type C/F)" : "Plug adapter", "Phone plan: international pass or eSIM", "A card with no foreign transaction fee, and a little cash"] : []),
+    ...(intl ? [eu ? "Plug adapter (type C/F)" : "Plug adapter", "Phone plan: international pass or eSIM", "A card with no foreign fee, and a little cash"] : []),
     "Meds, glasses or contacts", S.total ? `Clothes for ${S.total} days` : "Clothes", "Headphones", "Hold the mail and packages",
-    "Thermostat down, water heater on vacation", "Trash out, fridge cleared of anything that spoils",
+    "Thermostat down, water heater on vacation", "Trash out, fridge cleared of what spoils",
     ...(m >= 11 || m <= 3 ? ["Someone lined up to shovel the walk"] : [])];
 }
 const PACK_KEY = (T) => "life.trip." + T.key;
@@ -2282,20 +2362,243 @@ function tmBox(T, S, all) {
     + (rows.length ? `<div class="mny-rows">${(all ? rows : rows.slice(0, 6)).map(({ r, i }) => { const n = r.what || TM_NAME[r.cat];
       return `<div><span class="d">${esc(tmDay(r.day))}</span><span class="n" title="${esc(n)}">${esc(n)}</span><span class="k">${esc(r.cur === "USD" ? cents(r.usd) : `${tmSay(r.amt, r.cur)} · ${cents(r.usd)}`)}</span><button class="l tp-del" data-mny="drop" data-i="${i}" aria-label="Take off ${esc(n)}, ${esc(tmDay(r.day))}">✕</button></div>`; }).join("")}</div>`
       + (rows.length > 6 && !all ? `<button class="l" data-mny="all">Show all ${rows.length}</button>` : "") : "")
-    + `</div>`);
+    + `</div>`) + buyBox(T, S);
+}
+// ---- what you bought, on your way home: which purchases can get their sales tax back when you fly out of the EU, and how
+// close the shopping is to what comes into the US free of duty. Buys.kt is the same on Android; both answer
+// appcheck/fixtures/buys-cases.json. Only things logged as Shopping count, one line of the log = one receipt.
+// Per country: the standard rate, and the least one receipt has to come to. Sources: README, "What you bought".
+const BUY_TAX = { "Europe/Vienna": ["Austria", 20, "EUR", 75.01], "Europe/Brussels": ["Belgium", 21, "EUR", 125.01], "Europe/Zagreb": ["Croatia", 25, "EUR", 100.01], "Europe/Prague": ["Czechia", 21, "CZK", 2001],
+  "Europe/Copenhagen": ["Denmark", 25, "DKK", 300.01], "Europe/Helsinki": ["Finland", 25.5, "EUR", 40], "Europe/Paris": ["France", 20, "EUR", 100.01], "Europe/Berlin": ["Germany", 19, "EUR", 50.01],
+  "Europe/Athens": ["Greece", 24, "EUR", 50], "Europe/Budapest": ["Hungary", 27, "HUF", 70001], "Europe/Dublin": ["Ireland", 23, "EUR", 75], "Europe/Rome": ["Italy", 22, "EUR", 70.01],
+  "Europe/Luxembourg": ["Luxembourg", 17, "EUR", 74], "Europe/Malta": ["Malta", 18, "EUR", 50], "Europe/Amsterdam": ["the Netherlands", 21, "EUR", 50], "Europe/Warsaw": ["Poland", 23, "PLN", 200],
+  "Europe/Lisbon": ["Portugal", 23, "EUR", 61.5], "Europe/Bratislava": ["Slovakia", 23, "EUR", 100.01], "Europe/Ljubljana": ["Slovenia", 22, "EUR", 50.01], "Europe/Madrid": ["Spain", 21, "EUR", 0], "Europe/Stockholm": ["Sweden", 25, "SEK", 200] };
+const BUY_EU = [...Object.keys(BUY_TAX), "Europe/Sofia", "Europe/Bucharest", "Europe/Tallinn", "Europe/Riga", "Europe/Vilnius", "Asia/Nicosia", "Atlantic/Canary", "Atlantic/Madeira", "Atlantic/Azores"];
+const buyEu = (l) => BUY_EU.includes(l.zoneFrom || AIRPORTS[l.from]?.[1]);
+const BUY_FREE = 800;   // dollars, one person back from a trip abroad (19 CFR 148.33)
+function tripBuys(T, L, S, now = Date.now()) {
+  if (!T || !L || S.phase === "back" || DOMESTIC_TZ.test(T.zone)) return null;
+  // bought before you left (in dollars, at home) isn't from abroad
+  const shop = L.rows.filter(r => r.cat === "shop" && (r.cur !== "USD" || !S.depDay || r.day > S.depDay)); if (!shop.length) return null;
+  const sum = tmCents(shop.reduce((n, r) => n + r.usd, 0)), over = tmCents(sum - BUY_FREE) > 0;
+  const duty = { over, pct: Math.min(100, Math.floor(sum / BUY_FREE * 100)),
+    say: over ? `${cents(sum)} of shopping, ${cents(tmCents(sum - BUY_FREE))} over the ${money(BUY_FREE)} you may bring home free of duty. Tell customs when you land.` : `${cents(sum)} of the ${money(BUY_FREE)} you may bring home free of duty.${sum < BUY_FREE ? ` ${cents(tmCents(BUY_FREE - sum))} left.` : ""}`,
+    note: "Gifts count too. The things have to fly home with you, with at most 1 liter of alcohol. It takes 48 hours abroad, and counts once every 30 days." };
+  // once you've taken off for home it's too late for a form: only what customs asks is left
+  const X = BUY_TAX[T.zone], gone = T.homeLeg && now >= Math.max(...T.legs.slice(T.legs.indexOf(T.homeLeg)).filter(l => buyEu(l)).map(l => l.dep), T.homeLeg.dep); let tax = null;
+  if (X && !gone) {
+    const [name, rate, cur, min] = X, mine = shop.filter(r => r.cur === cur), back = (r) => tmCents(r.amt * rate / (100 + rate)), yes = mine.filter(r => r.amt >= min), less = mine.length - yes.length;
+    const at = T.homeLeg ? T.legs.slice(T.legs.indexOf(T.homeLeg)).filter(buyEu) : [], first = at[0], last = at.at(-1), town = (c) => AIRPORTS[c]?.[0] || c;
+    const all = tmSay(tmCents(yes.reduce((n, r) => n + back(r), 0)), cur);
+    tax = { say: yes.length ? `Up to ${all} of ${name}'s sales tax back` : `Nothing here gets ${name}'s sales tax back yet`,
+      rows: yes.map(r => ({ r, b: back(r) })).sort((a, b) => b.b - a.b || a.r.day.localeCompare(b.r.day)).map(({ r, b }) => [r.what || TM_NAME.shop, `${tmDay(r.day)} · ${tmSay(r.amt, cur)} · up to ${tmSay(b, cur)} back`]),
+      less: less ? `${yes.length ? `${plural(less, "receipt")} under` : "One receipt has to come to"} ${tmSay(min, cur)}${yes.length ? ` get${less === 1 ? "s" : ""} nothing back.` : " or more."}` : "",
+      how: ["Ask the shop for its tax-free form when you pay, with your passport. It's for people who live outside the EU, on things you take home unused.",
+        !first ? "Before you check your bag at your last airport in the EU, have the forms validated there." : first !== last ? `You change planes in ${town(last.from)}, still in the EU: have the forms validated there. For things in a bag you check through, ask at the airport in ${town(first.from)} before you hand it over.`
+          : first.from === "VIE" ? "At Vienna's airport, have the forms validated before you check your bag: at a self-service kiosk (Digital Export Validation) or on your phone. Things in your carry-on: at the counter by the gates."
+            : `At the airport in ${town(first.from)}, show customs the forms, the things and your passport before you check your bag.`,
+        "The company that pays you keeps a fee, so it comes to a bit less."],
+      fly: yes.length && first ? [last.from + " → " + last.to, `Up to ${all} of sales tax back: have ${yes.length === 1 ? "the tax-free form" : `the ${yes.length} tax-free forms`} validated ${first !== last ? "here, before you leave the EU." : "before you check your bag."}`] : null };
+  }
+  return { duty, tax };
+}
+function buyBox(T, S) {
+  const B = tripBuys(T, tmLog(T, S), S); if (!B) return ""; const X = B.tax, D = B.duty;
+  return section("What you bought", `<div class="card mny buys">` + (X ? `<b>${esc(X.say)}</b>` + (X.rows.length ? `<div class="trip-tl">${X.rows.map(([a, b]) => `<div><span class="n"><b title="${esc(a)}">${esc(a)}</b><small>${esc(b)}</small></span></div>`).join("")}</div>` : "")
+      + (X.less ? `<div class="when">${esc(X.less)}</div>` : "") + X.how.map(h => `<div class="when">${esc(h)}</div>`).join("") : "")
+    + `<b>Coming home</b><div class="mny-bar${D.over ? " over" : ""}" role="img" aria-label="${D.pct}% of what comes in free of duty"><i style="width:${D.pct}%"></i></div><div class="when buy-duty">${esc(D.say)}</div><div class="when">${esc(D.note)}</div></div>`);
+}
+// the flight card's line on the day you leave the EU
+const buyFly = (F) => { const S = TRIP && tripState(TRIP), f = !F.air && S && tripBuys(TRIP, tmLog(TRIP, S), S)?.tax?.fly; return f && f[0] === F.path ? f[1] : ""; };
+// ---- the day you fly: from a day before a flight leaves until it lands, what comes next and when. Every time is on the
+// clock of the airport it happens at. FlightDay.kt is the same on Android; both answer appcheck/fixtures/flight-cases.json.
+// Being there 3 hours ahead (2 at home) and when boarding starts are the usual times, not the airline's: said as "about".
+const FLY_IN = 24 * 3600e3;
+const CHECKIN = [[/austrian/i, "https://www.austrian.com/us/en/online-check-in"], [/united/i, "https://www.united.com/en/us/checkin"]];
+const flyLine = (d, k) => String(d || "").match(new RegExp(`^${k}:[ \\t]*(\\S.*)$`, "mi"))?.[1].trim() || "";
+// { key, path, airline, code, place, url, checked, steps: [{ k, name, at, time, about, past }], next, say, wait, air }
+// Landing in the US from abroad: the airports whose passport line takes the government's own free app, and the ones abroad
+// where that line comes before takeoff instead. Source: README, "The day you fly".
+const FLY_MPC = "ANC ATL BWI BOS CLE CLT ORD DFW DEN DTW IAD FAI FLL HNL IAH HOU JFK MCI LAS LAX MIA MSP EWR OAK MCO PHL PHX PIT PDX SMF SLC SAN SFO SJC SJU SEA TPA".split(" "), FLY_PRE = "AUH AUA BDA YYC DUB YEG YHZ NAS YUL YOW SNN YYZ YVR YWG".split(" ");
+function flightDay(events, now = Date.now(), ticked = () => false) {
+  const all = events.filter(e => kindOf(e) === "travel"), legs = all.map(flightOf).filter(l => l && l.arr > l.dep).sort((a, b) => a.dep - b.dep);
+  const l = legs.find(x => now >= x.dep - FLY_IN && now < x.arr); if (!l) return null;
+  const same = legs.filter(x => x.from === l.from && x.to === l.to && x.dep === l.dep), had = same.find(x => flyLine(x.e.description, "Confirmation")) || l;   // the same flight twice: the one with the booking
+  const zone = l.zoneFrom || AIRPORTS[l.from]?.[1] || TZ, zoneTo = l.zone || AIRPORTS[l.to]?.[1] || TZ, abroad = !DOMESTIC_TZ.test(zone) || !DOMESTIC_TZ.test(zoneTo);
+  const key = l.from + l.to + l.dep, change = legs.some(x => x.to === l.from && x.arr <= l.dep && l.dep - x.arr < FLY_IN);   // a connection: you're at the airport already
+  const near = (re, h) => all.find(e => !flightOf(e) && re.test(nice(e)) && e.start?.dateTime && +evStart(e) <= l.dep && +evStart(e) > l.dep - h * 3600e3);
+  const go = near(new RegExp(`\\bleave for\\b.*\\b(?:${l.from}|airport)\\b`, "i"), 12), inE = near(/\bcheck[ -]?in for\b/i, 48), checked = change || !!(inE && isDone(inE)) || !!ticked(key);
+  const city = l.to === HOME_AP ? HOME_CITY : AIRPORTS[l.to]?.[0] || l.to, min = 60e3;
+  const steps = [...(change ? [] : [{ k: "in", name: "Check in", at: l.dep - FLY_IN }, ...(go ? [{ k: "go", name: `Leave for ${l.from}`, at: +evStart(go) }] : []), { k: "there", name: "Be at the airport", at: l.dep - (abroad ? 180 : 120) * min, about: true }]),
+    { k: "board", name: "Boarding starts", at: l.dep - (abroad ? 50 : 35) * min, about: true }, { k: "off", name: "Takes off", at: l.dep }, { k: "land", name: `Lands in ${city}`, at: l.arr }].sort((a, b) => a.at - b.at)
+    .filter(s => s.k !== "in" || checked || l.dep - now > 60 * min)   // most airlines close check-in an hour before
+    .map(s => { const z = s.k === "land" ? zoneTo : zone; return { ...s, about: !!s.about, past: s.k === "in" ? checked : s.at <= now, time: `${s.about ? "about " : ""}${tpYmd(s.at, z) !== tpYmd(now, zone) ? tpWd(s.at, z) + " " : ""}${tpTime(s.at, z)}` }; });
+  const next = steps.find(s => s.at > now), air = now >= l.dep, open = !checked && !air && l.dep - now > 60 * min;
+  const line = `${next.name}${/^\d/.test(next.time) ? " at " : " "}${next.time}`;   // "Takes off at 10:40 AM", "Boarding starts about 9:50 AM"
+  const term = flyLine(had.e.description, "Terminal").replace(/^terminal\s+/i, "");
+  const mpc = DOMESTIC_TZ.test(zone) || !FLY_MPC.includes(l.to) || FLY_PRE.includes(l.from) ? "" : air ? `Once you've landed: send your trip in the free Mobile Passport Control app before the passport line in ${city}.` : `For the passport line in ${city}: get the free Mobile Passport Control app and fill in your profile while you have Wi-Fi. You send it once you've landed.`;
+  return { key, mpc, path: `${l.from} → ${l.to}`, airline: had.airline, code: flyLine(had.e.description, "Confirmation"), place: [term && `Terminal ${term}`, ...["Gate", "Seat"].map(k => { const v = flyLine(had.e.description, k); return v && `${k} ${v.replace(/^(gate|seat)\s+/i, "")}`; })].filter(Boolean).join(" · "),
+    url: CHECKIN.find(([re]) => re.test(had.airline))?.[1] || "", checked, steps, next: next.k, at: next.at, say: open ? "Check in now" : line, then: open ? line : "", wait: untilText(next.at - now), air, part: air ? Math.round((now - l.dep) / (l.arr - l.dep) * 100) : 0 };
+}
+// ---- Send my flights (the Trip page): the flights still ahead as a message for whoever picks you up, each time on the clock of
+// its airport, and where you stay if you put it in. Never the booking code. Same rules as Android's TripSend.kt; both answer trip-send.json ----
+function tripSend(T, stay, now = Date.now()) {
+  if (!T) return [];
+  const city = (c) => c === HOME_AP ? HOME_CITY : c === T.code ? T.city : AIRPORTS[c]?.[0] || c, zone = (z, ap) => z || AIRPORTS[ap]?.[1] || TZ;
+  const rows = T.legs.filter(l => l.arr > now && l.arr > l.dep).map(l => {
+    const a = zone(l.zoneFrom, l.from), b = zone(l.zone, l.to), d = tpDay(l.dep, a), e = tpDay(l.arr, b), off = tpTime(l.dep, a), on = tpTime(l.arr, b);
+    const no = flyLine(l.e.description, "Flight(?: (?:no\\.?|number))?").match(/\b([A-Z][A-Z0-9]|[0-9][A-Z])\s?(\d{1,4})\b/), air = [l.airline, no && `${no[1]} ${no[2]}`].filter(Boolean).join(" ");
+    return { name: `${city(l.from)} to ${city(l.to)}`, sub: `${d} · ${off} → ${e === d ? "" : e + ", "}${on}`, on: true, fly: true,
+      text: `${d}${air ? `, ${air}` : ""}: leaves ${city(l.from)} at ${off}, lands in ${city(l.to)} ${e === d ? "" : `on ${e} `}at ${on}.` };
+  });
+  if (stay && rows.length && T.home > now) rows.push({ name: "Where I'm staying", sub: stay.name, on: false, fly: false, text: `I'm staying at ${stay.name}${stay.place ? `, ${stay.place}` : ""}.` });
+  return rows;
+}
+const tripSendText = (l) => { const n = l.filter(r => r.fly).length; return [n ? `My flight${n > 1 ? "s" : ""} (local times):` : "", ...l.map(r => r.text)].filter(Boolean).join("\n"); };
+function openTripSend() {
+  const now = Date.now(), T = tripNow(EV, now), rows = tripSend(T, T && tripStay(EV, T, tripState(T, now), now), now);
+  const fromTrip = !!fullEl?.querySelector("#tpMoney");
+  const f = openSend({ kicker: "For whoever picks you up", title: "Send my flights", note: "Tap a line to leave it out or put it in. Your booking code is never in the message.", none: "No flight coming up on your calendar.", pick: "Pick at least one line.", rows, after: "", text: tripSendText });
+  if (fromTrip) f.querySelector("[data-close]").onclick = () => { closeFull(); openTrip(); };
+  return f;
+}
+// ---- jet lag (the Trip page and Today's trip card): when to get light and when to keep it dim, on the clock where you land, so your
+// sleep moves the right way. The body's lowest point is 3 hours before you usually get up; light in the 4 hours after it moves the
+// clock earlier, in the 4 hours before it later. It moves about an hour a day going east, an hour and a half going west, and two
+// nights away or fewer aren't worth moving for (CDC Yellow Book, Jet Lag Disorder; Eastman and Burgess 2009, doi 10.1016/j.jsmc.2009.02.006).
+// The days end once the lowest point is an hour inside your sleep. JetLag.kt is the same; both answer jetlag-cases.json ----
+const JET_BEDS = [22, 23, 24, 25];   // the hour you go to bed, up 8 hours later
+const jetT = (m) => { const x = ((m % 1440) + 1440) % 1440, h = Math.floor(x / 60), n = x % 60; return `${h % 12 || 12}${n ? ":" + String(n).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
+const jetSpan = (a, b) => { const x = jetT(a), y = jetT(b); return `${x.slice(-2) === y.slice(-2) ? x.slice(0, -3) : x}–${y}`; };   // "5:30–9:30 PM"
+// how far the body has to go when the new clock is [diff] minutes ahead of it: earlier (up) or later, whichever is quicker
+const jetMove = (diff) => { const d = ((diff % 1440) + 1440) % 1440; return d <= 540 ? { up: true, left: d } : { up: false, left: 1440 - d }; };
+const jetRate = (up) => up ? 60 : 90;
+// the longest part of a window (in minutes, on any day) inside [from, to], or null when it's under half an hour
+function jetIn([a, b], from, to) {
+  let best = null; for (const k of [-1440, 0, 1440]) { const x = Math.max(a + k, from), y = Math.min(b + k, to); if (y - x >= 30 && (!best || y - x > best[1] - best[0])) best = [x, y]; } return best;
+}
+// one way over: { up, left, end, rows: [{ day, name, sub }] }, or null when the body's night is inside your sleep already
+function jetWay(diff, dep, arr, zone, city, bed, now) {
+  const { up, left } = jetMove(diff), rate = jetRate(up), b = bed * 60, wake = b - 960, enough = up ? 120 : 240; if (left <= enough) return null;
+  const day0 = tpYmd(arr, zone), p = tpParts(arr, zone), land = +p.hour % 24 * 60 + +p.minute, rows = [];
+  const wins = (k, from, to) => { const low = wake - 180 + (up ? 1 : -1) * (left - rate * k), after = [low, low + 240], before = [low - 240, low]; return { light: jetIn(up ? after : before, from, to), dim: jetIn(up ? before : after, from, to) }; };
+  const parts = (w, f) => [w.light && ["light", w.light], w.dim && ["dim", w.dim]].filter(Boolean).sort((x, y) => x[1][0] - y[1][0]).map(([n, x]) => ({ t: `${n} ${f(x)}`, end: arr + (x[1] - land) * 60e3 })), all = (l) => { const t = l.map(x => x.t).join(" · "); return t && t[0].toUpperCase() + t.slice(1); };
+  if (now < dep) rows.push({ day: "", name: "The 2 nights before", sub: `To bed an hour ${up ? "earlier" : "later"} each night, if you can` });
+  const off = land - Math.round((arr - dep) / 60e3), air = parts(wins(0, off, land), ([x, y]) => x === off && y === land ? "all the way" : x === off ? `until ${jetT(y)}` : y === land ? `from ${jetT(x)}` : jetSpan(x, y));
+  if (air.length && now < arr) rows.push({ day: "air", name: `On the way (${city} time)`, sub: all(air), parts: air });
+  let end = arr;
+  for (let k = 0; left - rate * k > enough; k++) {
+    if (k === 0 && land > b - 60) continue;
+    const day = plusDay(day0, k), l = parts(wins(k, k ? wake : Math.max(wake, Math.ceil(land / 30) * 30), b), ([x, y]) => jetSpan(x, y)).map(x => ({ ...x, end: x.end + k * 864e5 })); if (!l.length) continue;
+    rows.push({ day, name: tpDay(Date.parse(day + "T12:00:00Z"), "UTC"), sub: all(l), parts: l }); end = arr + (k * 1440 + b - land) * 60e3;
+  }
+  return { up, left, end, zone, dep, arr, rows, days: Math.ceil(left / rate) };
+}
+// { say, rows, tip, today } for the way that counts now; { short: true, say } when you're there two nights or fewer; or null
+function jetPlan(T, bed = 23, now = Date.now()) {
+  if (!T) return null;
+  const H = T.homeLeg, i = H ? T.legs.indexOf(H) - 1 : T.legs.length - 1, land = T.out && i >= 0 ? T.legs[i] : null, ways = []; let behind = 0;   // behind: minutes the clock there is ahead of the body as you fly home
+  if (land) {
+    const diff = tpOffset(land.arr, T.zone) - tpOffset(land.arr, TZ), M = jetMove(diff), nights = H ? ymdDiff(tpYmd(land.arr, T.zone), tpYmd(H.dep, T.zone)) : 99;
+    if (nights <= 2) { behind = diff; if (now < H.dep && M.left > (M.up ? 120 : 240)) return { short: true, say: `${nights === 1 ? "One night" : nights ? "Two nights" : "Just the day"} in ${T.city}: too short to move your body clock. Keep to ${HOME_CITY} hours where you can.`, rows: [], tip: "", today: "" }; }
+    else { ways.push([jetWay(diff, T.leave, land.arr, T.zone, T.city, bed, now), T.city]); const rest = Math.max(0, M.left - jetRate(M.up) * nights); behind = M.up ? rest : -rest; }
+  }
+  if (H && T.home) ways.push([jetWay(tpOffset(T.home, TZ) - tpOffset(T.home, T.zone) + behind, H.dep, T.home, TZ, HOME_CITY, bed, now), HOME_CITY]);
+  const [W, city] = ways.find(([w]) => w && now < w.end) || []; if (!W) return null;
+  const h = Math.floor(W.left / 60), m = W.left % 60, day = tpYmd(now, W.zone), rows = W.rows.filter(r => r.day.length < 10 || r.day >= day);
+  const cur = now >= W.dep && now < W.arr ? rows.find(r => r.day === "air") : now >= W.arr && rows.find(r => r.day === day), left = cur ? cur.parts.filter(x => x.end > now).map(x => x.t) : [];   // Today's line: what is still ahead of you
+  return { short: false, say: `For ${city} your body has to move ${h} h${m ? ` ${m} min` : ""} ${W.up ? "earlier" : "later"}. It does about ${W.up ? "1 h" : "1½ h"} a day, so ${W.days} days or so. Light at the right time is what moves it.`, rows,
+    tip: `Go to bed at ${jetT(bed * 60)} from the first night. Naps of 30 minutes at most, coffee until ${jetT(bed * 60 - 360)}. Light outside is best; dim is lamps low or sunglasses.`, today: left.length ? `Jet lag: ${left.join(" · ")}${cur.day === "air" ? ` (${city} time)` : ""}` : "" };
+}
+// ---- where you stay, and an address big enough for a taxi driver to read (same rules as Android's Stay.kt; appcheck/fixtures/stay-cases.json) ----
+// the hotel of this trip that counts now: the last one you've checked in to that isn't over, else the next: { e, name, place } or null
+function tripStay(events, T, S, now = Date.now()) {
+  const day = tpYmd(now, T.zone), of = (v, e) => v?.date || (v?.dateTime ? tpYmd(Date.parse(v.dateTime), T.zone) : "");
+  const l = events.filter(e => /^Personal: 🏨/u.test(title(e))).map(e => ({ e, a: of(e.start), b: of(e.end) }))
+    .map(x => ({ ...x, b: x.b > plusDay(x.a) ? x.b : "9999" }))   // a single day says when you check in, not when you leave
+    .filter(x => (!S.depDay || x.a >= S.depDay) && (!S.homeDay || x.a <= S.homeDay)).sort((x, y) => x.a < y.a ? -1 : x.a > y.a ? 1 : 0);
+  const x = l.filter(x => x.a <= day && x.b >= day).at(-1) || l.find(x => x.a > day); if (!x) return null;
+  return { e: x.e, name: nice(x.e).replace(/^🏨\s*/u, "").replace(/\s+/g, " ").trim(), place: String(x.e.location || "").replace(/<[^>]*>/g, " ").trim() };
+}
+// the address in lines short enough to be big: a part each, the state with its ZIP beside the city, the name not twice
+function driverLines(name, place) {
+  const l = []; for (const p of String(place || "").split(/[,\n]/).map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean)) {
+    if (p.toLowerCase() === String(name || "").toLowerCase()) continue; if (/^[A-Z]{2}(?: \d{5}(?:-\d{4})?)?$/.test(p) && l.length) l[l.length - 1] += ", " + p; else l.push(p); }
+  return l;
+}
+// the letters of its longest word (at least 10): what the size of the letters goes by, so no word is broken
+const driverWide = (lines) => Math.max(10, ...lines.flatMap(l => l.split(" ")).map(w => w.length));
+// "take me to this address, please" where they speak it: [language, words], or null (then the address says it all)
+const DRIVE_SAY = [
+  ["de", "Bitte bringen Sie mich zu dieser Adresse.", "Europe/Vienna Europe/Berlin Europe/Zurich Europe/Vaduz Europe/Busingen"],
+  ["fr", "Conduisez-moi à cette adresse, s’il vous plaît.", "Europe/Paris Europe/Monaco"],
+  ["it", "Mi porti a questo indirizzo, per favore.", "Europe/Rome Europe/San_Marino Europe/Vatican"],
+  ["es", "Por favor, lléveme a esta dirección.", "Europe/Madrid Atlantic/Canary America/Mexico_City America/Cancun America/Mazatlan America/Tijuana America/Costa_Rica America/Panama America/Bogota America/Lima America/Santiago America/Argentina/Buenos_Aires America/Santo_Domingo America/Puerto_Rico"],
+  ["pt", "Por favor, leve-me a esta morada.", "Europe/Lisbon Atlantic/Madeira Atlantic/Azores"],
+  ["pt", "Por favor, me leve a este endereço.", "America/Sao_Paulo America/Bahia America/Fortaleza"],
+  ["nl", "Breng me alstublieft naar dit adres.", "Europe/Amsterdam"],
+  ["cs", "Odvezte mě prosím na tuto adresu.", "Europe/Prague"],
+  ["pl", "Proszę zawieźć mnie pod ten adres.", "Europe/Warsaw"],
+  ["hu", "Kérem, vigyen erre a címre.", "Europe/Budapest"],
+  ["ja", "この住所までお願いします。", "Asia/Tokyo"]];
+const driveSay = (zone) => { const x = DRIVE_SAY.find(x => x[2].split(" ").includes(zone)); return x ? [x[0], x[1]] : null; };
+// the hotel you add yourself: from the day you land (or today, once you're there) to the day you fly home
+function stayEvent(name, place, T, S, now = Date.now()) {
+  const here = tpYmd(now, T.zone), land = T.homeLeg && T.legs.indexOf(T.homeLeg) > 0 ? T.legs[T.legs.indexOf(T.homeLeg) - 1] : T.out ? T.legs.at(-1) : null;
+  const a = S.phase === "away" || !land ? here : tpYmd(land.arr, T.zone), end = T.homeLeg ? tpYmd(T.homeLeg.dep, T.zone) : "", b = end > a ? end : plusDay(a);
+  return { summary: "Personal: 🏨 " + name, description: "Added in the My Life app.", location: place, notificationLevel: "NONE", allDay: true, startTime: a + "T00:00:00", endTime: b + "T00:00:00" };
 }
 function tripCard(T, now = Date.now()) {
   if (!T) return "";
   const L = tripLines(T, EV, now), S = tripState(T, now), P = S.phase === "soon" ? packList(T, S) : null;
-  const clock = S.phase === "away" ? ` class="tp-clk"` : "", log = S.phase !== "soon" && tmLog(T, S), spent = log ? tmSum(log, S, tpYmd(now, T.zone)).card : "";
+  const clock = S.phase === "away" ? ` class="tp-clk"` : "", log = S.phase !== "soon" && tmLog(T, S), spent = log ? tmSum(log, S, tpYmd(now, T.zone)).card : "", jet = jetPlan(T, jetBed(), now)?.today;
   return `<button class="trip-cta tp-${S.phase}" data-open="trip"><span class="ic" aria-hidden="true">${S.phase === "back" ? "🏠" : "✈"}</span><span class="n"><b>${esc(L.title)}</b>`
-    + `<small${clock}>${esc(L.lines[0])}</small><small>${esc(L.lines[1])}${P ? ` · <span class="tp-pk">packed ${P.on.length} of ${P.all.length}</span>` : ""}</small>${spent ? `<small class="mny-line">${esc(spent)}</small>` : ""}</span><span class="go" aria-hidden="true">›</span></button>`;
+    + `<small${clock}>${esc(L.lines[0])}</small><small>${esc(L.lines[1])}${P ? ` · <span class="tp-pk">packed ${P.on.length} of ${P.all.length}</span>` : ""}</small>${jet ? `<small class="jet-line">${esc(jet)}</small>` : ""}${spent ? `<small class="mny-line">${esc(spent)}</small>` : ""}</span><span class="go" aria-hidden="true">›</span></button>`;
 }
+// when you go to bed, kept on this device
+const JET_KEY = "life.jet.bed", jetBed = () => { try { const v = +localStorage.getItem(JET_KEY); return JET_BEDS.includes(v) ? v : 23; } catch { return 23; } };
+function jetBox(T, now = Date.now()) {
+  const J = jetPlan(T, jetBed(), now); if (!J) return "";
+  if (J.short) return section("Jet lag", `<div class="card"><div class="when">${esc(J.say)}</div></div>`);
+  return section("Jet lag", `<div class="when">${esc(J.say)}</div><div class="card trip-tl jet-tl">${J.rows.map(r => `<div><span class="n"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></span></div>`).join("")}</div><div class="when">${esc(J.tip)}</div>`
+    + `<div class="chips jet-bed" role="group" aria-label="When you usually sleep">${JET_BEDS.map(b => `<button type="button" data-jet="${b}" aria-pressed="${b === jetBed()}">${esc(jetT(b * 60) + " – " + jetT(b * 60 + 480))}</button>`).join("")}</div>`);
+}
+// Today's flight card: what comes next with the time left, the steps, and what the desk asks for. "Checked in" stays on this device.
+const FLY_KEY = "life.fly.in", flyIn = () => { try { const v = JSON.parse(localStorage.getItem(FLY_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+const flyNow = (now = Date.now()) => flightDay(EV, now, k => flyIn().includes(k));
+function flyCard(F) {
+  if (!F) return "";
+  return `<section class="card fly" aria-label="Your flight"><div class="fly-top"><span aria-hidden="true">✈</span> ${esc(F.path)}${F.airline ? ` · ${esc(F.airline)}` : ""}</div>`
+    + `<div class="fly-say">${esc(F.say)}</div><div class="fly-wait">${F.then ? esc(F.then) + " · " : ""}<span class="until">${esc(F.wait)}</span></div>`
+    + (F.air ? `<div class="fly-bar" role="img" aria-label="${F.part}% of the way"><i style="width:${F.part}%"></i></div>` : "")
+    + `<ol class="fly-steps">${F.steps.map(s => `<li class="${s.past ? "past" : ""}${s.k === F.next ? " next" : ""}"><span class="n">${s.past && s.k === "in" ? "✓ " : ""}${esc(s.name)}</span><span class="t">${esc(s.k === "in" ? (s.past ? "" : `from ${s.time}`) : s.time)}</span></li>`).join("")}</ol>`
+    + [["", buyFly(F)], [" fly-mpc", F.mpc]].map(([c, x]) => x && `<div class="fly-tax${c}">${esc(x)}</div>`).join("")
+    + (F.code || F.place ? `<div class="fly-id">${F.code ? `<button class="l" data-fly="copy" data-code="${esc(F.code)}" aria-label="Copy the booking code ${esc(F.code)}">Booking <b>${esc(F.code)}</b> ⧉</button>` : ""}${F.place ? `<span>${esc(F.place)}</span>` : ""}</div>` : "")
+    + (F.checked || F.air ? "" : `<div class="acts">${F.url ? `<a class="fly-in" href="${esc(F.url)}" target="_blank" rel="noopener">Check in</a>` : ""}<button class="g" data-fly="in" data-key="${esc(F.key)}">Checked in ✓</button></div>`)
+    + `</section>`;
+}
+// each half minute: the time left, and the next step when its time comes
+function drawFly(now) { const c = document.querySelector("#tab-today .fly"), h = flyCard(flyNow(now)); if (c ? c.outerHTML !== h && !c.contains(document.activeElement) : h) { if (c && h) c.outerHTML = h; else if (c) c.remove(); } }
 // a "While you're away" / "First days back" row: its day, name and kind; a row whose card is on a tab lands on it
 function tripRow(e, tabOf) {
   const k = tabOf(e.id) || (isTee(e) ? "golf" : null), b = kindOf(e) === "pay" ? billAmt(e) : 0, lab = isTee(e) ? "tee time" : b ? cents(b) : SOON_LABEL[kindOf(e)] || "";
   const inner = `<span class="d">${esc(new Date(evDate(e) + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }))}</span> <span class="n">${esc(b ? billName(e) : weekName(e))}</span>${lab || k ? ` <span class="k">${esc(lab)}${k ? `<span aria-hidden="true"> ›</span>` : ""}</span>` : ""}`;
   return k ? `<button data-wk="${k}" data-ev="${esc(e.id)}">${inner}</button>` : `<div>${inner}</div>`;
+}
+function stayBox(H) {
+  const map = H && /maps/.test(evWhere(H.place)?.url || "") ? evWhere(H.place).url : "";
+  return section("Where you stay", H ? `<div class="card"><div class="t">${esc(H.name)}</div>` + (map ? `<div class="when">${esc(H.place)}</div><div class="acts"><button type="button" class="g" data-drv="${esc(H.e.id)}">Show a driver</button><a class="ev-where" href="${esc(map)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">📍</span><span>Open the map</span></a></div>`
+      : `<div class="when">There's no address on it in your calendar.</div>`) + `</div>`
+    : `<div class="card"><div class="when">Your hotel isn't on your calendar. With its address here you can show it to a taxi driver, also with no connection.</div><div class="acts"><button type="button" class="g" data-stayadd>Add your hotel</button></div></div>`);
+}
+// The address card for a taxi driver: black on white, as big as it fits, in the driver's words, and it needs no connection.
+function openDriver(e) {
+  const T = TRIP || tripNow(EV), H = T && tripStay(EV, T, tripState(T)), stay = H?.e.id === e.id, name = stay ? H.name : nice(e), fromTrip = !!fullEl?.querySelector("#tpMoney");
+  const said = T && driveSay(T.zone), lines = driverLines(name, String(e.location || "").replace(/<[^>]*>/g, " "));
+  const f = openFull(`<div class="drv" role="region" aria-label="For the driver">${said ? `<p lang="${said[0]}">${esc(said[1])}</p>` : ""}<div class="drv-a" role="heading" aria-level="1" style="--n:${driverWide(lines)}">${lines.map(l => `<div>${esc(l)}</div>`).join("")}</div><p><b>${esc(name)}</b></p></div>`);
+  f.classList.add("drv-page"); if (fromTrip) f.querySelector("[data-close]").onclick = () => { closeFull(); openTrip(); };
+  try { navigator.wakeLock?.request("screen").then(w => { if (fullEl === f) wakeLock = w; else w.release(); }, () => {}); } catch {}
+  return f;
 }
 function openTrip() {
   const now = Date.now(), T = tripNow(EV, now);
@@ -2310,8 +2613,10 @@ function openTrip() {
     + `<div class="card trip-now"><b>${esc(L.title)}</b><div class="when">${esc(L.lines[0])}</div><div class="when">${esc(L.lines[1])}</div></div>`
     + (two ? `<div class="card glance trip-clk2" role="group" aria-label="Clocks"><div><b class="tp-t" data-z="${esc(T.zone)}">${esc(tpTime(now, T.zone))}</b><small>${esc(T.city)} · ${esc(tpWd(now, T.zone))}</small></div>`
       + `<div><b class="tp-t" data-z="${esc(TZ)}">${esc(tpTime(now, TZ))}</b><small>${esc(HOME_CITY)} · ${esc(tpWd(now, TZ))}</small></div></div><div class="when tp-off">${esc(offText(T.city, tpOffset(now, T.zone) - tpOffset(now, TZ)))}</div>` : "")
+    + (S.phase === "back" || T.homeLeg && now >= T.homeLeg.dep ? "" : stayBox(tripStay(EV, T, S, now)))
     + `<div id="tpMoney"></div>`
-    + section("Flights & check-in", `<div class="card trip-tl">${tl.map(r => `<div class="${[r.done || r.past ? "past" : "", r.land ? "land" : ""].join(" ").trim()}"><span class="n"><b>${esc((r.done && !r.land ? "✓ " : "") + r.name)}</b><small>${esc(r.sub)}</small></span></div>`).join("")}</div>`)
+    + section("Flights & check-in", `<div class="card trip-tl">${tl.map(r => `<div class="${[r.done || r.past ? "past" : "", r.land ? "land" : ""].join(" ").trim()}"><span class="n"><b>${esc((r.done && !r.land ? "✓ " : "") + r.name)}</b><small>${esc(r.sub)}</small></span></div>`).join("")}</div>${tripSend(T, null, now).length ? `<div class="acts"><button class="g" data-open="tripsend">Send my flights</button></div>` : ""}`)
+    + `<div id="tpJet">${jetBox(T, now)}</div>`
     + section("While you're away", away.length ? `<div class="when tp-asum">${esc(awaySummary(away))}${S.phase === "soon" && bills.length ? ` · pay ${bills.length === 1 ? "it" : "them"} before you leave, or check ${bills.length === 1 ? "it's" : "they're"} on autopay` : ""}</div><div class="card soon week trip-away">${away.map(e => tripRow(e, tabOf)).join("")}</div>` : "",
       "", emptyMsg("Nothing on your calendar at home while you're away: no bills, return windows or appointments."))
     + (wx.length ? section(`Weather in ${T.city}`, `<div class="card soon week trip-wx">${wx.map(w => `<div><span class="d">${esc(w.d)}</span> <span class="n">${esc(w.hl)}</span> <span class="k">${esc(w.wet)}</span></div>`).join("")}</div>`) : "")
@@ -2457,7 +2762,7 @@ async function openYear(Y = recapYear(today()) ?? +today().slice(0, 4)) {
 
 // two or more overdue: how many and how late the oldest is, and one tap to move them all to tomorrow (one Undo)
 const overdueBulk = (list) => list.length < 2 ? "" : `<div class="bulk"><span>${list.length} items · oldest ${esc(lateText(Math.max(...list.map(e => -daysTo(e)))))}</span>
-  <button class="g" data-cmd="snoozeall" aria-label="Move all ${list.length} overdue items to tomorrow">All to tomorrow</button></div>`;
+  <span class="bk-b"><button class="g" data-open="sort" aria-label="Go through the ${list.length} overdue items one by one">One by one</button><button class="g" data-cmd="snoozeall" aria-label="Move all ${list.length} overdue items to tomorrow">All to tomorrow</button></span></div>`;
 // December and January: "Your 2026" at the top of Today opens the year in review
 // a long run of cards: the first n, the rest behind "Show 3 more alerts" (one more than n just shows; a button for one
 // card saves nothing). Four alerts used to stand between the brief and today's own list.
@@ -2509,6 +2814,7 @@ function renderToday() {
   $("#tab-today").innerHTML =
     glance({ alerts: alerts.length, today: reminders.length, todos: todos.reduce((k, e) => k + (String(e.description || "").match(/☐/g) || []).length, 0), overdue: overdue.length, soon: soon.length }) + nextUpLine(reminders)
     + quickBar()
+    + flyCard(flyNow())
     + tripCard(TRIP)
     + yearCta(t)
     + section("Morning brief", brief ? card(brief, { clip: "tall" }) : `<div class="empty">${esc(postLine("06:47", "Today's brief posts at", "No brief has posted yet today."))}</div>`)
@@ -2719,6 +3025,7 @@ const TABS = { today: renderToday, ski: renderSki, bets: renderBets, pool: rende
 let tab = "today";
 function renderAll() {
   for (const [k, f] of Object.entries(TABS)) { try { f(); } catch (e) { $("#tab-" + k).innerHTML = `<div class="card err">Couldn't show this tab: ${esc(e.message)}</div>`; } }
+  if (SORT) sortDraw();   // "One by one" is open: the item just dealt with (or brought back by Undo)
 }
 
 // ============ daily sessions (same plans your scheduled tasks use) ============
@@ -3315,7 +3622,7 @@ function openBetTools() {
   const f = openFull(`<div class="kicker">Bet math</div><div class="big">Calculators</div>${Object.keys(CALCS).map(k => calcCard(k)).join("")}`);
   wireCalcs(f);
 }
-const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip, money: openMoney, free: openFree, timer: openTimer, load: openLoad, copyday: openCopyDay, waiting: openWaiting };
+const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip, tripsend: openTripSend, money: openMoney, free: openFree, timer: openTimer, load: openLoad, sort: openSort, copyday: openCopyDay, waiting: openWaiting };
 
 // ============ quick add: "dentist tue 3pm", "pay rent $1850 on the 1st" → the right calendar event ============
 // The words are read here, on the page: a day and a time put it straight on your calendar (no wait for the Pocket
@@ -3710,21 +4017,28 @@ const MS_DATES = [
   ["iso", "\\b(\\d{4})-(\\d{2})-(\\d{2})\\b"],
   ["num", "(?<![\\d/.$-])(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?(?![\\d/%])"],
   ["num", "(?<![\\d/.$-])(\\d{1,2})-(\\d{1,2})-(\\d{4}|\\d{2})(?![\\d-])"],
+  ["eu", "(?<![\\d/.$-])(\\d{1,2})\\.\\s?(\\d{1,2})\\.\\s?(\\d{4}|\\d{2})(?![\\d.])"],   // 28.12.2026
+  ["de", "(?<![\\d/.$-])(\\d{1,2})\\.\\s?(jan|jän|feb|mär|apr|mai|jun|jul|aug|sep|okt|nov|dez)[a-zä]{0,6}\\b\\.?(?:\\s+(\\d{4})\\b(?!:))?"],   // 31. Dezember 2026
   ["rel", "\\b(today|tonight|tomorrow)\\b"],
   ["wd", `\\b(?:(next|this)\\s+)?(${MS_WDS})(?:day)?\\b\\.?`],
 ];
+const MS_DE = ["jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez"];
 const MS_NOT = /\b(?:by|before|until|till|expires?|expired|placed|ordered|cancel(?:led|ed)?|deadline|sent|dob|birth|born|received|as of|purchased|written|since|updated)\b[^.\n]{0,14}$/i;
 // "moved from Jan 5 to Jan 8", "it was January 6": the old day
 const MS_OLD = /\b(?:(?:moved|changed|rescheduled|switched)\b[^.\n]*\bfrom|was|were|originally|previously|last|previous)\b[^.\n]{0,14}$/i;
-const MS_EVE = /\b(?:tonight|evening|dinner|supper|drinks|happy hour|movies?|concert|show|poker|party|night)\b/i, MS_MORN = /\b(?:breakfast|morning|sunrise|airport)\b/i;
+const MS_EVE = /\b(?:tonight|evening|dinner|supper|drinks|happy hour|movies?|concert|show|poker|party|night|gig|theat(?:er|re)|opera|ballet)\b/i, MS_MORN = /\b(?:breakfast|morning|sunrise|airport)\b/i;
 const MS_TIME = "(?<![\\d:/$.])(\\d{1,2})(?::(\\d{2}))?\\s*(?:([ap])\\.?\\s?m\\b\\.?)?(?:\\s*(?:-|–|—|to|until|till)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*(?:([ap])\\.?\\s?m\\b\\.?)?)?(?![\\d:/%])|\\b(noon)\\b";
 const MS_EARLY = /\b(?:arrive|arrival|arriving|check[\s-]?in|doors?|open(?:s|ing)?|closes?|office hours|hours|boarding|get here|be here|registration|call(?: us)?|reply)\b[^.\n]{0,24}$/i;
+const MS_START = /\b(?:show(?:time)?|starts?|begins?|kick-?off|face-?off|curtain)\b[^.\n]{0,12}$/i;   // "Doors 7 PM  Show 8 PM": the show
 const MS_KIND = "appointment|appt|visit|consultation|consult|check-?up|exam|meeting|interview|video call|phone call|session|reservation|booking|table|tee time|class|lesson|ride|showing|closing|inspection|service|installation|repair|pickup|pick-up|delivery|haircut|massage|cleaning|tour|event|ceremony|party|concert|flight|rental";
 const MS_AT = /^(?:reservation|booking|table|tee time|class|lesson|party|event|concert|tour)$/i;
 const MS_STOP = new Set("your an a the upcoming next confirmed scheduled have has of for this is new our about regarding to confirm confirming remind reminder you're you with on in and at from we're looking forward my its it's was been booked following see attend keep that any other video phone".split(" "));
 const MS_NAME = "(?:(?:Dr|Mr|Mrs|Ms|St)\\.?\\s+)?[A-Z][\\w'’&-]*\\.?(?:\\s+(?:(?:of|the|and|&|de|la)\\s+)?[A-Z][\\w'’&-]*)*";
 const MS_STREET = "St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Ln|Lane|Way|Ct|Court|Pl|Place|Pkwy|Parkway|Hwy|Highway|Cir|Circle|Ter|Terrace|Loop|Trail|Trl|Plaza|Sq|Square|Broadway";
-const MS_ADDR = `(?<![\\d:/.$#-])\\d{1,6}\\s+(?:(?!(?:AM|PM)\\b)[A-Z0-9][\\w.'-]*\\s+){0,5}(?:${MS_STREET})\\b\\.?(?:,?\\s*(?:#\\s*|(?:Suite|Ste|Unit|Apt|Floor|Fl)\\b\\.?\\s*)[\\w-]+)?(?:,?\\s+[A-Z][A-Za-z.]+(?:\\s[A-Z][A-Za-z.]+){0,2},?\\s+[A-Z]{2}\\b(?:\\s+\\d{5}(?:-\\d{4})?)?)?`;
+const MS_ADDR = `(?<![\\d:/.$#-])\\d{1,6} +(?:(?!(?:AM|PM)\\b)[A-Z0-9][\\w.'-]* +){0,5}(?:${MS_STREET})\\b\\.?(?:,?\\s*(?:#\\s*|(?:Suite|Ste|Unit|Apt|Floor|Fl)\\b\\.?\\s*)[\\w-]+)?(?:,?\\s+[A-Z][A-Za-z.]+(?:\\s[A-Z][A-Za-z.]+){0,2},?\\s+[A-Z]{2}\\b(?:\\s+\\d{5}(?:-\\d{4})?)?)?`;
+// the number after the street: "Beispielgasse 7, 1010 Wien"
+const MS_ADDR_EU = "[A-ZÄÖÜ][A-Za-zÄÖÜäöüß.-]*(?:gasse|straße|strasse|str\\.|platz|allee|gürtel|markt|kai|ring|weg) \\d{1,4}[a-z]?(?:[/-]\\d{1,4})*(?:,? +\\d{4,5} +[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+)?";
+const MS_TRAIN = /^([^\n\d]{2,30}?(?:Hbf|Bahnhof|Bhf|Station))\.? ?(?:-|–|—|→|>|to|nach) ?([^\n\d]{2,30})$/m;
 const MS_LINK = /https?:\/\/[^\s<>"]+/gi;
 const MS_MEET = /https?:\/\/[^\s<>"]*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com)[^\s<>"]*/i;
 const msPad = (n) => String(n).padStart(2, "0");
@@ -3744,6 +4058,8 @@ function msDates(s, now) {
     else if (kind === "dm") day = m[3] ? msYmd(+m[3], mon(m[2]), +m[1]) : near(mon(m[2]), +m[1]);
     else if (kind === "iso") day = msYmd(+m[1], +m[2], +m[3]);
     else if (kind === "num") day = +m[1] > 12 ? null : m[3] ? msYmd(year(m[3]), +m[1], +m[2]) : near(+m[1], +m[2]);
+    else if (kind === "eu") day = msYmd(year(m[3]), +m[2], +m[1]);
+    else if (kind === "de") { const k = MS_DE.indexOf(m[2].slice(0, 3).toLowerCase().replace("jän", "jan")) + 1; day = m[3] ? msYmd(+m[3], k, +m[1]) : near(k, +m[1]); }
     else if (kind === "rel") day = /tomorrow/i.test(m[1]) ? msPlus(t, 1) : t;
     else { abs = false; if (/^(?:sat|sun|mon|wed|fri)$/i.test(m[0].trim()) && !/^[A-Z]/.test(m[0].trim())) continue;   // "sat down", "sun" in small letters
       const by = out.find(x => x.abs && ((x.i >= end && x.i - end <= 4) || (i >= x.end && i - x.end <= 3)));
@@ -3760,12 +4076,12 @@ const MS_SHIFT = { E: -120, C: -60, M: 0, P: 60 };
 // every time of day in it: { i, end, hm, mins, early, home, days }; a bare number isn't one ("Room 12") unless "at" comes
 // before it. home: it said its zone, and days is how far that moved it past midnight
 function msTimes(s, dates) {
-  const out = [], eve = MS_EVE.test(s), morn = !eve && MS_MORN.test(s);
+  const out = [], eve = MS_EVE.test(s), game = /\bgame\b/i.test(s), morn = !eve && MS_MORN.test(s);
   for (const m of s.matchAll(new RegExp(MS_TIME, "gi"))) {
     const i = m.index; let end = i + m[0].length;
     if (dates.some(x => i < x.end && end > x.i)) continue;
     if (/\b(?:was|originally|previously|instead of)\s*(?:at\s*)?$/i.test(s.slice(Math.max(0, i - 20), i))) continue;
-    const early = MS_EARLY.test(s.slice(Math.max(0, i - 45), i));
+    const early = MS_EARLY.test(s.slice(Math.max(0, i - 45), i)) && !MS_START.test(s.slice(Math.max(0, i - 24), i));
     if (m[7]) { out.push({ i, end, hm: "12:00", mins: 0, early }); continue; }
     let [, h1, m1, a1, h2, m2, a2] = m; h1 = +h1; const mi1 = +(m1 || 0); if (mi1 > 59) continue;
     if (h2 && !a1 && !a2 && !(m1 && m2)) h2 = null;                      // "2-3" alone, "4 to 6 people"
@@ -3773,7 +4089,7 @@ function msTimes(s, dates) {
     if (!a1 && !(h2 && a2) && !m1 && !said) continue;
     if (!a1 && !m1 && said && (h1 < 1 || h1 > 12 || /^\s*(?:[A-Z][a-z]+\s|th\b|st\b|nd\b|rd\b|%|people|minutes?|mins?|hours?|[ENSW]\b)/.test(s.slice(end, end + 12)))) continue;   // "at 12 Main St"
     if (h1 > 23 || (a1 && (h1 < 1 || h1 > 12))) continue;
-    const usual = (h) => h === 12 ? "p" : h > 4 && h < 12 && eve ? "p" : h > 3 && h < 7 && morn ? "a" : h < 7 ? "p" : "a", min = (h, mi, a) => a ? (h % 12 + (/p/i.test(a) ? 12 : 0)) * 60 + mi : h * 60 + mi;
+    const usual = (h) => /^0\d/.test(m[1]) ? "" : h === 12 ? "p" : h > 4 && h < 12 && eve || h > 4 && h < 9 && game ? "p" : h > 3 && h < 7 && morn ? "a" : h < 7 ? "p" : "a", min = (h, mi, a) => a ? (h % 12 + (/p/i.test(a) ? 12 : 0)) * 60 + mi : h * 60 + mi;
     let x, y = null;
     if (h2) { h2 = +h2; const mi2 = +(m2 || 0); if (h2 > 23 || mi2 > 59) continue;
       if (a2) { y = min(h2, mi2, a2); x = a1 ? min(h1, mi1, a1) : h1 > 12 ? h1 * 60 + mi1 : min(h1, mi1, a2); if (!a1 && x >= y && h1 <= 12) x = min(h1, mi1, /p/i.test(a2) ? "a" : "p"); }
@@ -3813,6 +4129,8 @@ function msFrom(s) {
   }
   return "";
 }
+const MS_CHAT = /^Chat with ([A-Z][\w'’.-]*(?: [A-Z][\w'’.-]*){0,2}|\+?[\d ().-]{7,18}):\n([\s\S]+)$/, MS_KINDS = new RegExp(`\\b(?:${MS_KIND})\\b`, "i");
+const MS_MEAL = /^(?:breakfast|brunch|lunch|dinner|supper|coffee|drinks?|beers?|happy hour)\b/i, MS_HOLE = /\s+(?:is|are|at|on|from)(?:\s+(?:at|on|from))*\s*,\s.*$/i;   // "The game is on Sunday at 7:30, my place": The game
 const MS_LABEL = /\b(?:id|time|date|day|when|where|what|topic|location|address|event|subject|order|venue|total|name|number|next|visit|appointment|meeting|appt|note|details)$/i;
 const MS_GENERIC = /^(?:(?:upcoming |your )?(?:appointment|booking|reservation|order|event|visit|trip|interview|meeting|flight)?\s*(?:reminder|confirmation|confirmed|notification|details|update)?|\(?no subject\)?|hi|hello)$/i;
 // what it's about, in a few words
@@ -3837,24 +4155,29 @@ function msWhat(s, lines, subject, from, spans, at) {
     return msCut(["pay", from || (/\brent\b/i.test(s) ? "rent" : /\bpremium\b/i.test(s) ? "premium" : /\binvoice\b/i.test(s) ? "invoice" : "bill"), amt ? "$" + amt[1] : ""].filter(Boolean).join(" "));
   }
   if (/\b(?:package|parcel|shipment|order|delivery)\b/i.test(s) && /\b(?:arriv(?:e|es|ing)|deliver(?:ed|y|ing)?|out for)\b/i.test(s) && !/\b(?:appointment|reservation)\b/i.test(s)) return msCut("delivery" + (from ? " from " + from : ""));
+  const code = s.match(/\b[Ff](?:light|LIGHT)[ ]+(?:confirmation:? |number |no\.? |#)?([A-Z][A-Z0-9][ ]?\d{1,4})\b/); if (code) return "flight " + code[1];
+  const train = s.match(MS_TRAIN); if (train) return msCut(`train ${tidy(train[1])} to ${tidy(train[2])}`);
   // "a dental cleaning appointment with Dr. Smith", "reservation for 4 at Sushi Den"
   const [a, b] = msSentence(s, at), kinds = [...s.matchAll(new RegExp(`((?:[\\w'’-]+[ ]+){0,3})\\b(${MS_KIND})\\b`, "gi"))], near = (m) => m.index >= a && m.index < b;
   for (const m of [...kinds.filter(near), ...kinds.filter(m => !near(m))]) {
     const words = []; for (const w of m[1].trim().split(/\s+/).reverse()) { if (!w || MS_STOP.has(w.toLowerCase()) || /^\d+$/.test(w)) break; words.unshift(w); }
     const kind = m[2].toLowerCase().replace(/^appt$/, "appointment"), after = s.slice(m.index + m[0].length).split(/[\n!?]/)[0].slice(0, 90);
-    const code = kind === "flight" && after.match(/^\s+(?:confirmation:? |number |no\.? |#)?([A-Z][A-Z0-9]\s?\d{1,4})\b/); if (code) return "flight " + code[1];
     const party = after.match(/^\s+for\s+(\d{1,2}|two|three|four|five|six|eight|ten)\b(?!\s*(?:min|hour|hr|:|am|pm|\/))/i);
     const g = after.match(new RegExp(`^(?:\\s+(?!with\\b)(?:[ap]\\.m\\.|[\\w,:'’/()-]+)){0,14}?\\s+(with|at)\\s+(${MS_NAME})`)), k = lines.findIndex(l => l.includes(m[0].trim())), under = lines[k + 1] || "";
-    const name = g ? msName(g[2]) : k >= 0 && new RegExp(`^${MS_NAME}$`).test(under) && /\s/.test(under) && !/,/.test(under) ? msName(under) : "";
+    const name = g ? msName(g[2]) : k >= 0 && new RegExp(`^${MS_NAME}(?: an? ${MS_NAME})?$`).test(under) && /\s/.test(under) && !/,/.test(under) ? msName(under) : "";
     const what = [...words, kind, party ? "for " + party[1] : ""].filter(Boolean).join(" ");
     if (name) return msCut(`${what} ${g ? g[1] : "at"} ${name}`);
     if (from) return msCut(new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(what) ? what : `${what} ${MS_AT.test(kind) ? "at" : "with"} ${from}`);
+    // a card or a page with who it is on top: "Sample Family Dental / Your next appointment"
+    const top = !words.length && !party && lines.length > 2 && !lines[0].includes(m[0].trim()) && new RegExp(`^${MS_NAME}$`).test(lines[0]) && /\s/.test(lines[0]) && !MS_LABEL.test(lines[0]) && !MS_GENERIC.test(lines[0]) && bare(lines[0]) === lines[0] ? msName(lines[0]) : "";
+    if (top) return msCut(`${what} ${MS_AT.test(kind) ? "at" : "with"} ${top}`);
     if (words.length || party || /\byour\b/i.test(m[1]) || lines.length === 1) return msCut(what);
   }
-  const first = tidy(bare(lines[0] || ""));
-  if (lines.length > 1 && first.length >= 3 && first.length <= 60 && !/^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))\b/i.test(first) && !/[.!?]$/.test(lines[0])) return first;
+  const head1 = lines.length > 2 && /^.{1,30}!$/.test(lines[0]) ? lines[1] : lines[0] || "";   // "You're invited!" says nothing yet
+  const first = tidy(bare(head1));
+  if (lines.length > 1 && first.length >= 3 && first.length <= 60 && !/^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))\b/i.test(first) && !/[.!?]$/.test(head1) && !/\?\s*$/.test(s.slice(a, b + 1))) return first;   // a question is a friend's words, under their name
   // a friend's words: the sentence with the day in it, without the small talk
-  let x = tidy(bare(s.slice(a, b)));
+  let x = tidy(bare(s.slice(a, b))); x = x.replace(MS_HOLE, "") || x;
   x = x.replace(new RegExp(`^(?:(?:[Rr]eminder|[Mm]essage|[Nn]otice) )?[Ff]rom ${MS_NAME}\\s*:\\s*`), "");   // "Reminder from Mile High Vet: Bella is due…"
   const head = x.match(/^([^:.!?]{3,40}):\s/); if (head && /\S\s+\S/.test(head[1])) x = head[1];   // "Jury duty: you must report…"
   if (/^(?:doors?|open|show|starts?|when|date|time|see you|be there|meet)?$/i.test(x)) x = tidy(bare(s.slice(b))) || x;   // "Doors at 7pm, Jan 15. Mission Ballroom"
@@ -3865,11 +4188,19 @@ function msWhat(s, lines, subject, from, spans, at) {
 // time null when it names none; home: by the clock at home), or null when there's nothing in it to add. box: the line for the quick add box.
 function readMessage(text, now, subject = "") {
   const s = String(text || "").replace(/\r\n?/g, "\n").replace(/[\u00a0\u202f\u2009]/g, " ").replace(/[\u200b-\u200f\ufeff]/g, "").replace(/’/g, "'").replace(/\bw\/\s*(?=\S)/gi, "with ").replace(/(?:\b(?:at|around)\s+)?\b(\d{1,2}(?::\d{2})?)\s?-?ish\b/gi, "at $1").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 6000);
+  // a chat's screenshot, under the name of who it is with: "Dinner with Sam"; a practice says who the visit is with
+  const chat = s.match(MS_CHAT); if (chat) {
+    const [, who, said] = chat, person = /^[A-Za-z]/.test(who);
+    if (person && MS_KINDS.test(said)) return readMessage(who + ":\n" + said, now);
+    const r = readMessage(said, now); if (!r || !person || !MS_MEAL.test(r.what) || / with /i.test(r.what)) return r;
+    const what = r.what + " with " + who.split(" ")[0], box = r.box.replace(r.what, () => what), q = r.day && parseQuick(box, now);
+    return !r.day || (q && q.what === what && q.day === r.day && q.time === r.time) ? { ...r, what, box } : r;
+  }
   const sub = String(subject || "").replace(/’/g, "'").trim(), all = s || sub; if (!/[a-z]/i.test(all)) return null;
   const links = all.match(MS_LINK) || [], read = all.replace(MS_LINK, m => " ".repeat(m.length)), lines = all.split("\n").map(l => l.trim()).filter(l => l && !/^https?:\S+$/i.test(l));
   let dates = msDates(read, now), times = msTimes(read, dates);
   // the day: with a time beside it, not past, not a deadline
-  const label = read.match(/(?:^|(?<=[.!?] ))(?:location|loc|where|address|venue|place)\s*:\s*(\S.*)$/im), addr = read.match(new RegExp(MS_ADDR));
+  const label = read.match(/(?:^|(?<=[.!?] ))(?:location|loc|where|address|venue|place)\s*:\s*(\S.*)$/im), addr = read.match(new RegExp(MS_ADDR)) || read.match(new RegExp(MS_ADDR_EU));
   if (addr) { const a = addr.index, b = a + addr[0].length; times = times.filter(x => x.end <= a || x.i >= b); dates = dates.filter(x => x.end <= a || x.i >= b); }
   const start = times.filter(x => !x.early), use = start.length ? start : times;
   const pick = (d, k) => { const next = dates[k + 1]?.i ?? Infinity, prev = dates[k - 1]?.end ?? 0;
@@ -3893,8 +4224,8 @@ function readMessage(text, now, subject = "") {
   if (time && !mins) { const m = read.match(/(?:\b(?:duration|length|lasts?|for|takes?)\b\s*:?|\()\s*(?:about |approximately |up to )?(\d{1,3})[ -]?(min(?:ute)?s?|hours?|hrs?)\b(?!\s*(?:early|before|prior|late|notice))/i);
     if (m) { const k = +m[1] * (/^h/i.test(m[2]) ? 60 : 1); if (k > 0 && k < 1440) mins = k; } }
   const from = msFrom(all), spans = [...dates, ...times, ...(addr ? [{ i: addr.index, end: addr.index + addr[0].length }] : [])].sort((a, b) => a.i - b.i);
-  const hotel = stay && best && read.match(new RegExp(`\\b(?:at|to)\\s+((?:The\\s+)?${MS_NAME})`)), inn = hotel ? msName(hotel[1]) : "";
-  let what = stay && best ? "check in" + (inn || from ? " at " + (inn || from) : "") : msWhat(all, lines, sub, from, spans, best ? best.d.i : time ? time.i || 0 : 0);
+  const hotel = stay && best && read.match(new RegExp(`\\b(?:at|to)\\s+((?:The\\s+)?${MS_NAME})`)), inn = hotel ? msName(hotel[1]) : stay && !from ? lines.find(l => /\b(?:Hotel|Inn|Suites|Resort|Hostel|Apartments?|Pension|Lodge|Motel)\b/.test(l) && new RegExp(`^${MS_NAME}$`).test(l)) || "" : "";
+  let what = stay && best ? (inn || from ? "check in at " + (inn || from) : "hotel check-in") : msWhat(all, lines, sub, from, spans, best ? best.d.i : time ? time.i || 0 : 0);
   if (!what || !/[a-z]/i.test(what)) what = from ? "appointment with " + from : day ? "appointment" : "";
   if (!what) return null;
   what = what.charAt(0).toUpperCase() + what.slice(1);
@@ -3905,11 +4236,12 @@ function readMessage(text, now, subject = "") {
   const home = !!time && (!!time.home || /,\s*(?:CO|Colorado)\b/.test(place));
   if (!day) return { what, day: null, time: null, mins: 0, place, home, box: what + (links.length && !meet ? " " + links[0] : "") };
   // the line for the box, checked by reading it back: words in the name that would change the day or time come out
+  // ("turning 6 Jan 23" would be the 6th: a comma keeps them apart)
   const M = new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).replace(",", "");
   const when = M + (time ? ` ${qaTime(time.hm)}` + (mins ? ` for ${mins} min` : "") : "");
-  for (const w of [what, what.replace(/[\d:;.@/]+/g, " ").replace(/\s+/g, " ").trim(), from ? "Appointment with " + from.replace(/[\d:;.@/]+/g, "") : "", "Appointment"]) {
+  for (const w of [what, what.replace(/^The (.)/, (_, c) => c.toUpperCase()), what.replace(/[\d:;.@/]+/g, " ").replace(/\s+/g, " ").trim(), from ? "Appointment with " + from.replace(/[\d:;.@/]+/g, "") : "", "Appointment"]) {
     if (!w) continue;
-    const box = `${w} ${when}`, q = parseQuick(box, now), one = splitQuick(box);
+    const box = `${w}${/ \d{1,2}$/.test(w) ? "," : ""} ${when}`, q = parseQuick(box, now), one = splitQuick(box);
     if (one.length === 1 && one[0] === box && q && q.what === w && q.day === day && q.time === (time ? time.hm : null) && !q.repeat && (q.mins || 0) === mins) return { what: w, day, time: time ? time.hm : null, mins, place, home, box };
   }
   return null;
@@ -3935,14 +4267,17 @@ function qaEvent(q, msg = null) {
 // The card shows up at once; Undo deletes it (or, where the page may not delete, drops it).
 const qaSaid = (q) => `Added “${short(qaCap(q.what))}” – ${[(q.away ? q.away.day : qaDay(q.day, today())).replace(/^To(day|morrow)$/, "to$1"), q.away ? q.away.time : q.time ? qaSpan(q) : "", qaRepeat(q.repeat, today())].filter(Boolean).join(", ")}`;
 async function addQuick(q, msg = null) {
-  const args = qaEvent(q, msg);
-  if (navigator.onLine === false) return obAdd([obOp("add", [obId()], qaSaid(q), { body: args })], qaSaid(q) + ".");
+  return addEvent(qaEvent(q, msg), qaSaid(q));
+}
+// a new event as create_event takes it, and what the toast says; wait: until it's on the screen
+async function addEvent(args, said, wait = false) {
+  if (navigator.onLine === false) return obAdd([obOp("add", [obId()], said, { body: args })], said + ".");
   if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
   let made;
   try { made = await payload(mcp.callTool(CAL, "create_event", args)); } catch (e) { toast(writeErr(e)); return false; }
   const id = (made?.event || made)?.id;
-  toast(qaSaid(q) + ".", id ? { label: "Undo", fn: () => unAdd(id, args) } : null);
-  await mcp.invalidate(CAL).catch(() => {}); reload(true);
+  toast(said + ".", id ? { label: "Undo", fn: () => unAdd(id, args) } : null);
+  await mcp.invalidate(CAL).catch(() => {}); const on = reload(true); if (wait) await on;
   return true;
 }
 // take one back: delete it, or (where the page may not delete) mark it dropped; false when neither worked
@@ -4050,6 +4385,20 @@ document.addEventListener("submit", async (e) => {
 });
 let qaRec = null;
 // Two things at once: move the softer one, or say it is fine
+// the address card for a driver, and the hotel you add yourself
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest?.("[data-drv],[data-stayadd]"); if (!b) return;
+  if (b.dataset.drv) { const e = EV.find(e => e.id === b.dataset.drv) || REG[b.dataset.drv]; if (e) openDriver(e); return; }
+  const v = await confirmSheet({ heading: "Add your hotel", fields: [{ label: "Name", required: true, ph: "Hotel or whose place" }, { label: "Address", required: true, ph: "Street and number, city" }], ok: "Add", note: `It goes on your calendar from ${TRIP && tripState(TRIP).phase === "away" ? "today" : "the day you land"} to the day you fly home.` });
+  const T = v && tripNow(EV); if (!T) return; const name = v[0].trim(), page = !!fullEl?.querySelector("#tpMoney");
+  if (await addEvent(stayEvent(name, v[1].trim(), T, tripState(T)), `Added ${name}`, true) !== false && page && fullEl?.querySelector("#tpMoney")) openTrip();
+});
+// when you go to bed: the jet lag plan goes by it
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest?.("[data-jet]"), T = b && tripNow(EV), box = b?.closest("#tpJet"); if (!T || !box) return;
+  try { localStorage.setItem(JET_KEY, b.dataset.jet); } catch {}
+  box.innerHTML = jetBox(T); box.querySelector(`[data-jet="${b.dataset.jet}"]`)?.focus(); renderAll();
+});
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-clash],[data-clashok]"); if (!b) return;
   if (b.dataset.clashok) { try { localStorage.setItem("clashOk", JSON.stringify([...clashOk(), b.dataset.clashok].slice(-60))); } catch {}
@@ -4853,31 +5202,81 @@ const reRx = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // matched words in <mark>, the rest escaped
 const markUp = (text, words) => { if (!words.length) return esc(text); const rx = new RegExp(`(${words.map(reRx).join("|")})`, "ig");
   return String(text).split(rx).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join(""); };
+// ---- a slip of the thumb in the search box ----
+// "dentsit" finds the dentist when nothing is spelled that way. Same rules as Android's Typo.kt; both are held to
+// appcheck/fixtures/typo-cases.json.
+// how many slips make a into b (a letter missing, extra, wrong, or two swapped), 9 when it's more than max
+function slips(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return 9;
+  let p2 = [], p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const c = [i];
+    for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1); }
+    p2 = p; p = c; }
+  return p[b.length] > max ? 9 : p[b.length];
+}
+// the word of vocab that w was meant to be, or "": one slip, two from 8 letters on, never under 4 letters; the first letter
+// itself is only wrong in words of 6 letters or more. With part, w (5 letters or more) may also be the start
+// of a word still being typed.
+function nearWord(w, vocab, part) {
+  if (w.length < 4 || /[^\p{L}]/u.test(w)) return "";
+  const max = w.length >= 8 ? 2 : 1; let best = "", least = 9;
+  for (const x of vocab) {
+    if (x.length < 3 || x[0] !== w[0] && x[1] !== w[0] && x[0] !== w[1] && !(w.length > 5 && x[1] === w[1])) continue;
+    let n = 2 * slips(w, x, max);
+    if (part && w.length > 4 && x.length > w.length) for (let k = w.length - 1; k <= w.length + 1; k++) n = Math.min(n, 2 * slips(w, x.slice(0, k), 1) + 1);
+    if (n < least) { least = n; best = x; }
+  }
+  return best;
+}
+// q with each word no vocab word holds put right where one is near, or "" when there's nothing to put right
+function mendWords(q, vocab, part) {
+  const out = fold(q).trim().split(/\s+/).map(w => vocab.some(x => x.includes(w)) ? w : nearWord(w, vocab, part) || w).join(" ");
+  return out === fold(q).trim().split(/\s+/).join(" ") ? "" : out;
+}
+const wordsOf = (s) => fold(s).split(/[^\p{L}]+/u).filter(w => w.length > 2);
+// the words a question is made of
+const ASK_WORDS = "when where what which many much often long last next week month year today tonight tomorrow yesterday weekend morning afternoon evening night free busy open available monday tuesday wednesday thursday friday saturday sunday january february march april june july august september october november december birthday appointment flight bills time have does calendar between before after until".split(" ");
 const hitDay = (e) => { const n = daysTo(e); if (n === 0) return "Today"; if (n === 1) return "Tmrw"; if (n === -1) return "Yest";
   const d = new Date(evDate(e) + "T12:00:00"); return Math.abs(n) < 7 ? d.toLocaleDateString(undefined, { weekday: "short" }) : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+// what a thing is, whatever it's called: "flight" and "bills" find them too, from 4 letters on
+const KIND_WORDS = { pay: "bills payments", ret: "returns", travel: "trips travel", appt: "appointments", renewal: "renewals subscriptions", expires: "expires expiration", upkeep: "upkeep maintenance" };
+const kindWords = (e) => { const t = title(e); return ((KIND_WORDS[kindOf(e)] || "") + (/^Personal: ✈/.test(t) ? " flights" : /^Personal: 🏨/.test(t) ? " hotels" : isTee(e) ? " golf" : "")).split(" ").filter(Boolean); };
+// everything a search looks through: [event, "log" | "watch" | "queued" | undefined]
+const searched = () => [...EV.map(e => [e]), ...Object.values(LOGS).map(e => [e, "log"]), ...[...WATCH.price, ...WATCH.show].map(e => [e, "watch"]), ...NOTES.map(e => [e, "queued"])];
+const searchName = (e, how) => how === "queued" ? cap1(String(e.summary || "").replace(/^Claude:?\s*(personal\s*)?/i, "")) : nice(e);
+// what q was meant to say, when nothing is spelled that way: { q, hits }, or null
+function mendSearch(q) {
+  const all = searched(), m = mendWords(q, [...new Set([...all.flatMap(([e, how]) => wordsOf(searchName(e, how))), ...all.flatMap(([e]) => kindWords(e)), ...all.flatMap(([e]) => wordsOf(plainLines(e.description).join(" ")))])], true);
+  const hits = m && searchAll(m); return hits?.length ? { q: m, hits } : null;
+}
+// a question with a word off by one: { q, ans }, or null when that gives no sure answer either
+function mendAsk(q) {
+  const m = mendWords(q, [...new Set([...ASK_WORDS, ...searched().flatMap(([e, how]) => wordsOf(searchName(e, how)))])], false), ans = m && askNow(m);
+  return ans && !ans.unsure ? { q: m, ans } : null;
+}
 // q → null (too short) or [{ e, group, name, kind, day, snip, inTitle }], best first within each group
 function searchAll(q) {
   const words = fold(q).split(/\s+/).filter(Boolean); if (fold(q).trim().length < 2) return null;
   const t = today(), seen = new Set(), out = [];
   const add = (e, how) => {
     if (!e?.id || seen.has(e.id)) return; seen.add(e.id);
-    const name = how === "queued" ? cap1(String(e.summary || "").replace(/^Claude:?\s*(personal\s*)?/i, "")) : nice(e);
-    const lines = plainLines(e.description), ft = fold(name), all = ft + "\n" + fold(lines.join("\n"));
-    if (!words.every(w => all.includes(w))) return;
+    const name = searchName(e, how), lines = plainLines(e.description), ft = fold(name), all = ft + "\n" + fold(lines.join("\n")), is = kindWords(e);
+    if (!words.every(w => all.includes(w) || w.length > 3 && is.some(x => x.startsWith(w)))) return;
     const k = how || kindOf(e), inTitle = words.every(w => ft.includes(w));
-    const group = how || k === "log" ? 2 : isDone(e) || evDate(e) < t ? 1 : 0;
+    const group = how || k === "log" ? 2 : isDone(e) || (evDate(e) < t && evLastDay(e) < t) ? 1 : 0, on = !group && evDate(e) < t;   // on: a stay that goes on is today's, not over
     // a line of the event's text that shows why it matched (when the title alone doesn't)
     const isLog = how === "log" || k === "log", rest = words.filter(w => !ft.includes(w));
     const line = rest.length ? (isLog ? [...lines].reverse() : lines).find(l => rest.some(w => fold(l).includes(w))) || "" : "";   // a log: its newest entry
     let snip = line.replace(/^\s*[-•*☐☑]\s*/, "").trim();
     if (snip.length > 110) { const at = Math.max(0, fold(snip).indexOf(rest.find(w => fold(snip).includes(w)) || "") - 40); snip = (at ? "…" : "") + snip.slice(at, at + 108).trim() + (at + 108 < snip.length ? "…" : ""); }
     if (isLog) HITS[e.id] = lines.filter(l => words.some(w => fold(l).includes(w))).reverse().slice(0, 12);
-    out.push({ e, group, name, kind: how === "queued" ? "queued" : how === "watch" ? "watch" : KIND_LABEL[k] || "", day: group === 2 && how !== "queued" ? "" : hitDay(e), snip, inTitle, done: isDone(e) });
+    out.push({ e, group, name, kind: how === "queued" ? "queued" : how === "watch" ? "watch" : KIND_LABEL[k] || "", day: group === 2 && how !== "queued" ? "" : on ? "Today" : hitDay(e), snip, inTitle, done: isDone(e) });
   };
-  EV.forEach(e => add(e)); Object.values(LOGS).forEach(e => add(e, "log")); [...WATCH.price, ...WATCH.show].forEach(e => add(e, "watch")); NOTES.forEach(e => add(e, "queued"));
+  searched().forEach(([e, how]) => add(e, how));
   return out.sort((a, b) => a.group - b.group || b.inTitle - a.inTitle || (a.group === 0 ? evStart(a.e) - evStart(b.e) : a.group === 1 ? evStart(b.e) - evStart(a.e) : a.name.localeCompare(b.name)));
 }
-let foundAll = false;
+let foundAll = false, FOUND_FOR = "";   // the words the list on screen is for: what was typed, or what was meant
 const FOUND_SHOW = 10;
 // what the question is answered from: what's loaded here, and what "Look further" found for this very question
 let ASK_FAR = null;   // { q, events, a, b }
@@ -4893,7 +5292,7 @@ async function askFar(q, m) {
 const ASK_TRY = ["Am I free Friday?", "What's on this weekend?", "When do I fly home?", "When did I last change the filter?", "What bills are due next week?"];
 function answerCard(r) {
   if (!r) return "";
-  if (r.unsure) return `<div class="ans"><div class="when">I can't answer that one from your calendar. Try one like:</div><div class="ans-try">${ASK_TRY.map(q => `<button type="button" data-ask-try="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>`;
+  if (r.unsure) return `<div class="ans"><div class="when">No answer to that yet. Say a bit more, or try one like:</div><div class="ans-try">${ASK_TRY.map(q => `<button type="button" data-ask-try="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>`;
   const row = (x) => { const inner = `<span class="d">${esc(x.d)}</span><span class="n">${esc(x.n)}</span>${x.x || x.done ? `<span class="k">${x.done ? "✓ " : ""}${esc(x.x)}</span>` : ""}`; const e = x.id && [...EV, ...Object.values(LOGS), ...PAYM, ...(ASK_FAR?.events || [])].find(e => e.id === x.id); if (e) REG[x.id] = e;
     return e ? `<button type="button" class="hit${x.done ? " done" : ""}" data-hit="${esc(x.id)}" aria-expanded="false">${inner}</button>` : `<div class="hit">${inner}</div>`; };
   const back = r.more && r.more.b < hereToday();
@@ -4902,13 +5301,16 @@ function answerCard(r) {
     + (r.url || r.more ? `<div class="acts">${r.url ? `<a class="ev-where" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">${/maps/.test(r.url) ? "📍" : "🔗"}</span><span>${/maps/.test(r.url) ? "Open the map" : "Join the call"}</span></a>` : ""}${r.more ? `<button type="button" class="g" data-ask-far>${r.more.only ? "Look there" : back ? "Look further back" : "Look further ahead"}</button>` : ""}</div>` : "") + `</div>`;
 }
 function showFound(q) {
-  const box = $("#found"), hits = searchAll(q), ans = hits && askNow(q), said = ans && !ans.unsure;
+  const box = $("#found"); let hits = searchAll(q), ans = hits && askNow(q), meant = "";
+  if (hits && !hits.length && (!ans || ans.unsure)) {   // nothing spelled that way: what was meant, and it says so
+    const a = mendAsk(q), f = a ? null : mendSearch(q); if (a) { ans = a.ans; meant = a.q; } else if (f) { hits = f.hits; ans = null; meant = f.q; } }
+  const said = ans && !ans.unsure; FOUND_FOR = meant || q;
   box.classList.toggle("hide", !hits); $("#sugs").classList.toggle("hide", !!hits);
   if (!hits) { box.innerHTML = ""; foundAll = false; ASK_FAR = null; return; }
-  const words = String(q).trim().split(/\s+/).filter(w => w.length > 1), shown = foundAll ? hits : hits.slice(0, FOUND_SHOW);
+  const words = String(meant || q).trim().split(/\s+/).filter(w => w.length > 1), shown = foundAll ? hits : hits.slice(0, FOUND_SHOW);
   const canAsk = !$("#askCard").classList.contains("searchonly");
   let g = -1;
-  box.innerHTML = (ans && (said || !hits.length) ? answerCard(ans) : "") + `<div class="found-h">${ans && !hits.length ? "<span></span>" : hits.length ? `${hits.length} match${hits.length === 1 ? "" : "es"}` : `Nothing on your calendar matches “${esc(q.trim())}”.`}${canAsk ? ` <button type="button" class="l" data-ask-found>Ask Claude ›</button>` : ""}</div>`
+  box.innerHTML = (meant ? `<div class="found-m" role="status">Nothing says “${esc(q.trim())}”. ${ans ? "Answering" : "Showing"} “${esc(meant)}”.</div>` : "") + (ans && (said || !hits.length) ? answerCard(ans) : "") + `<div class="found-h">${ans && !hits.length ? "<span></span>" : hits.length ? `${hits.length} match${hits.length === 1 ? "" : "es"}` : `Nothing on your calendar matches “${esc(q.trim())}”.`}${canAsk ? ` <button type="button" class="l" data-ask-found>Ask Claude ›</button>` : ""}</div>`
     + shown.map(h => { REG[h.e.id] = h.e;
       const head = h.group !== g ? `<div class="found-g">${FOUND_GROUPS[g = h.group]}</div>` : "";
       return head + `<button type="button" class="hit${h.done ? " done" : ""}" data-hit="${esc(h.e.id)}" aria-expanded="false"><span class="d">${esc(h.day)}</span><span class="n">${markUp(h.name, words)}${h.snip ? `<small>${markUp(h.snip, words)}</small>` : ""}</span>${h.kind ? `<span class="k">${esc(h.kind)}${h.done ? " ✓" : ""}</span>` : ""}</button>`; }).join("")
@@ -4931,7 +5333,7 @@ function openHit(b) {
   if (k && landOn(k, id)) return;
   // a log, or nothing on any tab shows it (done, a queued command): open it right under the result
   const open = b.nextElementSibling?.classList.contains("hit-open");
-  const words = String($("#askIn").value).trim().split(/\s+/).filter(w => w.length > 1);
+  const words = FOUND_FOR.trim().split(/\s+/).filter(w => w.length > 1);
   // a log opens to its matching entries, newest first; anything else to its whole card (with its buttons)
   const body = lines?.length ? `<div class="card"><div class="t">${esc(nice(REG[id]))}</div><ul class="hit-lines">${lines.map(l => `<li>${markUp(l, words)}</li>`).join("")}</ul></div>` : card(REG[id], { clip: "tall" });
   if (open) b.nextElementSibling.remove(); else b.insertAdjacentHTML("afterend", `<div class="hit-open">${body}</div>`);
@@ -4943,8 +5345,8 @@ $("#found").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.hit) openHit(b);
   else if (b.dataset.askTry) { $("#askIn").value = b.dataset.askTry; showFound(b.dataset.askTry); }
-  else if (b.hasAttribute("data-ask-far")) { const q = $("#askIn").value, r = askNow(q); if (!r?.more || !mcp) return; b.disabled = true; b.textContent = "Looking…";
-    askFar(q, r.more).then(() => { if ($("#askIn").value === q) showFound(q); }, (e) => { toast(calErr(e)); if ($("#askIn").value === q) showFound(q); }); }
+  else if (b.hasAttribute("data-ask-far")) { const q = $("#askIn").value, m = FOUND_FOR, r = askNow(m); if (!r?.more || !mcp) return; b.disabled = true; b.textContent = "Looking…";
+    askFar(m, r.more).then(() => { if ($("#askIn").value === q) showFound(q); }, (e) => { toast(calErr(e)); if ($("#askIn").value === q) showFound(q); }); }
   else if (b.hasAttribute("data-found-all")) { foundAll = true; showFound($("#askIn").value); }
   else if (b.hasAttribute("data-ask-found")) { const q = $("#askIn").value; showFound(""); ask(q); }
 });
@@ -5057,10 +5459,10 @@ document.addEventListener("keydown", (e) => {
 const GO = [
   ["today", "Today", "home tab agenda"], ["ski", "Ski", "tab workout powder snow"], ["bets", "Sports", "tab bets picks slate lesson"],
   ["pool", "Pool", "tab practice drill"], ["golf", "Golf", "tab tee times course"], ["life", "Admin", "tab bills returns appointments"],
-  ["week", "Your week", "next 7 days calendar upcoming"], ["year", "Year in review", "recap stats"], ["trip", "Your trip", "flights travel packing vacation"], ["money", "Trip money", "spending spent expense budget euros dollars currency convert exchange rate cost"], ["free", "Send my free times", "availability share open slots meet"], ["load", "Daily limit", "workload busy hours full capacity"], ["copyday", "Copy a day", "duplicate repeat template"], ["timer", "Focus timer", "pomodoro countdown stopwatch"],
+  ["week", "Your week", "next 7 days calendar upcoming"], ["year", "Year in review", "recap stats"], ["trip", "Your trip", "flights travel packing vacation jet lag"], ["money", "Trip money", "spending spent expense budget euros dollars currency convert exchange rate cost"], ["free", "Send my free times", "availability share open slots meet"], ["load", "Daily limit", "workload busy hours full capacity"], ["copyday", "Copy a day", "duplicate repeat template"], ["timer", "Focus timer", "pomodoro countdown stopwatch"],
   ["add", "Add a reminder", "new task todo bill appointment quick"], ["refresh", "Refresh", "reload sync update"],
-  ["snoozeall", "Move overdue to tomorrow", "snooze overdue catch up"], ["price", "Watch an item's price", "deal drop sale"],
-  ["flight", "Watch a flight", "airfare fare plane"], ["show", "Watch for a show", "concert tickets comedian game"],
+  ["snoozeall", "Move overdue to tomorrow", "snooze overdue catch up"], ["sort", "Go through overdue", "one by one sort out clean up backlog pile"], ["price", "Watch an item's price", "deal drop sale"],
+  ["flight", "Watch a flight", "airfare fare plane"], ["tripsend", "Send my flights", "pick up pickup ride landing itinerary family"], ["show", "Watch for a show", "concert tickets comedian game"],
   ["yearly", "Add a birthday", "anniversary yearly date"], ["expires", "Track an expiration", "passport license renew"],
   ["pooldone", "Log a pool session", "played practice"], ["settings", "Settings", "theme options preferences"]];
 const goWords = (s) => fold(s).replace(/['’]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -5070,7 +5472,10 @@ const goShort = (w, x) => { if (w[0] !== x[0]) return false; let j = 1; for (let
 // one of the other words, 2 when it's a short form of a word of the name; lowest total first, then in the list's order.
 // Nothing for an empty box.
 function goMatch(q) {
-  const ws = goWords(q); if (!ws.length) return [];
+  const ws = goWords(q); if (!ws.length) return []; const l = goMatched(ws); if (l.length) return l;
+  const all = [...new Set([...GO.flatMap(g => goWords(g[1])), ...GO.flatMap(g => goWords(g[2]))])], m = mendWords(ws.join(" "), all, true); return m ? goMatched(m.split(" ")) : [];   // "setitngs"
+}
+function goMatched(ws) {
   return GO.map(([id, name, more], i) => { const nw = goWords(name), mw = goWords(more); let s = 0;
     for (const w of ws) { if (nw.some(x => x.startsWith(w))) continue; if (mw.some(x => x.startsWith(w))) { s += 1; continue; }
       if (nw.some(x => goShort(w, x))) { s += 2; continue; } return null; }
@@ -5351,6 +5756,13 @@ window.addEventListener("focus", () => maybeReload(60e3));
 window.addEventListener("pageshow", () => maybeReload(60e3));
 window.addEventListener("online", () => { freshLine(); maybeReload(0); });
 window.addEventListener("offline", freshLine);
+// the flight card's buttons: copy the booking code, "Checked in"
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest?.("[data-fly]"); if (!b) return;
+  if (b.dataset.fly === "copy") { try { await navigator.clipboard.writeText(b.dataset.code); toast("Copied."); } catch { toast(b.dataset.code); } return; }
+  const put = (on) => { try { localStorage.setItem(FLY_KEY, JSON.stringify([...flyIn().filter(k => k !== b.dataset.key), ...(on ? [b.dataset.key] : [])].slice(-6))); } catch {} renderAll(); };
+  put(true); toast("Checked in.", { label: "Undo", fn: () => put(false) });
+});
 setInterval(() => { maybeReload(5 * 60e3); freshLine(); tickNow(); }, 60e3);
 $("#refresh").onclick = () => reload(true);
 $("#netbar").addEventListener("click", (e) => { if (e.target.closest("[data-retry]")) reload(true); });
