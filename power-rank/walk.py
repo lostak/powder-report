@@ -64,6 +64,25 @@ g.shot("scores")
 if g.keyboard():
     g.back()
 g.ok(total() == "28", f"the grand total is 9 + 4 + 7 + 8 = 28 ({total()})")
+
+# ---- a score that is already there: a tap selects it, typing replaces it, and Android's Cut / Copy bar stays off the column names
+def bar():
+    """The width of the widest small window over the app: the bar is wide, the two handles of a selection are not."""
+    return max([int(w) for w in re.findall(r"PopupWindow:(?:(?!\n  Window #)[\s\S])*?mAttrs=\{\(-?\d+,-?\d+\)\((\d+)x", sh("dumpsys window windows"))] or [0])
+
+
+b = [n for n in fields() if n["y2"] > n["y1"]]; wide = int(re.search(r"(\d+)x\d+", sh("wm size").strip().splitlines()[-1])[1]) / 3
+g.tap(b[0], 5); at = typing(); w = bar(); g.shot("score-tapped")
+g.ok(at and at["text"].startswith("9") and w < wide, f"no Cut / Copy bar over a tapped score ({w} px)")
+g.type("5", 1); g.ok(total() == "24", f"typing replaces the score: 24 ({total()})")
+g.tap(b[0], 3); g.type("9", 1); g.ok(total() == "28", f"and back to 28 ({total()})")
+if g.keyboard():
+    g.back()
+
+# ---- closed by Android while another app is in front: the scores are there again
+sh("input keyevent 3"); time.sleep(4); sh("am kill " + g.p); time.sleep(2)
+g.ok(not sh("pidof " + g.p).strip(), "Android has closed the app"); g.open(8)
+g.ok(g.wait("Best pizza", 30) and total() == "28", f"kept after Android closed it in the background ({total()})")
 g.ok(g.find("1st Lena, 15"), "Lena leads with 15")
 g.press("Standings", wait=2); g.look(); print("standings:", g.words()); g.shot("standings")
 g.ok(all(g.find(x) for x in ("1Lena15", "2Marco13", "1Marco9", "2Lena7", "1Lena8", "2Marco4")), "the standings: overall, by taste, by price")
