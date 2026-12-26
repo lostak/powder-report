@@ -136,6 +136,14 @@
   .trip-tl small{color:var(--mute);font-size:12.5px} .trip-tl .land b{font-weight:400} .trip-tl .past{opacity:.55}
   .tp-asum{margin:0 4px 2px}
   .trip-pack{padding:4px 14px} .trip-pack .tp-del{flex:none;padding:4px 8px;color:var(--mute)}
+  .mny{padding:14px} .mny-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap} .mny-top b{font:900 36px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums} .mny-top span{color:var(--mute);font-size:13.5px}
+  .mny-bar{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden;margin:10px 0 6px} .mny-bar i{display:block;height:100%;border-radius:4px;background:var(--good)} .mny-bar.over i{background:var(--acc)}
+  .mny-cats{margin-top:10px} .mny-cats>div{display:flex;align-items:center;gap:10px;height:28px;font-size:13.5px} .mny-cats .n{flex:0 0 84px} .mny-cats .b{flex:1;min-width:0} .mny-cats .b i{display:block;height:8px;border-radius:4px;background:var(--gold)} .mny-cats .k{flex:none;min-width:52px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+  .mny-cv{display:flex;align-items:center;gap:10px;margin:14px 0 6px} .mny-cv label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:48px} .mny-cv label span{color:var(--mute);font-weight:600;font-size:15px}
+  .mny-cv input{flex:1;min-width:0;width:100%;margin:0;padding:10px 0;border:0;background:none;color:var(--ink);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums} .mny-cv label:focus-within{outline:2px solid var(--acc);outline-offset:1px} .mny-cv input:focus{outline:0}
+  .mny .acts{margin-top:12px}
+  .mny-rows{margin-top:10px} .mny-rows>div{display:flex;align-items:center;gap:10px;height:48px;border-top:1px solid var(--line)} .mny-rows .d{flex:0 0 48px;color:var(--acc);font-size:13px;font-weight:600} .mny-rows .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14.5px} .mny-rows .k{flex:none;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums} .mny-rows .tp-del{flex:none;min-width:44px;min-height:44px;padding:0;color:var(--mute)}
+  .trip-cta .mny-line{color:var(--ink)}
   .tp-pkh{display:flex;align-items:center;gap:8px}
   .yr-cta{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--gold,var(--acc))}
   .yr-cta .n{flex:1;min-width:0} .yr-cta b{display:block;font:800 19px/1.1 var(--disp,"Barlow Condensed"),sans-serif;text-transform:uppercase;letter-spacing:.4px}
@@ -284,6 +292,7 @@
   .tr-more i{width:4px;height:4px;border-radius:50%;background:currentColor;box-shadow:-7px 0 0 currentColor,7px 0 0 currentColor}
   .tr-more:hover,.tr-more[aria-expanded="true"]{color:var(--ink);background:var(--panel2)!important}
   .trow .tr-det{padding:2px 16px 14px 56px;border-top:1px dashed var(--line)}
+  .ev-where{display:flex;gap:8px;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--acc,var(--ink));text-decoration:none;overflow-wrap:anywhere}
   .trow .tr-full{font-weight:600;font-size:15px;margin-top:10px;overflow-wrap:anywhere}
   .trow .tr-det .desc{margin-top:8px}
   .trow.open{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
@@ -357,6 +366,8 @@
   .qa-row{display:flex;gap:8px}
   .qa-row input{flex:1;min-width:0}
   .qa-prev{margin:8px 4px 0;font-size:13px;font-weight:600;color:var(--acc,var(--ink));line-height:1.35;white-space:pre-line}
+  .qa-msg{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin:4px 4px 0;font-size:12.5px;color:var(--mute);line-height:1.35}
+  .qa-msg button.l{min-height:44px;padding:0}
   .qa-mic{flex:0 0 auto;min-width:44px;padding:0 10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
   .qa-mic.on{background:var(--bad,#c0392b);color:#2a0d0d;border-color:transparent;animation:qaPulse 1.2s ease-in-out infinite}
   @keyframes qaPulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--bad,#c0392b) 25%,transparent)}}
@@ -380,6 +391,13 @@
   .found .hit[aria-expanded="true"]{border-bottom:0}
   .found mark{background:color-mix(in srgb,var(--gold,var(--warn)) 38%,transparent);color:inherit;border-radius:3px;padding:0 1px}
   .found>button.l{margin-top:4px}
+  .ans{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;background:var(--panel2);padding:12px 12px 10px;margin:4px 0 10px}
+  .ans-h{font-size:21px;line-height:1.2;font-weight:800;color:var(--ink);text-wrap:balance}
+  .ans-l{font-size:14.5px;color:var(--ink);margin-top:4px}
+  .ans .when{margin-top:4px}
+  .ans-r{margin-top:8px;border-top:1px solid var(--line)}
+  .ans .hit{height:48px} .ans .hit:last-child{border-bottom:0} .ans .hit .d{flex:0 0 5.6em}
+  .ans .acts{margin-top:8px} .ans-try{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .ans-try button{background:var(--panel);color:var(--acc);font-size:13px;padding:8px 11px;border-radius:99px}
   .found-f{font-size:11.5px;color:var(--mute);margin:8px 4px 0}
   .hit-open .card{margin:4px 0 10px}
   .hit-lines{margin:8px 0 0;padding-left:18px;font-size:13.5px}
@@ -400,7 +418,7 @@
   <div id="setup" class="card hide"></div>
 
   <div class="card ask" id="askCard">
-    <form id="askForm" role="search"><input id="askIn" type="search" placeholder="Search, or ask Claude…" aria-label="Search your calendar, or ask Claude" aria-controls="found" autocomplete="off"><button id="askGo">Ask</button></form>
+    <form id="askForm" role="search"><input id="askIn" type="search" placeholder="Search or ask: am I free Friday?" aria-label="Search or ask your calendar" aria-controls="found" autocomplete="off"><button id="askGo">Ask</button></form>
     <div id="found" class="found hide"></div>
     <div class="sugs" id="sugs"></div>
     <p id="answer" class="hide"></p>
@@ -614,18 +632,19 @@ async function listAll(q, start, end, maxPages = 3, refresh = false) {
 }
 const LOG_BACK = 1825;
 const LOG_TITLES = ["Personal: pool log", "Personal: ski workout log", "Personal: betting lesson log", "Personal: picks log",
-  "Price watch: Broncos & Avs tickets (log)", "Personal: billers log", "Personal: car log", "Personal: ski season log", "Personal: WhoStarts log"];
+  "Price watch: Broncos & Avs tickets (log)", "Personal: billers log", "Personal: car log", "Personal: ski season log", "Personal: WhoStarts log", "Personal: trip money log"];
 async function loadAll(refresh = false) {
   // a log is one event that keeps its first day while its text grows, so the look for them goes back years, not one: at 365
   // days the logs begun in November 2026 would have gone missing in November 2027
   const yr = localISO(addDays(-LOG_BACK)), tmr = localISO(addDays(1));
   const logQ = (q) => listAll(q, yr, tmr, 3, refresh).catch(() => []);
   const m0 = today().slice(0, 8) + "01", m1 = plusDay(m0, 32).slice(0, 8) + "01";   // this month, for "Bills this month"
-  const [main, l1, l2, l3, l4, l5, l6, l7, l8, l9, pw, sw, notes, arch, paym] = await Promise.all([
+  const [main, l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, pw, sw, notes, arch, paym] = await Promise.all([
     listAll("Personal", localISO(addDays(-14)), localISO(addDays(31)), 3, refresh),
     logQ("POOL-LOG"), logQ("SKI-LOG"), logQ("BET-LOG"), logQ("PICKS-LOG"), logQ("TICKET-WATCH-LOG"), logQ("BILLERS-LOG"),
     logQ("car log"), logQ("WhoStarts log"),
     logQ("BET-LESSON"),   // the lesson log says only this: found by "BET-LOG" alone it was lost after 14 days, and Tonight's lesson went back to 1
+    logQ("TRIP-MONEY-LOG"),
     logQ("PRICE-WATCH"), logQ("SHOW-WATCH"),
     listAll("Claude", localISO(addDays(-2)), localISO(addDays(7)), 1, refresh).catch(() => []),
     logQ("PICKS-ARCHIVE"),   // older picks/slips moved out of the picks log (Google cuts descriptions off at ~8,192 chars)
@@ -634,7 +653,7 @@ async function loadAll(refresh = false) {
   ARCHIVES = arch.filter(e => /^Personal: picks archive/.test(e.summary || ""));
   EV = oneOfEach(main.filter(e => /^(✅\s*)?Personal/.test(e.summary || "")));
   LOGS = {};
-  for (const e of [...l1, ...l2, ...l3, ...l4, ...l5, ...l6, ...l7, ...l8, ...l9, ...main]) {
+  for (const e of [...l1, ...l2, ...l3, ...l4, ...l5, ...l6, ...l7, ...l8, ...l9, ...l10, ...main]) {
     const t = title(e); if (LOG_TITLES.includes(t) && (!LOGS[t] || evStart(e) > evStart(LOGS[t]))) LOGS[t] = e;
   }
   WATCH.price = pw.filter(e => /^(✅\s*)?Price watch:/.test(e.summary || "") && /PRICE-WATCH/.test(e.description || "") && !/\(log\)$/.test(e.summary));
@@ -989,7 +1008,7 @@ function card(e, { acts = [], clip = true, todo = false, pills = "" } = {}) {
   }
   REG[e.id] = e;
   const there = awayAt(e);   // away on a trip: the time there too
-  return `<div class="card" data-ev="${esc(e.id)}">${pills}<div class="t">${esc(nice(e))}</div><div class="when">${esc(fmtWhen(e) + (there ? " · " + there : ""))}</div>${body}
+  return `<div class="card" data-ev="${esc(e.id)}">${pills}<div class="t">${esc(nice(e))}</div><div class="when">${esc(fmtWhen(e) + (there ? " · " + there : ""))}</div>${whereLine(e)}${body}
     ${acts.length ? `<div class="acts">${acts.map(a => `<button class="${a.cls || "g"}" data-act="${a.act}" data-id="${e.id}" ${a.arg ? `data-arg="${esc(a.arg)}"` : ""}${a.aria ? ` aria-label="${esc(a.aria)}"` : ""}>${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`;
 }
 const REG = {};
@@ -1117,6 +1136,18 @@ const swipeAt = (w) => Math.min(120, Math.max(72, w * 0.28));
 const swipeAct = (dx, w) => dx >= swipeAt(w) ? "check" : dx <= -swipeAt(w) ? "snooze" : null;
 // the row's time: today's things just their time (and how long), "All day"; anything else (overdue, a trip that began
 // earlier) its day too
+// ---- where it is: the calendar's own location, a tap away (same rules as Android's Message.kt; appcheck/fixtures/message-cases.json) ----
+// { short: for the row, say: the link's words, url } or null. A call's link joins it, an address opens the map; words that
+// are neither ("Microsoft Teams Meeting", "Phone") are only shown.
+function evWhere(loc) {
+  const s = String(loc || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(); if (!s) return null;
+  const link = s.match(MS_MEET) || s.match(/https?:\/\/[^\s<>"]+/i);
+  if (link) { const call = MS_MEET.test(link[0]); return { short: call ? "Video call" : "Link", say: call ? "Join the call" : "Open the link", url: link[0].replace(/[),.;]+$/, "") }; }
+  const name = msCut(s.split(/,|\n/)[0], 28);
+  if (/^(?:microsoft teams|teams|zoom|google meet|webex|phone|online|virtual|remote|tbd|tba|n\/a)\b/i.test(s)) return { short: name, say: s, url: "" };
+  return { short: name, say: s, url: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(s) };
+}
+const whereLine = (e) => { const w = evWhere(e.location); return !w ? "" : w.url ? `<a class="ev-where" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">${/^(?:Join the call|Open the link)$/.test(w.say) ? "🔗" : "📍"}</span><span>${esc(w.say)}</span></a>` : `<div class="when">${esc(w.say)}</div>`; };
 const rowDay = (e) => new Date(evDay(e) + "T12:00:00Z").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const rowHome = (e) => e.start?.date ? "" : homeTime(+evStart(e));   // on a trip: what its time is in Denver
 const rowWhen = (e, t = hereToday()) => { const by = evDay(e) < t && deadlineOf(e); if (by) return `${kindOf(e) === "ret" ? "Last day " : ""}${rowDay({ start: { date: by } })}`;
@@ -1136,15 +1167,15 @@ function todayRow(e, { late = "" } = {}) {
   REG[e.id] = e;
   const A = rowActs(e), N = rowNames(e), open = ROW_OPEN.has(e.id), pay = A.check.act === "paid";
   const d = fmtDesc(e.description), notes = d && d !== '<div class="rich"></div>', det = "rd" + Math.random().toString(36).slice(2, 9);
-  const when = rowWhen(e), full = rowFull(e), id = esc(e.id);
+  const when = rowWhen(e), full = rowFull(e), id = esc(e.id), where = evWhere(e.location);
   return `<div class="card trow${open ? " open" : ""}" data-ev="${id}">`
     + `<div class="tr-swipe" aria-hidden="true"><span class="tr-sd">${pay ? "Paid" : "Done"}</span><span class="tr-st">Tomorrow</span></div>`
     + `<div class="tr-line"><button class="tr-chk${pay ? " pay" : ""}" data-act="${A.check.act}" data-id="${id}" aria-label="${esc(N.check)}"><i>${pay ? "<b>$</b>" : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>'}</i></button>`
-    + `<button class="tr-main" data-row="${id}" aria-expanded="${open}" aria-controls="${det}"><span class="t tr-t">${esc(nice(e))}</span><span class="tr-w">${late ? late + " · " : ""}${esc(when)}${notes ? '<span class="tr-has"> · Notes</span>' : ""}</span></button>`
+    + `<button class="tr-main" data-row="${id}" aria-expanded="${open}" aria-controls="${det}"><span class="t tr-t">${esc(nice(e))}</span><span class="tr-w">${late ? late + " · " : ""}${esc(when)}${where ? " · " + esc(where.short) : ""}${notes ? '<span class="tr-has"> · Notes</span>' : ""}</span></button>`
     + `<button class="tr-tm" data-act="${A.quick.act}" data-id="${id}" aria-label="${esc(N.quick)}"><span>${esc(A.quick.label)}</span></button>`
     + `<button class="tr-more" data-rmenu="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(N.more)}"><i aria-hidden="true"></i></button></div>`
-    + `<div class="tr-det" id="${det}"${open ? "" : " hidden"}><div class="tr-full">${esc(nice(e))}</div><div class="when">${esc(full)}</div>`
-    + (notes ? `<div class="desc">${d}</div>` : `<div class="when tr-none">No notes on this one.</div>`) + `</div></div>`;
+    + `<div class="tr-det" id="${det}"${open ? "" : " hidden"}><div class="tr-full">${esc(nice(e))}</div><div class="when">${esc(full)}</div>${whereLine(e)}`
+    + (notes ? `<div class="desc">${d}</div>` : where ? "" : `<div class="when tr-none">No notes on this one.</div>`) + `</div></div>`;
 }
 // a tap on the row: its notes open (or close) in place
 function toggleRow(b) {
@@ -1613,7 +1644,7 @@ const copyRows = (events, d, to) => { const on = new Set(events.filter(e => cove
 const copyNotes = (s) => String(s || "").split("\n").filter(l => !/^DONE \d{4}-\d\d-\d\d\b/.test(l)).map(l => l.replace(/☑(.*?)( – done \d{4}-\d\d-\d\d)?$/, "☐$1")).join("\n").trim();
 // a copy, in create_event's words: the same clock time (sameTimeOn) and length on day `to`, or all day
 function copyEvent(e, to) {
-  const out = { summary: title(e), description: copyNotes(e.description) || "Copied in the My Life app.", notificationLevel: "NONE" };
+  const out = { summary: title(e), description: copyNotes(e.description) || "Copied in the My Life app.", ...(e.location ? { location: e.location } : {}), notificationLevel: "NONE" };
   if (e.start?.date) return { ...out, allDay: true, startTime: to + "T00:00:00", endTime: plusDay(to) + "T00:00:00" };
   const s0 = evStart(e), s = new Date(sameTimeOn(e, to)), len = Math.max(0, (Date.parse(e.end?.dateTime || "") || +s0) - s0);
   return { ...out, startTime: calTime(s), endTime: calTime(new Date(+s + len)) };
@@ -1826,12 +1857,231 @@ const packList = (T, S) => { const s = packState(T), all = [...packDefaults(T, S
 let TRIP = null, AWAY = null;   // the trip on Today, and the same while you're away (timed cards add the time there)
 // a timed card's time there while you're away ("11:55 PM Vienna", after its Denver time), else ""
 const awayAt = (e) => AWAY && e?.start?.dateTime && tpOffset(+evStart(e), AWAY.zone) !== tpOffset(+evStart(e), TZ) ? thereAt(+evStart(e), AWAY) : "";
+// ---- trip money: what things cost in dollars, what the trip has cost so far and what's left. Same rules as Android's Money.kt; ----
+// ---- both are held to appcheck/fixtures/money-cases.json ----
+// Kept in one calendar event per trip, "Personal: trip money log", so the phone and this page share it:
+//   FOR: 2026-12-19 Vienna   BUDGET: 2000   RATE: EUR 1.0695 2026-12-24   and one line per thing:
+//   2026-12-26: EUR 45 food = $48.13 Dinner        (its dollars are fixed when it's logged)
+const TM_TITLE = "Personal: trip money log", TM_MARK = "TRIP-MONEY-LOG", TM_MAX = 7800;   // Google cuts a description off at about 8,192
+// The European Central Bank's reference rates: how much one euro buys. The phone reads the new ones each day and writes the
+// one it used into the log, so this page has it too; these are for when neither has anything newer.
+const TM_RATES = { day: "2026-12-24", per: { EUR: 1, USD: 1.0695, JPY: 173.21, CZK: 24.493, DKK: 7.4748, GBP: 0.83718, HUF: 365.58, PLN: 4.4243, RON: 5.3489, SEK: 11.238, CHF: 0.9249, ISK: 135.8,
+  NOK: 10.664, TRY: 55.1905, AUD: 1.6412, BRL: 6.0418, CAD: 1.5362, CNY: 7.1433, HKD: 8.3825, IDR: 19709.66, ILS: 3.5323, INR: 99.3505, KRW: 1427.52, MXN: 21.322, MYR: 4.4481, NZD: 1.9855, PHP: 68.56, SGD: 1.3894, THB: 36.267, ZAR: 18.9841 } };
+const TM_SIGN = { "€": "EUR", "£": "GBP", "¥": "JPY", "₹": "INR", "₩": "KRW", "₪": "ILS", "₱": "PHP", "฿": "THB", "₺": "TRY", "$": "USD" };
+const TM_WORD = { euro: "EUR", euros: "EUR", eur: "EUR", pound: "GBP", pounds: "GBP", quid: "GBP", gbp: "GBP", yen: "JPY", jpy: "JPY", franc: "CHF", francs: "CHF", chf: "CHF", "kč": "CZK", koruna: "CZK", korunas: "CZK", czk: "CZK",
+  forint: "HUF", forints: "HUF", ft: "HUF", huf: "HUF", "zł": "PLN", zloty: "PLN", zlotys: "PLN", pln: "PLN", leu: "RON", lei: "RON", lira: "TRY", liras: "TRY", tl: "TRY", krona: "SEK", kronor: "SEK", sek: "SEK", nok: "NOK", dkk: "DKK", isk: "ISK",
+  kr: "KR", krone: "KR", kroner: "KR", peso: "PESO", pesos: "PESO", aud: "AUD", cad: "CAD", nzd: "NZD", hkd: "HKD", sgd: "SGD", mxn: "MXN", php: "PHP", rupee: "INR", rupees: "INR", inr: "INR", won: "KRW", krw: "KRW", shekel: "ILS", shekels: "ILS", ils: "ILS", nis: "ILS",
+  baht: "THB", thb: "THB", rand: "ZAR", zar: "ZAR", yuan: "CNY", rmb: "CNY", cny: "CNY", reais: "BRL", brl: "BRL", rupiah: "IDR", idr: "IDR", ringgit: "MYR", myr: "MYR", usd: "USD", dollar: "USD", dollars: "USD", bucks: "USD" };
+const TM_SHOW = Object.fromEntries(Object.entries(TM_SIGN).map(([s, c]) => [c, s])), TM_WHOLE = ["JPY", "KRW", "HUF", "ISK", "IDR"];
+const TM_EURO = "Vienna Berlin Paris Rome Madrid Amsterdam Brussels Dublin Lisbon Athens Helsinki Luxembourg Bratislava Ljubljana Zagreb Tallinn Riga Vilnius Malta Monaco Vatican San_Marino Andorra Podgorica Busingen Sofia".split(" ");
+const TM_ZONE = { "Europe/London": "GBP", "Europe/Belfast": "GBP", "Europe/Zurich": "CHF", "Europe/Vaduz": "CHF", "Europe/Prague": "CZK", "Europe/Copenhagen": "DKK", "Europe/Budapest": "HUF", "Europe/Warsaw": "PLN", "Europe/Bucharest": "RON", "Europe/Stockholm": "SEK",
+  "Europe/Oslo": "NOK", "Atlantic/Reykjavik": "ISK", "Europe/Istanbul": "TRY", "Asia/Nicosia": "EUR", "Atlantic/Canary": "EUR", "Atlantic/Madeira": "EUR", "Atlantic/Azores": "EUR", "America/Sao_Paulo": "BRL", "America/Toronto": "CAD", "America/Vancouver": "CAD",
+  "America/Edmonton": "CAD", "America/Winnipeg": "CAD", "America/Halifax": "CAD", "Asia/Shanghai": "CNY", "Asia/Hong_Kong": "HKD", "Asia/Jakarta": "IDR", "Asia/Makassar": "IDR", "Asia/Jerusalem": "ILS", "Asia/Kolkata": "INR", "Asia/Calcutta": "INR", "Asia/Seoul": "KRW",
+  "America/Mexico_City": "MXN", "America/Cancun": "MXN", "America/Mazatlan": "MXN", "America/Tijuana": "MXN", "America/Monterrey": "MXN", "Asia/Kuala_Lumpur": "MYR", "Pacific/Auckland": "NZD", "Asia/Manila": "PHP", "Asia/Singapore": "SGD", "Asia/Bangkok": "THB",
+  "Africa/Johannesburg": "ZAR", "Asia/Tokyo": "JPY" };
+// what they pay with where the trip goes; "USD" at home, "" where the rates have nothing for it
+const tmCur = (zone) => DOMESTIC_TZ.test(zone) ? "USD" : TM_ZONE[zone] || (zone.startsWith("Australia/") ? "AUD" : zone.startsWith("Europe/") && TM_EURO.includes(zone.slice(7)) ? "EUR" : "");
+const TM_CATS = ["food", "rides", "stay", "fun", "shop", "other"], TM_NAME = { food: "Food", rides: "Transport", stay: "Stay", fun: "Fun", shop: "Shopping", other: "Other" };
+const TM_CAT = [["stay", /(?<!\p{L})(?:hotel|hostel|airbnb|apartment|room|lodging|resort|tourist tax|city tax)(?!\p{L})/u],
+  ["rides", /(?<!\p{L})(?:taxi|cab|uber|lyft|bolt|train|tram|metro|subway|u-?bahn|s-?bahn|bus|ferry|boat|flight|parking|gas|petrol|fuel|toll|tolls|rental car|car rental|scooter|bike|transit|airport|day pass)(?!\p{L})/u],
+  ["food", /(?<!\p{L})(?:food|dinner|lunch|breakfast|brunch|coffees?|cafe|café|tea|beers?|wine|drinks?|bar|pub|restaurant|snacks?|groceries|grocery|supermarket|bakery|pastry|cake|strudel|schnitzel|pizza|burgers?|kebab|sausages?|ice cream|gelato|gl[uü]hwein|water|meal|sushi|tapas|dessert|tip)(?!\p{L})/u],
+  ["fun", /(?<!\p{L})(?:museum|gallery|palace|castle|tour|tours|opera|concert|show|theater|theatre|cinema|movie|tickets?|entry|admission|zoo|spa|pool|ski|lift|skiing|golf|club|cruise|ride|park|game|match)(?!\p{L})/u],
+  ["shop", /(?<!\p{L})(?:gifts?|souvenirs?|clothes|shoes|jacket|shirt|hat|gloves|shop|shopping|store|mall|market|pharmacy|medicine|sim|esim|book|books|toys?|presents?)(?!\p{L})/u]];
+const tmCat = (what) => { const s = what.toLowerCase(); return TM_CAT.find(([, re]) => re.test(s))?.[0] || "other"; };
+// "45", "3.50", "3,50", "1,200", "1.234,56" → a number, or null: the last mark is the decimal one unless three digits follow it
+function tmNum(s) {
+  if (!/^\d+(?:[.,]\d+)*$/.test(s)) return null;
+  const i = Math.max(s.lastIndexOf("."), s.lastIndexOf(",")); if (i < 0) return +s;
+  const tail = s.length - i - 1, dec = tail <= 2 || (tail > 3 && s.replace(/\D/g, "").length === s.length - 1);
+  const n = dec ? +(s.slice(0, i).replace(/[.,]/g, "") + "." + s.slice(i + 1)) : +s.replace(/[.,]/g, "");
+  return Number.isFinite(n) ? tmCents(n) : null;
+}
+// to the cent, halves up (a hair more, so 32.085 isn't lost to how computers keep it)
+const tmCents = (x) => Math.round(x * 100 + 1e-7) / 100;
+// "€45", "€3.50", "$1,200", "CZK 320", "¥1,200"
+function tmSay(x, cur) {
+  const v = TM_WHOLE.includes(cur) ? Math.round(x) : tmCents(x), whole = Number.isInteger(v);
+  return (TM_SHOW[cur] || cur + " ") + v.toLocaleString("en-US", { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 });
+}
+// what one of it is in dollars, five figures, and the day that was so: the newest of the rates here and the one in the log
+function tmRate(cur, log = null, R = TM_RATES) {
+  if (cur === "USD") return { usd: 1, day: "" };
+  const own = R.per[cur] ? { usd: +(R.per.USD / R.per[cur]).toPrecision(5), day: R.day } : null, was = log?.rates[cur];
+  return was && (!own || was.day > own.day) ? was : own;
+}
+const tmDay = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+// the log's text → { for, city, budget, rates: { EUR: { usd, day } }, rows: [{ day, cur, amt, cat, usd, what, line }] } (oldest first as written)
+function tmRead(desc) {
+  const L = { for: "", city: "", budget: 0, rates: {}, rows: [] };
+  for (const raw of String(desc || "").split("\n")) { const l = raw.trim(); let m;
+    if ((m = l.match(/^(\d{4}-\d{2}-\d{2}): ([A-Z]{3}) (\d+(?:\.\d+)?) (food|rides|stay|fun|shop|other) = \$(\d+(?:\.\d+)?)(?: (.*))?$/))) L.rows.push({ day: m[1], cur: m[2], amt: +m[3], cat: m[4], usd: +m[5], what: m[6] || "", line: l });
+    else if ((m = l.match(/^FOR: (\d{4}-\d{2}-\d{2}) (.+)$/))) { L.for = m[1]; L.city = m[2]; }
+    else if ((m = l.match(/^BUDGET: (\d+)$/))) L.budget = +m[1];
+    else if ((m = l.match(/^RATE: ([A-Z]{3}) (\d+(?:\.\d+)?) (\d{4}-\d{2}-\d{2})$/))) L.rates[m[1]] = { usd: +m[2], day: m[3] }; }
+  return L;
+}
+const tmLine = (r) => `${r.day}: ${r.cur} ${r.amt} ${r.cat} = $${r.usd}${r.what ? " " + r.what : ""}`;
+const tmNew = (day, city) => `What the trip has cost, kept by the My Life app.\nFOR: ${day} ${city}\n${TM_MARK}`;
+// a line put in before the mark at the end
+const tmPut = (desc, lines) => { const all = String(desc || "").trimEnd().split("\n"), i = all.map(l => l.trim()).lastIndexOf(TM_MARK), at = i < 0 ? all.length : i;
+  return [...all.slice(0, at), ...lines, ...(i < 0 ? [TM_MARK] : all.slice(at))].join("\n"); };
+const tmWithout = (desc, re) => String(desc || "").split("\n").filter(l => !re.test(l.trim())).join("\n");
+// the log with these things added, and the rates they were counted at
+function tmAdd(desc, rows, rates = {}) {
+  let d = desc;
+  for (const [c, r] of Object.entries(rates)) if (c !== "USD" && r.day) d = tmPut(tmWithout(d, new RegExp(`^RATE: ${c} `)), [`RATE: ${c} ${r.usd.toFixed(12).replace(/0+$/, "").replace(/\.$/, "")} ${r.day}`]);
+  return tmPut(d, rows.map(tmLine));
+}
+// the log without one line (one of them, when two read the same); null when it isn't there
+function tmDrop(desc, line) { const all = String(desc || "").split("\n"), i = all.map(l => l.trim()).lastIndexOf(line); if (i < 0) return null; all.splice(i, 1); return all.join("\n"); }
+const tmBudget = (desc, n) => { const d = tmWithout(desc, /^BUDGET: /); return n ? tmPut(d, [`BUDGET: ${n}`]) : d; };
+// Money in your own words. C: { cur: what they pay with there ("" none), log: true when spending can be logged (a trip is on), day: today there }
+// → null (not about money) · { to: "EUR"/"USD", amt, cur } a sum to turn into another money · { list: [{ day, cur, amt, cat, what }] } spent
+const TM_NUM = "\\d+(?:[.,]\\d+)*", TM_WORDS = Object.keys(TM_WORD).sort((a, b) => b.length - a.length).join("|");
+const TM_AMT = new RegExp(`([€£¥₹₩₪₱฿₺$])\\s?(${TM_NUM})(?![\\d.,]*\\d)|(?<![\\p{L}\\d.,])(${TM_NUM})\\s?(?:([€£¥₹₩₪₱฿₺$])|(${TM_WORDS})(?![\\p{L}\\d]))|(?<![\\p{L}\\d])(eur|gbp|chf|czk|huf|pln|sek|nok|dkk|isk|jpy|usd|cad|aud)\\s?(${TM_NUM})(?![\\d.,]*\\d)`, "iu");
+const TM_OPEN = /^(?:(?:i|we)(?:'ve| have)? )?(?:just )?(?:spent|paid) /i;
+const TM_VERB = /^(?:pay|buy|send|owe|ask|transfer|order|book|return|call|remind|refund|invoice|collect|get|bring|check|watch|find|win|bet|cancel|move|sell|deposit|withdraw|exchange|give|lend|borrow|save|need|want|won|lost|made|earned|lose|gain|lift|under|over|about|cash|of)(?!\p{L})/iu;
+const TM_WHEN = /\b(?:due|by (?:the )?\d|until|till|every|each|tomorrow|tonight at|next|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d|\d{1,2}\/\d{1,2}|\d{1,2}(?::\d{2})? ?[ap]m|at \d)/i;
+// "ft", "won", "lei" are everyday words too: money only where they pay with it; "kr" and "pesos" go by where you are
+const TM_LOCAL = ["ft", "won", "lei", "leu", "rand", "tl", "lira", "liras"];
+const tmWhich = (w, cur) => { const lw = w.toLowerCase(), c = TM_SIGN[w] || TM_WORD[lw]; return TM_LOCAL.includes(lw) && c !== cur ? "" : c === "KR" ? (["SEK", "NOK", "DKK", "ISK"].includes(cur) ? cur : "") : c === "PESO" ? (["MXN", "PHP"].includes(cur) ? cur : "MXN") : c || ""; };
+function tmOne(text, C) {
+  let s = text.trim().replace(/[.!]+$/, "").replace(/’/g, "'"), spent = false;
+  if (TM_OPEN.test(s)) { spent = true; s = s.replace(TM_OPEN, ""); }
+  let m = s.match(TM_AMT), amt, cur, rest;
+  if (m) { amt = tmNum(m[2] || m[3] || m[7]); cur = tmWhich(m[1] || m[4] || m[5] || m[6], C.cur); rest = [s.slice(0, m.index), s.slice(m.index + m[0].length)]; if (TM_AMT.test(rest[0] + " | " + rest[1])) return null; }
+  else if (spent && (m = s.match(new RegExp(`^(${TM_NUM})(?= (?:on|for|at) |$)`)))) { amt = tmNum(m[1]); cur = C.cur || "USD"; rest = ["", s.slice(m[0].length)]; }
+  else return null;
+  if (!cur || !amt || amt > 9999999) return null;
+  let what = (rest[0] + " " + rest[1]).replace(/\s+/g, " ").trim(), day = C.day;
+  what = what.replace(/(?:^| )(?:last night|yesterday)(?= |$)/i, () => { day = plusDay(C.day, -1); return ""; }).replace(/(?:^| )(?:today|tonight|this morning|this afternoon|this evening|just now)(?= |$)/i, "").trim();
+  if (!spent && (TM_VERB.test(what) || cur === "USD" || (cur === "GBP" && C.cur !== "GBP" && /pounds?/i.test(m[5] || "")))) return null;
+  if (TM_WHEN.test(what) || /\?/.test(what)) return null;
+  what = what.replace(/^(?:on|for|at|:|-|–|=)\s*(?:the |a |an |my |our )?(?=\S)/i, "").replace(/(?:^|\s+)(?:for|on|at|:|-|–|=)$/i, "").trim();
+  if (what.split(" ").length > 8) return null;
+  return { day, cur, amt, cat: tmCat(what), what: short(askUp(what), 40) };
+}
+function tmParse(text, C) {
+  const s = String(text || "").replace(/\s+/g, " ").trim(); if (!/\d/.test(s) || s.length > 200) return null;
+  // "45 euros", "how much is €45", "€45 in dollars", "$50 in euros", "convert 45 eur to usd"
+  const q = s.replace(/’/g, "'").replace(/[?.!]+$/, "").replace(/^(?:how much (?:is|are)|how many (?:dollars|euros) (?:is|are|in)|what(?:'s| is| are)|convert)\s+/i, ""), asked = q.length < s.replace(/[?.!]+$/, "").length;
+  const t = q.match(new RegExp(`^(.+?) (?:in|to|into|as) (?:us )?(${TM_WORDS})$`, "iu")), left = (t ? t[1] : q).trim(), m = left.match(TM_AMT);
+  if (m && m[0].length === left.length) { const amt = tmNum(m[2] || m[3] || m[7]), cur = tmWhich(m[1] || m[4] || m[5] || m[6], C.cur), to = t ? tmWhich(t[2], C.cur) : cur === "USD" ? (asked ? C.cur : "") : "USD";
+    return amt && cur && to && cur !== to ? { to, amt, cur } : null; }
+  if (!C.log) return null;
+  const parts = s.split(/\s*(?:,(?!\d)|;|\band\b|\bthen\b|\+)\s*/i).filter(Boolean), spent = TM_OPEN.test(s);
+  const all = parts.length > 1 ? parts.map((p, i) => tmOne(i && spent && !TM_OPEN.test(p) ? "spent " + p : p, C)) : [];
+  if (all.length && all.every(Boolean)) return { list: all };
+  const one = tmOne(s, C); return one ? { list: [one] } : null;
+}
+// each thing with its dollars, at the rate now; null when there is no rate for it
+const tmPriced = (list, log = null, R = TM_RATES) => { const out = list.map(r => { const k = tmRate(r.cur, log, R); return k && { ...r, usd: tmCents(r.amt * k.usd) }; }); return out.every(Boolean) ? out : null; };
+// the line under the quick box
+function tmPreview(M, today, log = null, R = TM_RATES) {
+  if (M.to) { const a = tmRate(M.cur, log, R), b = tmRate(M.to, log, R); if (!a || !b) return "";
+    return `${tmSay(M.amt, M.cur)} is about ${tmSay(M.amt * a.usd / b.usd, M.to)} · rate of ${tmDay(a.day || b.day)}`; }
+  const rows = tmPriced(M.list, log, R); if (!rows) return "";
+  const each = (r) => `${tmSay(r.amt, r.cur)}${r.cur === "USD" ? "" : ` (about ${tmSay(r.usd, "USD")})`}`;
+  if (rows.length === 1) { const r = rows[0]; return ["Trip money: " + each(r), r.what, TM_NAME[r.cat], r.day !== today ? "yesterday" : ""].filter(Boolean).join(" · "); }
+  return `Trip money: ${rows.map(r => `${r.what || TM_NAME[r.cat]} ${tmSay(r.amt, r.cur)}`).join(", ")} · about ${tmSay(rows.reduce((s, r) => s + r.usd, 0), "USD")}`;
+}
+const tmToast = (rows) => `Logged ${rows.length === 1 ? `${tmSay(rows[0].amt, rows[0].cur)}${rows[0].what ? " for " + rows[0].what : ""}` : plural(rows.length, "thing")} on your trip.`;
+// the numbers and their words. S: tripState; there: today where you are
+function tmSum(L, S, there) {
+  const sum = (a) => tmCents(a.reduce((s, r) => s + r.usd, 0)), total = sum(L.rows), day = sum(L.rows.filter(r => r.day === there));
+  const n = S.phase === "back" ? S.total : S.phase === "away" ? S.day : null, during = sum(L.rows.filter(r => S.depDay && r.day >= S.depDay && r.day <= (S.homeDay || r.day) && r.day <= there));
+  const avg = n && during ? during / n : 0, left = L.budget ? tmCents(L.budget - total) : 0, more = S.phase === "back" ? 0 : S.phase === "soon" ? S.total : S.left === null ? null : S.left + 1;
+  const cats = TM_CATS.map(c => ({ c, usd: sum(L.rows.filter(r => r.cat === c)) })).filter(x => x.usd).sort((a, b) => b.usd - a.usd);
+  const sub = [S.phase === "away" ? `${money(day)} today` : "", avg ? `${money(avg)} a day` : ""].filter(Boolean).join(" · ");
+  const bud = !L.budget ? "" : left < 0 ? `${money(-left)} over your ${money(L.budget)}` : `${money(left)} left of ${money(L.budget)}${more && left >= 1 ? ` · ${money(left / more)} a day for ${plural(more, "day")}` : ""}`;
+  return { total, day, avg, left, cats, sub, bud, pct: L.budget ? Math.min(100, Math.round(total / L.budget * 100)) : 0, card: L.rows.length ? `Spent ${S.phase === "away" ? `${money(day)} today · ${money(total)} so far` : money(total) + (S.phase === "soon" ? " so far" : " in all")}` : "" };
+}
+// this trip's log out of the one the calendar holds, or null (an earlier trip's stays as it was)
+const tmFits = (L, S, now) => !!L.for && (S.depDay ? L.for === S.depDay : Math.abs(ymdDiff(L.for, tpYmd(now, TZ))) <= 60);
+// "how much have I spent on this trip / on food / today?": what the words after "spent" name, or null
+function tmAsk(x, T, S, L, there) {
+  const s = (" " + x + " ").replace(/ (?:so far|already|in all|total|altogether|in total) /g, " ").trim(), city = fold(T.city).toLowerCase(); let m;
+  const rows = L.rows, sum = (a) => tmCents(a.reduce((q, r) => q + r.usd, 0)), row = (r) => ({ d: tmDay(r.day), n: r.what || TM_NAME[r.cat], x: cents(r.usd) });
+  const say = (a, w) => ({ head: a.length ? cents(sum(a)) : "Nothing", line: `${w} · ${plural(a.length, "thing")} logged`, rows: [...a].reverse().slice(0, 8).map(row) });
+  if (/^(?:(?:on|for|during|in) )?(?:(?:this|the|my) )?(?:trip|vacation|holiday)$/.test(s) || s.replace(/^(?:in|on) /, "") === city) return say(rows, T.city);
+  if ((m = s.match(/^(today|yesterday)$/))) { const d = m[1] === "today" ? there : plusDay(there, -1), a = rows.filter(r => r.day === d); return a.length || S.phase === "away" ? say(a, `${T.city}, ${m[1]}`) : null; }
+  const c = { food: "food", eating: "food", "eating out": "food", taxis: "rides", transport: "rides", "getting around": "rides", hotels: "stay", lodging: "stay", fun: "fun", shopping: "shop", gifts: "shop", souvenirs: "shop" }[s.replace(/^(?:on|for) /, "").replace(/ (?:on|during) (?:this|the|my) trip$/, "")];
+  return c ? say(rows.filter(r => r.cat === c), `${TM_NAME[c]} in ${T.city}`) : null;
+}
+// "€1 is $1.07 · rate of Dec 24"; a small coin by the hundred or thousand ("¥1,000 is $6.17")
+const tmRateSay = (cur, k) => { const n = [1, 10, 100, 1000, 10000].find(n => n * k.usd >= 0.5) || 10000; return `${tmSay(n, cur)} is ${tmSay(n * k.usd, "USD")} · rate of ${tmDay(k.day)}`; };
+// where the log is on this page, and what the words may do now: spending is logged on a trip (from three weeks before)
+const tmLog = (T = TRIP, S = T && tripState(T)) => { const e = T && LOGS[TM_TITLE], L = e && tmRead(e.description); return L && tmFits(L, S, Date.now()) ? L : null; };
+const tmCtx = (T = TRIP) => ({ cur: T ? tmCur(T.zone) : "", log: !!T, day: T && tripState(T).phase !== "soon" ? tpYmd(Date.now(), T.zone) : hereToday() });
+const qaMoney = (t) => { const M = tmParse(t, tmCtx()); return M && tmPreview(M, tmCtx().day, tmLog()) ? M : null; };
+// Change the log: read from the calendar first (the phone may have added to it a minute ago), then written whole. A trip's
+// first thing makes the log, on the day you leave. edit(text) → the new text, or null when there's nothing to change.
+function tmWrite(edit, msg, undo = null) {
+  if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return Promise.resolve(false); }
+  if (!TRIP || offlineNow()) return Promise.resolve(false);
+  const T = TRIP, S = tripState(T);
+  return chainWrite(TM_TITLE, async () => {
+    try {
+      const got = (await listAll(TM_MARK, localISO(addDays(-90)), localISO(addDays(31)), 1, true)).filter(e => title(e) === TM_TITLE && tmFits(tmRead(e.description), S, Date.now())).sort((a, b) => evStart(b) - evStart(a))[0];
+      const day = S.depDay || today(), was = got ? got.description : tmNew(day, T.city), now = edit(was);
+      if (now === null) { toast("That one is already off the list."); return false; }
+      if (now.length > TM_MAX && now.length > was.length) { toast("This trip's list is full. Take something off it first."); return false; }
+      if (got) { await updateEvent(got.id, { description: now }); LOGS[TM_TITLE] = { ...got, description: now }; }
+      else { const made = await payload(mcp.callTool(CAL, "create_event", { summary: TM_TITLE, description: now, notificationLevel: "NONE", allDay: true, startTime: day + "T00:00:00", endTime: plusDay(day) + "T00:00:00" }));
+        LOGS[TM_TITLE] = { id: (made?.event || made)?.id, summary: TM_TITLE, description: now, start: { date: day }, end: { date: plusDay(day) } }; await mcp.invalidate(CAL).catch(() => {}); }
+      toast(msg, undo && { label: "Undo", fn: () => tmWrite(undo, "Undone.") });
+      if (tab === "today") renderToday();
+      TM_DRAW?.(); return true;
+    } catch (e) { toast(writeErr(e)); return false; }
+  });
+}
+let TM_DRAW = null;   // redraws the Trip page's money while it's open
+function tmLogRows(list) {
+  const L = tmLog(), rows = tmPriced(list, L); if (!rows) { toast("There's no exchange rate for that here."); return Promise.resolve(false); }
+  const rates = Object.fromEntries(rows.map(r => [r.cur, tmRate(r.cur, L)])), lines = rows.map(tmLine);
+  return tmWrite((d) => tmAdd(d, rows, rates), tmToast(rows), (d) => lines.reduce((x, l) => tmDrop(x, l) ?? x, d));
+}
+// Add in the quick box: log it; a sum on its own is only turned into dollars
+const qaMoneyAdd = (M) => { if (M.list) return tmLogRows(M.list); toast(TRIP ? "Say what it was for to log it: “€45 dinner”." : tmPreview(M, today())); return false; };
+// "+ Log spending" on the Trip page
+async function tmForm() {
+  const C = tmCtx(), L = tmLog(), sign = C.cur && C.cur !== "USD";
+  const read = ([amt, what, cat, day]) => { const M = tmOne("spent " + (amt || "").trim(), C); return M && { ...M, what: short(askUp((what || "").trim()), 40), cat: cat || tmCat(what || ""), day: day || C.day }; };
+  const v = await confirmSheet({ heading: "Log what you spent", ok: "Log it", fields: [
+    { label: sign ? `How much (${TM_SHOW[C.cur] || C.cur}, or $20)` : "How much ($)", required: true, ph: "45" }, { label: "What for", ph: "dinner" },
+    { label: "Kind (picked from the words if you don't)", type: "chips", options: TM_CATS.map(c => ({ value: c, label: TM_NAME[c] })) }, { label: "Day", type: "date", value: C.day }],
+    check: (v) => read(v) ? null : "Type the amount, like 45 or $20.",
+    preview: (v) => { const r = v[0] && read(v); return r ? tmPreview({ list: [r] }, r.day, L) : ""; } });
+  return v && tmLogRows([read(v)]);
+}
+async function tmBudgetForm() {
+  const L = tmLog(), was = L?.budget || 0;
+  const v = await confirmSheet({ heading: "What this trip may cost", ok: "Save", note: "In dollars. Leave it empty for no budget.", fields: [{ label: "Budget ($)", ph: "2000", value: was ? String(was) : "" }],
+    check: (v) => !v[0]?.trim() || tmNum(v[0].trim().replace(/^\$\s?/, "")) ? null : "Type a number, like 2000." });
+  if (!v) return; const n = Math.min(9999999, Math.round(tmNum((v[0] || "").trim().replace(/^\$\s?/, "")) || 0)); if (n === was) return;
+  return tmWrite((d) => tmBudget(d, n), n ? `Budget set to ${money(n)}.` : "No budget now.", (d) => tmBudget(d, was));
+}
+// the Trip page's Trip money: what it has cost, what's left, where it went, both monies side by side, each thing with ✕
+function tmBox(T, S, all) {
+  const L = tmLog(T, S) || tmRead(""), C = tmCtx(T), Q = tmSum(L, S, C.day), k = C.cur && C.cur !== "USD" ? tmRate(C.cur, L) : null, rows = L.rows.map((r, i) => ({ r, i })).sort((a, b) => b.r.day.localeCompare(a.r.day) || b.i - a.i), top = Q.cats[0]?.usd || 1;
+  return section("Trip money", `<div class="card mny">`
+    + (L.rows.length || L.budget ? `<div class="mny-top"><b>${esc(money(Q.total))}</b><span>${esc(["spent", Q.sub].filter(Boolean).join(" · "))}</span></div>` : `<div class="when">Say it on Today (“${esc(k ? tmSay(12, C.cur) : "spent $12 on")} coffee”) or log it here, and see what the trip has cost.</div>`)
+    + (Q.bud ? `<div class="mny-bar${Q.left < 0 ? " over" : ""}" role="img" aria-label="${Q.pct}% of the budget"><i style="width:${Q.pct}%"></i></div><div class="when">${esc(Q.bud)}</div>` : "")
+    + (Q.cats.length ? `<div class="mny-cats">${Q.cats.map(x => `<div><span class="n">${esc(TM_NAME[x.c])}</span><span class="b" aria-hidden="true"><i style="width:${Math.max(2, Math.round(x.usd / top * 100))}%"></i></span><span class="k">${esc(money(x.usd))}</span></div>`).join("")}</div>` : "")
+    + (k ? `<div class="mny-cv"><label><span>${esc(TM_SHOW[C.cur] || C.cur)}</span><input id="tmA" inputmode="decimal" placeholder="10" aria-label="${esc(C.cur)}" autocomplete="off"></label><b aria-hidden="true">=</b><label><span>$</span><input id="tmB" inputmode="decimal" placeholder="${esc(tmSay(10 * k.usd, "USD").slice(1))}" aria-label="Dollars" autocomplete="off"></label></div>`
+      + `<div class="when">${esc(tmRateSay(C.cur, k))}. Your card's own rate can differ a little.</div>` : "")
+    + `<div class="acts"><button data-mny="log">+ Log spending</button><button class="g" data-mny="budget">${L.budget ? "Change the budget" : "Set a budget"}</button></div>`
+    + (rows.length ? `<div class="mny-rows">${(all ? rows : rows.slice(0, 6)).map(({ r, i }) => { const n = r.what || TM_NAME[r.cat];
+      return `<div><span class="d">${esc(tmDay(r.day))}</span><span class="n" title="${esc(n)}">${esc(n)}</span><span class="k">${esc(r.cur === "USD" ? cents(r.usd) : `${tmSay(r.amt, r.cur)} · ${cents(r.usd)}`)}</span><button class="l tp-del" data-mny="drop" data-i="${i}" aria-label="Take off ${esc(n)}, ${esc(tmDay(r.day))}">✕</button></div>`; }).join("")}</div>`
+      + (rows.length > 6 && !all ? `<button class="l" data-mny="all">Show all ${rows.length}</button>` : "") : "")
+    + `</div>`);
+}
 function tripCard(T, now = Date.now()) {
   if (!T) return "";
   const L = tripLines(T, EV, now), S = tripState(T, now), P = S.phase === "soon" ? packList(T, S) : null;
-  const clock = S.phase === "away" ? ` class="tp-clk"` : "";
+  const clock = S.phase === "away" ? ` class="tp-clk"` : "", log = S.phase !== "soon" && tmLog(T, S), spent = log ? tmSum(log, S, tpYmd(now, T.zone)).card : "";
   return `<button class="trip-cta tp-${S.phase}" data-open="trip"><span class="ic" aria-hidden="true">${S.phase === "back" ? "🏠" : "✈"}</span><span class="n"><b>${esc(L.title)}</b>`
-    + `<small${clock}>${esc(L.lines[0])}</small><small>${esc(L.lines[1])}${P ? ` · <span class="tp-pk">packed ${P.on.length} of ${P.all.length}</span>` : ""}</small></span><span class="go" aria-hidden="true">›</span></button>`;
+    + `<small${clock}>${esc(L.lines[0])}</small><small>${esc(L.lines[1])}${P ? ` · <span class="tp-pk">packed ${P.on.length} of ${P.all.length}</span>` : ""}</small>${spent ? `<small class="mny-line">${esc(spent)}</small>` : ""}</span><span class="go" aria-hidden="true">›</span></button>`;
 }
 // a "While you're away" / "First days back" row: its day, name and kind; a row whose card is on a tab lands on it
 function tripRow(e, tabOf) {
@@ -1852,6 +2102,7 @@ function openTrip() {
     + `<div class="card trip-now"><b>${esc(L.title)}</b><div class="when">${esc(L.lines[0])}</div><div class="when">${esc(L.lines[1])}</div></div>`
     + (two ? `<div class="card glance trip-clk2" role="group" aria-label="Clocks"><div><b class="tp-t" data-z="${esc(T.zone)}">${esc(tpTime(now, T.zone))}</b><small>${esc(T.city)} · ${esc(tpWd(now, T.zone))}</small></div>`
       + `<div><b class="tp-t" data-z="${esc(TZ)}">${esc(tpTime(now, TZ))}</b><small>${esc(HOME_CITY)} · ${esc(tpWd(now, TZ))}</small></div></div><div class="when tp-off">${esc(offText(T.city, tpOffset(now, T.zone) - tpOffset(now, TZ)))}</div>` : "")
+    + `<div id="tpMoney"></div>`
     + section("Flights & check-in", `<div class="card trip-tl">${tl.map(r => `<div class="${[r.done || r.past ? "past" : "", r.land ? "land" : ""].join(" ").trim()}"><span class="n"><b>${esc((r.done && !r.land ? "✓ " : "") + r.name)}</b><small>${esc(r.sub)}</small></span></div>`).join("")}</div>`)
     + section("While you're away", away.length ? `<div class="when tp-asum">${esc(awaySummary(away))}${S.phase === "soon" && bills.length ? ` · pay ${bills.length === 1 ? "it" : "them"} before you leave, or check ${bills.length === 1 ? "it's" : "they're"} on autopay` : ""}</div><div class="card soon week trip-away">${away.map(e => tripRow(e, tabOf)).join("")}</div>` : "",
       "", emptyMsg("Nothing on your calendar at home while you're away: no bills, return windows or appointments."))
@@ -1867,6 +2118,18 @@ function openTrip() {
       `<span class="tp-pkh"><span class="tn-sum${P.on.length === P.all.length ? " ok" : ""}">${P.on.length} of ${P.all.length}</span><button class="l" data-packadd="1" aria-label="Add something to pack">+ Add</button></span>`);
   };
   drawPack();
+  let all = false;
+  const mBox = f.querySelector("#tpMoney"), drawMoney = TM_DRAW = () => { if (f.isConnected) { const a = f.querySelector("#tmA")?.value || ""; mBox.innerHTML = tmBox(T, S, all); if (a) { f.querySelector("#tmA").value = a; both(f.querySelector("#tmA")); } } };
+  // both monies: type in one, the other follows
+  const both = (i) => { const C = tmCtx(T), k = tmRate(C.cur, tmLog(T, S)), n = tmNum(i.value.trim()), o = f.querySelector(i.id === "tmA" ? "#tmB" : "#tmA");
+    o.value = n === null ? "" : (i.id === "tmA" ? tmSay(n * k.usd, "USD") : tmSay(n / k.usd, C.cur)).replace(/^\D+/, ""); };
+  drawMoney();
+  mBox.addEventListener("input", (ev) => { if (ev.target.matches("#tmA, #tmB")) both(ev.target); });
+  mBox.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-mny]"); if (!b) return; const a = b.dataset.mny;
+    if (a === "log") return tmForm(); if (a === "budget") return tmBudgetForm(); if (a === "all") { all = true; return drawMoney(); }
+    const r = tmLog(T, S)?.rows[+b.dataset.i]; if (r) tmWrite((d) => tmDrop(d, r.line), `Took off ${r.what || TM_NAME[r.cat]}, ${tmSay(r.amt, r.cur)}.`, (d) => tmPut(d, [r.line]));
+  });
   f.addEventListener("click", async (ev) => {
     const b = ev.target.closest("button"); if (!b || !f.querySelector("#tpPack").contains(b)) return;
     const P = packList(T, S), s = packState(T);
@@ -1880,6 +2143,9 @@ function openTrip() {
   });
   return f;
 }
+
+// Trip money, from Go to or do: the Trip page, at its money
+function openMoney() { const f = openTrip(); f?.querySelector("#tpMoney")?.scrollIntoView({ block: "start" }); return f; }
 
 // ---- "Your 2026": the year in review – golf, skiing, pool, bets and bills. Same rules as Android's Recap.kt ----
 // A card on Today opens it in December (this year) and January (last year); Y opens it any time (the year so far).
@@ -2841,7 +3107,7 @@ function openBetTools() {
   const f = openFull(`<div class="kicker">Bet math</div><div class="big">Calculators</div>${Object.keys(CALCS).map(k => calcCard(k)).join("")}`);
   wireCalcs(f);
 }
-const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip, free: openFree, timer: openTimer, load: openLoad, copyday: openCopyDay };
+const OPEN = { ski: openSki, pool: openPool, bet: openBet, bettools: openBetTools, week: openWeek, year: () => openYear(), trip: openTrip, money: openMoney, free: openFree, timer: openTimer, load: openLoad, copyday: openCopyDay };
 
 // ============ quick add: "dentist tue 3pm", "pay rent $1850 on the 1st" → the right calendar event ============
 // The words are read here, on the page: a day and a time put it straight on your calendar (no wait for the Pocket
@@ -3223,6 +3489,226 @@ function awayChange(text, items, T, now = Date.now()) {
   const d = wallIn(at, TZ), was = items.find(x => x.id === c.id);
   return { ...c, day: d.day, time: d.hm, from: { day: was.day, time: was.time }, said: `${c.said} ${T.city} time`, to: chWhen(c.day, c.time, there, c.mins), zoned: ` ${T.city} time` };
 }
+// ---- read a message: paste (or, on the phone, share) an appointment text, a confirmation email or a friend's "dinner fri at 7?" ----
+// It turns into one line in the quick add box, "Appointment with Dr. Smith Jan 5 2:30 PM", to check or change before
+// Add; where it is and the message itself go on the event. The day is the one with a time beside it: not one that's
+// past, nor one after "by", "before", "ordered"… ("cancel by Jan 4"). A time to arrive or for doors isn't the start.
+// Same rules as Android's Message.kt; both answer appcheck/fixtures/message-cases.json.
+const MS_MONS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const MS_WDS = "mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun";
+const MS_DATES = [
+  ["md", `\\b(${MS_MONS})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?!:)(?:,?\\s+(\\d{4})\\b(?!:))?`],
+  ["dm", `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MS_MONS})\\b\\.?(?:,?\\s+(\\d{4})\\b(?!:))?`],
+  ["iso", "\\b(\\d{4})-(\\d{2})-(\\d{2})\\b"],
+  ["num", "(?<![\\d/.$-])(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?(?![\\d/%])"],
+  ["num", "(?<![\\d/.$-])(\\d{1,2})-(\\d{1,2})-(\\d{4}|\\d{2})(?![\\d-])"],
+  ["rel", "\\b(today|tonight|tomorrow)\\b"],
+  ["wd", `\\b(?:(next|this)\\s+)?(${MS_WDS})(?:day)?\\b\\.?`],
+];
+const MS_NOT = /\b(?:by|before|until|till|expires?|expired|placed|ordered|cancel(?:led|ed)?|deadline|sent|dob|birth|born|received|as of|purchased|written|since|updated)\b[^.\n]{0,14}$/i;
+// "moved from Jan 5 to Jan 8", "it was January 6": the old day
+const MS_OLD = /\b(?:(?:moved|changed|rescheduled|switched)\b[^.\n]*\bfrom|was|were|originally|previously|last|previous)\b[^.\n]{0,14}$/i;
+const MS_EVE = /\b(?:tonight|evening|dinner|supper|drinks|happy hour|movies?|concert|show|poker|party|night)\b/i, MS_MORN = /\b(?:breakfast|morning|sunrise|airport)\b/i;
+const MS_TIME = "(?<![\\d:/$.])(\\d{1,2})(?::(\\d{2}))?\\s*(?:([ap])\\.?\\s?m\\b\\.?)?(?:\\s*(?:-|–|—|to|until|till)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*(?:([ap])\\.?\\s?m\\b\\.?)?)?(?![\\d:/%])|\\b(noon)\\b";
+const MS_EARLY = /\b(?:arrive|arrival|arriving|check[\s-]?in|doors?|open(?:s|ing)?|closes?|office hours|hours|boarding|get here|be here|registration|call(?: us)?|reply)\b[^.\n]{0,24}$/i;
+const MS_KIND = "appointment|appt|visit|consultation|consult|check-?up|exam|meeting|interview|video call|phone call|session|reservation|booking|table|tee time|class|lesson|ride|showing|closing|inspection|service|installation|repair|pickup|pick-up|delivery|haircut|massage|cleaning|tour|event|ceremony|party|concert|flight|rental";
+const MS_AT = /^(?:reservation|booking|table|tee time|class|lesson|party|event|concert|tour)$/i;
+const MS_STOP = new Set("your an a the upcoming next confirmed scheduled have has of for this is new our about regarding to confirm confirming remind reminder you're you with on in and at from we're looking forward my its it's was been booked following see attend keep that any other video phone".split(" "));
+const MS_NAME = "(?:(?:Dr|Mr|Mrs|Ms|St)\\.?\\s+)?[A-Z][\\w'’&-]*\\.?(?:\\s+(?:(?:of|the|and|&|de|la)\\s+)?[A-Z][\\w'’&-]*)*";
+const MS_STREET = "St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Ln|Lane|Way|Ct|Court|Pl|Place|Pkwy|Parkway|Hwy|Highway|Cir|Circle|Ter|Terrace|Loop|Trail|Trl|Plaza|Sq|Square|Broadway";
+const MS_ADDR = `(?<![\\d:/.$#-])\\d{1,6}\\s+(?:(?!(?:AM|PM)\\b)[A-Z0-9][\\w.'-]*\\s+){0,5}(?:${MS_STREET})\\b\\.?(?:,?\\s*(?:#\\s*|(?:Suite|Ste|Unit|Apt|Floor|Fl)\\b\\.?\\s*)[\\w-]+)?(?:,?\\s+[A-Z][A-Za-z.]+(?:\\s[A-Z][A-Za-z.]+){0,2},?\\s+[A-Z]{2}\\b(?:\\s+\\d{5}(?:-\\d{4})?)?)?`;
+const MS_LINK = /https?:\/\/[^\s<>"]+/gi;
+const MS_MEET = /https?:\/\/[^\s<>"]*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com)[^\s<>"]*/i;
+const msPad = (n) => String(n).padStart(2, "0");
+const msPlus = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const msYmd = (y, m, d) => { const x = new Date(Date.UTC(y, m - 1, d, 12)); return x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : null; };
+// every day the message names, in order: { i, end, day, abs }; a weekday beside its date ("Tue, Jan 5") is that date
+function msDates(s, now) {
+  const t = now.day, out = [];
+  // no year: this year's, or next year's once this year's is more than two months back
+  const near = (m, d) => { const y = +t.slice(0, 4), a = msYmd(y, m, d); if (a && a >= msPlus(t, -60)) return a; return msYmd(y + 1, m, d); };
+  const mon = (w) => QA_MONTHS.indexOf(w.slice(0, 3).toLowerCase()) + 1, year = (y) => +y < 100 ? 2000 + +y : +y;
+  for (const [kind, src] of MS_DATES) for (const m of s.matchAll(new RegExp(src, "gi"))) {
+    const i = m.index, end = i + m[0].length;
+    if (out.some(x => i < x.end && end > x.i)) continue;
+    let day = null, abs = true;
+    if (kind === "md") day = m[3] ? msYmd(+m[3], mon(m[1]), +m[2]) : near(mon(m[1]), +m[2]);
+    else if (kind === "dm") day = m[3] ? msYmd(+m[3], mon(m[2]), +m[1]) : near(mon(m[2]), +m[1]);
+    else if (kind === "iso") day = msYmd(+m[1], +m[2], +m[3]);
+    else if (kind === "num") day = +m[1] > 12 ? null : m[3] ? msYmd(year(m[3]), +m[1], +m[2]) : near(+m[1], +m[2]);
+    else if (kind === "rel") day = /tomorrow/i.test(m[1]) ? msPlus(t, 1) : t;
+    else { abs = false; if (/^(?:sat|sun|mon|wed|fri)$/i.test(m[0].trim()) && !/^[A-Z]/.test(m[0].trim())) continue;   // "sat down", "sun" in small letters
+      const by = out.find(x => x.abs && ((x.i >= end && x.i - end <= 4) || (i >= x.end && i - x.end <= 3)));
+      if (by) { by.i = Math.min(by.i, i); by.end = Math.max(by.end, end); continue; }
+      const want = QA_DAYS[m[2].slice(0, 3).toLowerCase()], w = new Date(t + "T12:00:00Z").getUTCDay();
+      day = /next/i.test(m[1] || "") ? msPlus(t, 7 - (w + 6) % 7 + (want + 6) % 7) : msPlus(t, (want - w + 7) % 7); }
+    if (day) out.push({ i, end, day, abs, tonight: /tonight/i.test(m[0]) });
+  }
+  return out.sort((a, b) => a.i - b.i);
+}
+// "3 PM ET", "10am Pacific": minutes to add for the clock at home (Denver)
+const MS_ZONE = /^\s*\(?(?:([ECMP])[SD]?T\b|(Eastern|Central|Mountain|Pacific)(?=\s+(?:Standard|Daylight|Time)\b|\s*(?:[.,;)\n]|$)))(?:\s+(?:Standard|Daylight))?(?:\s+Time\b)?\)?/;
+const MS_SHIFT = { E: -120, C: -60, M: 0, P: 60 };
+// every time of day in it: { i, end, hm, mins, early, home, days }; a bare number isn't one ("Room 12") unless "at" comes
+// before it. home: it said its zone, and days is how far that moved it past midnight
+function msTimes(s, dates) {
+  const out = [], eve = MS_EVE.test(s), morn = !eve && MS_MORN.test(s);
+  for (const m of s.matchAll(new RegExp(MS_TIME, "gi"))) {
+    const i = m.index; let end = i + m[0].length;
+    if (dates.some(x => i < x.end && end > x.i)) continue;
+    if (/\b(?:was|originally|previously|instead of)\s*(?:at\s*)?$/i.test(s.slice(Math.max(0, i - 20), i))) continue;
+    const early = MS_EARLY.test(s.slice(Math.max(0, i - 45), i));
+    if (m[7]) { out.push({ i, end, hm: "12:00", mins: 0, early }); continue; }
+    let [, h1, m1, a1, h2, m2, a2] = m; h1 = +h1; const mi1 = +(m1 || 0); if (mi1 > 59) continue;
+    if (h2 && !a1 && !a2 && !(m1 && m2)) h2 = null;                      // "2-3" alone, "4 to 6 people"
+    const said = /(?:\bat|\baround|@)\s*$/i.test(s.slice(Math.max(0, i - 7), i));
+    if (!a1 && !(h2 && a2) && !m1 && !said) continue;
+    if (!a1 && !m1 && said && (h1 < 1 || h1 > 12 || /^\s*(?:[A-Z][a-z]+\s|th\b|st\b|nd\b|rd\b|%|people|minutes?|mins?|hours?|[ENSW]\b)/.test(s.slice(end, end + 12)))) continue;   // "at 12 Main St"
+    if (h1 > 23 || (a1 && (h1 < 1 || h1 > 12))) continue;
+    const usual = (h) => h === 12 ? "p" : h > 4 && h < 12 && eve ? "p" : h > 3 && h < 7 && morn ? "a" : h < 7 ? "p" : "a", min = (h, mi, a) => a ? (h % 12 + (/p/i.test(a) ? 12 : 0)) * 60 + mi : h * 60 + mi;
+    let x, y = null;
+    if (h2) { h2 = +h2; const mi2 = +(m2 || 0); if (h2 > 23 || mi2 > 59) continue;
+      if (a2) { y = min(h2, mi2, a2); x = a1 ? min(h1, mi1, a1) : h1 > 12 ? h1 * 60 + mi1 : min(h1, mi1, a2); if (!a1 && x >= y && h1 <= 12) x = min(h1, mi1, /p/i.test(a2) ? "a" : "p"); }
+      else if (a1) { x = min(h1, mi1, a1); y = h2 > 12 ? h2 * 60 + mi2 : min(h2, mi2, a1); if (y <= x) y = (y + 720) % 1440; }
+      else { x = h1 * 60 + mi1; y = h2 * 60 + mi2; if (h1 < 7) { x += 720; if (h2 <= 12) y += 720; } else if (y <= x) y += 720; }
+    } else x = a1 ? min(h1, mi1, a1) : h1 > 12 || h1 === 0 ? h1 * 60 + mi1 : min(h1, mi1, usual(h1));
+    const mins = y === null ? 0 : (y - x + 1440) % 1440;
+    const z = s.slice(end, end + 40).match(MS_ZONE); let days = 0;
+    if (z) { end += z[0].length; x += MS_SHIFT[(z[1] || z[2])[0]]; days = Math.floor(x / 1440); x -= days * 1440; }
+    out.push({ i, end, hm: msPad(Math.floor(x / 60) % 24) + ":" + msPad(x % 60), mins: mins > 720 ? 0 : mins, early, home: !!z, days });
+  }
+  return out;
+}
+// a name from the message, without a day or month run into it ("Dr. Smith Tuesday") or a sentence's last dot
+function msName(w) {
+  const bad = new RegExp(`\\s+(?:${MS_MONS}|(?:${MS_WDS})(?:day)?|today|tomorrow|we|please|your|you|if|at|on|is|are|located|call|reply|to)\\b.*$`, "i");
+  let x = w.replace(/\s+/g, " ").replace(bad, "").trim();
+  if (!/(?:\b[A-Z]|\bJr|\bSr|\bInc|\bCo)\.$/.test(x)) x = x.replace(/\.$/, "");
+  return new RegExp(`^(?:${MS_MONS}|(?:${MS_WDS})(?:day)?|Today|Tomorrow|Tonight|This|Your|You|We|Our|The|If|Please|Hi|Hello|Hey|Reminder|Thank|Thanks|I|It|Reply|Call|Text|Confirm|Appointment|AM|PM)\\.?$`, "i").test(x) || !/[a-z]/i.test(x) ? "" : x;
+}
+// the sentence that holds place `at`: [from, to)
+function msSentence(s, at) {
+  let a = 0;
+  for (const m of s.matchAll(/[.!?]+\s+|\n+/g)) {
+    if (/\b(?:Dr|Mr|Mrs|Ms|St|[ap]\.?m)\.\s*$/i.test(s.slice(0, m.index + m[0].length)) && !m[0].includes("\n")) continue;
+    if (m.index >= at) return [a, m.index]; a = m.index + m[0].length;
+  }
+  return [a, s.length];
+}
+const msCut = (s, n = 60) => { s = s.replace(/\s+/g, " ").trim(); if (s.length <= n) return s; const c = s.slice(0, n + 1); return c.slice(0, Math.max(c.lastIndexOf(" "), 20)).trim(); };
+// who it's from: "This is Aspen Dental calling", "Aspen Dental: your visit…", "your appointment at Aspen Dental"
+function msFrom(s) {
+  const N = "(" + MS_NAME + ")";
+  for (const re of [`\\b[Tt]his is (?:a (?:friendly )?reminder from |an? \\w+ from )?${N}`, `\\b(?:[Rr]eminder|[Mm]essage|[Cc]onfirmation|[Ii]nvoice|[Oo]rder|[Bb]ill|[Ss]tatement|[Pp]ackage|[Dd]elivery|[Aa]lert) from ${N}`,
+    `^\\s*${N}\\s*:`, `\\b[Yy]our ${N} (?:bill|statement|payment|account|order|package|card|premium|invoice|delivery)\\b`, `\\b[Pp]ayment (?:of \\$[\\d,.]+ )?(?:for|to) ${N}`, `\\b(?:[Tt]hank you for choosing|[Tt]hanks for choosing|[Tt]hank you for booking with|[Ss]ee you at|[Ww]elcome to) ${N}`]) {
+    const m = s.match(new RegExp(re)), x = m && msName(m[1]); if (x && !MS_LABEL.test(x)) return x;
+  }
+  return "";
+}
+const MS_LABEL = /\b(?:id|time|date|day|when|where|what|topic|location|address|event|subject|order|venue|total|name|number|next|visit|appointment|meeting|appt|note|details)$/i;
+const MS_GENERIC = /^(?:(?:upcoming |your )?(?:appointment|booking|reservation|order|event|visit|trip|interview|meeting|flight)?\s*(?:reminder|confirmation|confirmed|notification|details|update)?|\(?no subject\)?|hi|hello)$/i;
+// what it's about, in a few words
+function msWhat(s, lines, subject, from, spans, at) {
+  // a line without its days and times
+  const bare = (x) => { let k = 0, o = ""; const at = s.indexOf(x); if (at < 0) return x; for (const p of spans) { const a = p.i - at, b = p.end - at; if (b <= 0 || a >= x.length) continue; o += x.slice(k, Math.max(k, a)); k = Math.max(k, b); } return (o + x.slice(k)); };
+  const again = (x, re, to) => { for (let was = ""; was !== x;) { was = x; x = x.replace(re, to); } return x; };
+  const tidy = (x) => {
+    x = x.replace(MS_LINK, "").replace(/\((?:was|originally|previously)\b[^)]*\)/gi, "").replace(/\s+/g, " ").replace(/\s+([,.!?;:])/g, "$1");
+    x = again(x, /\b(?:on|at|from|for|by|the|and)[\s,]+(?=(?:on|at|from|by|with|to|and|for|in)\b)/i, "");   // the holes the day and time left
+    x = again(x, /(?:[\s,;:.!?–—-]+|\s(?:on|at|for|from|to|is|the|by|and|due|this|next|between|be|will|moved|rescheduled|changed|scheduled|set))$/i, "");
+    return x.replace(/^[\s,;:.!?–—-]+/, "").trim();
+  };
+  let subj = tidy(String(subject || "").replace(/^(?:\s*(?:re|fwd?|fw)\s*:\s*)+/i, "").replace(/^(?:(?:appointment\s+)?reminder|confirm(?:ed|ation)|invitation|updated invitation|accepted)\s*[:–-]\s*/i, "").replace(/\s*(?:@|\bon\b)\s+(?:mon|tue|wed|thu|fri|sat|sun)\w*\b.*$/i, "").replace(/^your\s+/i, "").replace(/\s+(?:is|has been|was)\s+(?:confirmed|booked|scheduled)\b.*$/i, "").replace(/\s+confirmation$/i, ""));
+  if (subj.length >= 3 && !MS_GENERIC.test(subj) && !/\b(?:unsubscribe|receipt)\b/i.test(subj) && !/\bdue\b/i.test(s)) return msCut(subj);
+  const label = lines.map(l => l.match(/^(?:event|what|title|topic|service|appointment type|appointment for|type)\s*:\s*(\S.*)$/i)).find(Boolean);
+  if (label) return msCut(tidy(bare(label[1])));
+  // a bill: "Your Xcel Energy bill of $84.12 is due Jan 3"
+  if (/\b(?:due|will be (?:charged|withdrawn|drafted))\b/i.test(s) && /\b(?:payment|bill|statement|balance|premium|invoice|rent|dues)\b/i.test(s)) {
+    const amt = s.match(/\$\s?(\d[\d,]*(?:\.\d{2})?)/);
+    if (!/\bdue\b/i.test(s)) return msCut([from, "payment", amt ? "$" + amt[1] : ""].filter(Boolean).join(" "));
+    return msCut(["pay", from || (/\brent\b/i.test(s) ? "rent" : /\bpremium\b/i.test(s) ? "premium" : /\binvoice\b/i.test(s) ? "invoice" : "bill"), amt ? "$" + amt[1] : ""].filter(Boolean).join(" "));
+  }
+  if (/\b(?:package|parcel|shipment|order|delivery)\b/i.test(s) && /\b(?:arriv(?:e|es|ing)|deliver(?:ed|y|ing)?|out for)\b/i.test(s) && !/\b(?:appointment|reservation)\b/i.test(s)) return msCut("delivery" + (from ? " from " + from : ""));
+  // "a dental cleaning appointment with Dr. Smith", "reservation for 4 at Sushi Den"
+  const [a, b] = msSentence(s, at), kinds = [...s.matchAll(new RegExp(`((?:[\\w'’-]+[ ]+){0,3})\\b(${MS_KIND})\\b`, "gi"))], near = (m) => m.index >= a && m.index < b;
+  for (const m of [...kinds.filter(near), ...kinds.filter(m => !near(m))]) {
+    const words = []; for (const w of m[1].trim().split(/\s+/).reverse()) { if (!w || MS_STOP.has(w.toLowerCase()) || /^\d+$/.test(w)) break; words.unshift(w); }
+    const kind = m[2].toLowerCase().replace(/^appt$/, "appointment"), after = s.slice(m.index + m[0].length).split(/[\n!?]/)[0].slice(0, 90);
+    const code = kind === "flight" && after.match(/^\s+(?:confirmation:? |number |no\.? |#)?([A-Z][A-Z0-9]\s?\d{1,4})\b/); if (code) return "flight " + code[1];
+    const party = after.match(/^\s+for\s+(\d{1,2}|two|three|four|five|six|eight|ten)\b(?!\s*(?:min|hour|hr|:|am|pm|\/))/i);
+    const g = after.match(new RegExp(`^(?:\\s+(?!with\\b)(?:[ap]\\.m\\.|[\\w,:'’/()-]+)){0,14}?\\s+(with|at)\\s+(${MS_NAME})`)), k = lines.findIndex(l => l.includes(m[0].trim())), under = lines[k + 1] || "";
+    const name = g ? msName(g[2]) : k >= 0 && new RegExp(`^${MS_NAME}$`).test(under) && /\s/.test(under) && !/,/.test(under) ? msName(under) : "";
+    const what = [...words, kind, party ? "for " + party[1] : ""].filter(Boolean).join(" ");
+    if (name) return msCut(`${what} ${g ? g[1] : "at"} ${name}`);
+    if (from) return msCut(new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").test(what) ? what : `${what} ${MS_AT.test(kind) ? "at" : "with"} ${from}`);
+    if (words.length || party || /\byour\b/i.test(m[1]) || lines.length === 1) return msCut(what);
+  }
+  const first = tidy(bare(lines[0] || ""));
+  if (lines.length > 1 && first.length >= 3 && first.length <= 60 && !/^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))\b/i.test(first) && !/[.!?]$/.test(lines[0])) return first;
+  // a friend's words: the sentence with the day in it, without the small talk
+  let x = tidy(bare(s.slice(a, b)));
+  x = x.replace(new RegExp(`^(?:(?:[Rr]eminder|[Mm]essage|[Nn]otice) )?[Ff]rom ${MS_NAME}\\s*:\\s*`), "");   // "Reminder from Mile High Vet: Bella is due…"
+  const head = x.match(/^([^:.!?]{3,40}):\s/); if (head && /\S\s+\S/.test(head[1])) x = head[1];   // "Jury duty: you must report…"
+  if (/^(?:doors?|open|show|starts?|when|date|time|see you|be there|meet)?$/i.test(x)) x = tidy(bare(s.slice(b))) || x;   // "Doors at 7pm, Jan 15. Mission Ballroom"
+  for (let was = ""; was !== x;) { was = x; x = x.replace(/^(?:(?:(?:hey|hi|hello)\s+(?:[A-Z]\w+|man|dude|buddy|guys|all|team|there|everyone)(?=\s*[,!.–:-])|(?:perfect|great|cool|awesome|sounds good)(?=\s*[,!.–-])|hey|hi|hello|yo|ok|okay|so|just|also|and|btw|fyi|reminder|friendly reminder|don'?t forget(?: to| about)?|remember(?: to)?|please)\s*[,!.–:-]*\s+|(?:do you |you |did you )?(?:want|wanna|like)(?: to)?\s+|(?:can|could|would|will) (?:you|we)\s+(?:like to\s+)?|let'?s\s+|(?:are|r) (?:you|u|we) (?:still )?(?:free|good|on|up|available|down)(?: for| to)?\s+|how about\s+|what about\s+|we(?:'re| are) (?:having|doing|going to)\s+|i(?:'m| am) (?:having|doing|hosting)\s+|see you\s+|meet(?:ing)? (?:me|us|up)\s+(?:for\s+)?)/i, "").trim(); }
+  return msCut(x);
+}
+// text: the message; now: { day, hm }; subject: an email's. Returns { what, day, time, mins, place, home, box } (day /
+// time null when it names none; home: by the clock at home), or null when there's nothing in it to add. box: the line for the quick add box.
+function readMessage(text, now, subject = "") {
+  const s = String(text || "").replace(/\r\n?/g, "\n").replace(/[\u00a0\u202f\u2009]/g, " ").replace(/[\u200b-\u200f\ufeff]/g, "").replace(/’/g, "'").replace(/\bw\/\s*(?=\S)/gi, "with ").replace(/(?:\b(?:at|around)\s+)?\b(\d{1,2}(?::\d{2})?)\s?-?ish\b/gi, "at $1").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{2,}/g, "\n").trim().slice(0, 6000);
+  const sub = String(subject || "").replace(/’/g, "'").trim(), all = s || sub; if (!/[a-z]/i.test(all)) return null;
+  const links = all.match(MS_LINK) || [], read = all.replace(MS_LINK, m => " ".repeat(m.length)), lines = all.split("\n").map(l => l.trim()).filter(l => l && !/^https?:\S+$/i.test(l));
+  let dates = msDates(read, now), times = msTimes(read, dates);
+  // the day: with a time beside it, not past, not a deadline
+  const label = read.match(/(?:^|(?<=[.!?] ))(?:location|loc|where|address|venue|place)\s*:\s*(\S.*)$/im), addr = read.match(new RegExp(MS_ADDR));
+  if (addr) { const a = addr.index, b = a + addr[0].length; times = times.filter(x => x.end <= a || x.i >= b); dates = dates.filter(x => x.end <= a || x.i >= b); }
+  const start = times.filter(x => !x.early), use = start.length ? start : times;
+  const pick = (d, k) => { const next = dates[k + 1]?.i ?? Infinity, prev = dates[k - 1]?.end ?? 0;
+    return use.find(x => x.i >= d.end && x.i - d.end <= 60 && x.i < next) || [...use].reverse().find(x => x.end <= d.i && d.i - x.end <= 40 && x.i >= prev) || null; };
+  let best = null;
+  // a stay: the check-in, not the check-out
+  const stay = /\bcheck[\s-]?out\b/i.test(read) && read.match(/\bcheck[\s-]?in\b/i);
+  dates.forEach((d, k) => {
+    if (d.day < now.day) return;
+    const at = pick(d, k), score = (at ? 3 : 0) + (d.abs ? 1 : 0) - (MS_NOT.test(read.slice(Math.max(0, d.i - 40), d.i)) || MS_OLD.test(read.slice(Math.max(0, d.i - 60), d.i)) ? 5 : 0);
+    if (!best || score > best.score) best = { d, at, score };
+  });
+  if (stay) { const k = dates.findIndex(d => d.i > stay.index), d = dates[k]; if (d && d.day >= now.day) best = { d, at: times.find(x => x.i >= d.end && x.i - d.end <= 60 && x.i < (dates[k + 1]?.i ?? Infinity)), score: 9 }; }
+  if (best && best.score < -1) best = null;
+  let day = best ? best.d.day : null, time = best?.at || (best && !stay && use.length === 1 ? use[0] : null);
+  if (!best && !dates.length && use.length === 1 && use[0].hm > now.hm) { day = now.day; time = use[0]; }   // "see you at 7pm": today
+  if (best?.d.tonight && !time) time = { hm: "19:00", mins: 0 };
+  if (best && !best.d.abs && time && day === now.day && time.hm <= now.hm) day = msPlus(day, 7);   // "Tuesday at 9" on Tuesday afternoon
+  if (day && time?.days) day = msPlus(day, time.days);
+  let mins = time?.mins || 0;
+  if (time && !mins) { const m = read.match(/(?:\b(?:duration|length|lasts?|for|takes?)\b\s*:?|\()\s*(?:about |approximately |up to )?(\d{1,3})[ -]?(min(?:ute)?s?|hours?|hrs?)\b(?!\s*(?:early|before|prior|late|notice))/i);
+    if (m) { const k = +m[1] * (/^h/i.test(m[2]) ? 60 : 1); if (k > 0 && k < 1440) mins = k; } }
+  const from = msFrom(all), spans = [...dates, ...times, ...(addr ? [{ i: addr.index, end: addr.index + addr[0].length }] : [])].sort((a, b) => a.i - b.i);
+  const hotel = stay && best && read.match(new RegExp(`\\b(?:at|to)\\s+((?:The\\s+)?${MS_NAME})`)), inn = hotel ? msName(hotel[1]) : "";
+  let what = stay && best ? "check in" + (inn || from ? " at " + (inn || from) : "") : msWhat(all, lines, sub, from, spans, best ? best.d.i : time ? time.i || 0 : 0);
+  if (!what || !/[a-z]/i.test(what)) what = from ? "appointment with " + from : day ? "appointment" : "";
+  if (!what) return null;
+  what = what.charAt(0).toUpperCase() + what.slice(1);
+  if (/^Pay /.test(what)) what = "pay " + what.slice(4);
+  const meet = all.match(MS_MEET);
+  const place = msCut((label ? label[1].split(/\.\s+(?=(?:Reply|Please|Call|Text|If|Bring|Arrive|We|You|To|See|Free|Parking)\b)/)[0] : addr ? addr[0] : meet ? meet[0] : "").replace(/[\s,;.]+$/, ""), 120);
+  // a time that said its zone, or a Colorado address, is by the clock at home, also on a trip
+  const home = !!time && (!!time.home || /,\s*(?:CO|Colorado)\b/.test(place));
+  if (!day) return { what, day: null, time: null, mins: 0, place, home, box: what + (links.length && !meet ? " " + links[0] : "") };
+  // the line for the box, checked by reading it back: words in the name that would change the day or time come out
+  const M = new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).replace(",", "");
+  const when = M + (time ? ` ${qaTime(time.hm)}` + (mins ? ` for ${mins} min` : "") : "");
+  for (const w of [what, what.replace(/[\d:;.@/]+/g, " ").replace(/\s+/g, " ").trim(), from ? "Appointment with " + from.replace(/[\d:;.@/]+/g, "") : "", "Appointment"]) {
+    if (!w) continue;
+    const box = `${w} ${when}`, q = parseQuick(box, now), one = splitQuick(box);
+    if (one.length === 1 && one[0] === box && q && q.what === w && q.day === day && q.time === (time ? time.hm : null) && !q.repeat && (q.mins || 0) === mins) return { what: w, day, time: time ? time.hm : null, mins, place, home, box };
+  }
+  return null;
+}
+// the message as the event keeps it: quoted, with its tags, tick boxes and shouted labels ("RENEWAL:") defused, so no
+// line of it can be taken for one of the app's own marks
+const msNote = (text) => "From a message:\n" + String(text || "").replace(/\r\n?/g, "\n").replace(/[<>]/g, " ").replace(/[☐☑]/g, "-").replace(/([A-Z]{3,}):/g, "$1 :").replace(/\n\s*\n+/g, "\n").trim().slice(0, 1500).split("\n").map(l => "> " + l.trim()).join("\n");
 // ---- quick add: write ----
 const qaNow = () => ({ day: today(), hm: localISO(new Date()).slice(11, 16) });
 // what the words mean; a "When" chip counts only when the words name no day ("dentist 3pm" + Tomorrow = tomorrow 3 PM)
@@ -3230,18 +3716,19 @@ const qaRead = (what, chip = "") => AWAY ? awayRead(what, chip, AWAY) : qaChip(w
 // the new event as create_event takes it: at its time for as long as the words say, else 30 real minutes (Denver wall times; a time the clocks skip, 2:30 AM
 // on spring-forward night, is written as 3:30 AM, as Android's quickBody does; one the clocks show twice is the first, unless
 // the words meant the second (q.off), and the second one goes with its offset: calTime) or all day; its repeat. Same event as QuickAdd.kt.
-function qaEvent(q) {
+// msg: what came with it from a message ({ place, note }): where it is, and the message in its notes.
+function qaEvent(q, msg = null) {
   const at = q.time && qaAt(q);
-  return { summary: "Personal: " + q.what, description: "Added in the My Life app.", notificationLevel: "NONE",
+  return { summary: "Personal: " + q.what, description: "Added in the My Life app." + (msg?.note ? "\n" + msg.note : ""), ...(msg?.place ? { location: msg.place } : {}), notificationLevel: "NONE",
     ...(at ? { startTime: calTime(at), endTime: calTime(new Date(+at + (q.mins || 30) * 60e3)) } : { allDay: true, startTime: q.day + "T00:00:00", endTime: plusDay(q.day) + "T00:00:00" }),
     ...(q.repeat ? { recurrenceData: [q.repeat] } : {}) };
 }
 // Put it on the calendar: at its time (30 minutes unless you said how long, the calendar's own reminders) or all day, repeating when you said so.
 // The card shows up at once; Undo deletes it (or, where the page may not delete, drops it).
-async function addQuick(q) {
+async function addQuick(q, msg = null) {
   if (!mcp) { toast("Open this in Claude with Google Calendar connected."); return false; }
   if (offlineNow()) return false;
-  const args = qaEvent(q);
+  const args = qaEvent(q, msg);
   let made;
   try { made = await payload(mcp.callTool(CAL, "create_event", args)); } catch (e) { toast(writeErr(e)); return false; }
   const id = (made?.event || made)?.id;
@@ -3284,10 +3771,10 @@ async function addMany(pieces) {
   return !failed;
 }
 // the words with a day go straight on the calendar; without one they're a to-do for the Pocket processor (as before)
-async function addOrQueue(what, chip = "") {
+async function addOrQueue(what, chip = "", msg = null) {
   const q = qaRead(what, chip); if (!q) return false;
   if (!q.what) { toast("Say what it is, too."); return false; }
-  if (q.day) return addQuick(q);
+  if (q.day) return addQuick(q, msg);
   await queue(taskText(what, chip)); return true;
 }
 // something new for a free stretch: at its time, whatever day the words say, for as long as they say ("gym for 1 hour")
@@ -3309,20 +3796,45 @@ let QA_TEXT = "";
 const QA_SR = typeof window !== "undefined" && !/Electron/.test(navigator.userAgent) ? (window.SpeechRecognition || window.webkitSpeechRecognition || null) : null;
 // a change ("move dentist to thu 4pm") comes first: the box says the move, and the button says Move
 const qaChange = (t) => AWAY ? awayChange(t, chItems(EV), AWAY) : chParse(t, chItems(EV), chNow());
-const qaBoxPreview = (t) => { const c = qaChange(t); if (c) return c.err || c.said; const ps = splitQuick(t); return ps.length > 1 ? qaManyPreview(ps.map(p => qaRead(p)), today()) : qaPreview(qaRead(ps[0] || t), today()); };
-const qaBoxAdd = (t) => { const c = qaChange(t); if (c) { if (c.err) { toast(c.err); return false; } return chApply(c); } const ps = splitQuick(t); return ps.length > 1 ? addMany(ps) : addOrQueue(ps[0] || t); };
+const qaBoxPreview = (t) => { if (QA_MSG) return qaPreview(qaRead(t), today()); const M = qaMoney(t); if (M) return tmPreview(M, tmCtx().day, tmLog()); const c = qaChange(t); if (c) return c.err || c.said; const ps = splitQuick(t); return ps.length > 1 ? qaManyPreview(ps.map(p => qaRead(p)), today()) : qaPreview(qaRead(ps[0] || t), today()); };
+const qaBoxAdd = (t) => { const M = qaMoney(t); if (M) return qaMoneyAdd(M); const c = qaChange(t); if (c) { if (c.err) { toast(c.err); return false; } return chApply(c); } const ps = splitQuick(t); return ps.length > 1 ? addMany(ps) : addOrQueue(ps[0] || t); };
+// a pasted message ("Reminder: your appointment with Dr. Smith is Jan 12 at 9:15…") becomes one line to check, and what
+// came with it: { place, note, raw }. Null for a line to add as it is: short words, a list, or several things each with a day.
+let QA_MSG = null;
+function qaPasted(raw, now) {
+  const s = String(raw || "").trim(); if (s.length < 25 && !s.includes("\n")) return null;
+  const lines = s.split(/\r?\n/).filter(l => l.trim()); if (lines.length > 1 && lines.every(l => /^\s*(?:[-*•☐]|\d+[.)])\s/.test(l))) return null;
+  const ps = splitQuick(s), days = ps.filter(p => msDates(p, now).length).length, voice = /\b(?:your|you|you're|we|our|let's|hey|hi|hello|want|reminder|confirmed)\b|\?\s*$/i.test(s.replace(/’/g, "'"));
+  if (!voice && days === ps.length && (ps.length > 1 || (lines.length === 1 && s.length <= 60))) return null;
+  const m = readMessage(s, now); return m?.day ? { ...m, note: msNote(s), raw: s.replace(/\s+/g, " ") } : null;
+}
+const qaMsgSay = (m) => `From your message${m.place ? " · 📍 " + (/^https?:/i.test(m.place) ? "call link" : short(m.place)) : ""} · its text goes in the notes`;
+const qaMsgLine = () => QA_MSG ? `<span>${esc(qaMsgSay(QA_MSG))}</span><button type="button" class="l" id="qaRaw">Use it as pasted</button>` : "";
+const qaMsgShow = () => { const m = $("#qaMsg"); if (!m) return; m.innerHTML = qaMsgLine(); m.classList.toggle("hide", !QA_MSG); };
+// Add with a message behind it: one thing, never a move or several, with its place and its text
+const qaMsgAdd = (t) => addOrQueue(t, "", QA_MSG);
+document.addEventListener("paste", (e) => {
+  const i = e.target; if (i.id !== "qaIn" || (i.value.trim() && i.value.slice(i.selectionStart, i.selectionEnd).trim() !== i.value.trim())) return;
+  const m = qaPasted(e.clipboardData?.getData("text/plain"), AWAY ? wallIn(Date.now(), AWAY.zone) : chNow()); if (!m) return;
+  e.preventDefault(); QA_MSG = m; QA_TEXT = i.value = m.box + (AWAY && m.home ? ` ${HOME_CITY} time` : ""); qaShow(); qaMsgShow();
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#qaRaw") || !QA_MSG) return;
+  QA_TEXT = QA_MSG.raw; QA_MSG = null; const i = $("#qaIn"); if (i) { i.value = QA_TEXT; i.focus(); } qaShow(); qaMsgShow();
+});
 const quickBar = () => `<form class="card qa" id="qaForm" role="group" aria-label="Quick add"><div class="qa-row"><input id="qaIn" value="${esc(QA_TEXT)}" placeholder="Add: dentist tue 3pm…" aria-label="Quick add: one or several reminders, bills or to-dos, with their day and time; or move one (move dentist to thu 4pm)" aria-describedby="qaPrev" autocomplete="off" enterkeyhint="done">${QA_SR ? `<button type="button" id="qaMic" class="qa-mic" aria-label="Say it: speak one or several things to add" aria-pressed="false">🎤</button>` : ""}<button id="qaGo">${qaGoSay(QA_TEXT)}</button></div>
-  <div class="qa-prev${QA_TEXT ? "" : " hide"}" id="qaPrev" aria-live="polite">${esc(qaBoxPreview(QA_TEXT))}</div></form>`;
-const qaGoSay = (t) => { if (t && /^\s*(?:(?:please|can you|could you|ok|okay)\s+)?(?:move|reschedule|re-schedule|push|bump|shift|slide|postpone|delay)\s/i.test(t) && qaChange(t)) return "Move"; const n = splitQuick(t).length; return n > 1 ? `Add ${n}` : "Add"; };
+  <div class="qa-prev${QA_TEXT ? "" : " hide"}" id="qaPrev" aria-live="polite">${esc(qaBoxPreview(QA_TEXT))}</div>
+  <div class="qa-msg${QA_MSG ? "" : " hide"}" id="qaMsg">${qaMsgLine()}</div></form>`;
+const qaGoSay = (t) => { if (QA_MSG) return "Add"; if (qaMoney(t)?.list) return "Log it"; if (t && /^\s*(?:(?:please|can you|could you|ok|okay)\s+)?(?:move|reschedule|re-schedule|push|bump|shift|slide|postpone|delay)\s/i.test(t) && qaChange(t)) return "Move"; const n = splitQuick(t).length; return n > 1 ? `Add ${n}` : "Add"; };
 const qaShow = () => { const p = $("#qaPrev"); if (!p) return; p.textContent = qaBoxPreview(QA_TEXT); p.classList.toggle("hide", !QA_TEXT.trim()); const g = $("#qaGo"); if (g) g.textContent = qaGoSay(QA_TEXT); };
 document.addEventListener("input", (e) => {
   if (e.target.id !== "qaIn") return;
-  QA_TEXT = e.target.value; qaShow();
+  QA_TEXT = e.target.value; if (QA_MSG && !QA_TEXT.trim()) { QA_MSG = null; qaMsgShow(); } qaShow();
 });
 document.addEventListener("submit", async (e) => {
   if (e.target.id !== "qaForm") return; e.preventDefault();
   const text = QA_TEXT.trim(); if (!text) return $("#qaIn").focus();
-  if (await qaBoxAdd(text)) { QA_TEXT = ""; const i = $("#qaIn"); if (i) { i.value = ""; qaShow(); } }
+  if (await (QA_MSG ? qaMsgAdd(text) : qaBoxAdd(text))) { QA_TEXT = ""; QA_MSG = null; qaMsgShow(); const i = $("#qaIn"); if (i) { i.value = ""; qaShow(); } }
 });
 let qaRec = null;
 // Two things at once: move the softer one, or say it is fine
@@ -3618,7 +4130,7 @@ const SUGS = {
   life: ["What bills are coming up?", "Any returns closing soon?", "What upkeep is due?"],
 };
 function renderSugs() { $("#sugs").innerHTML = SUGS[tab].map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join(""); }
-const compact = (e) => ({ title: e.summary, when: fmtWhen(e), description: String(e.description || "").slice(0, 2500) });
+const compact = (e) => ({ title: e.summary, when: fmtWhen(e), ...(e.location ? { location: e.location } : {}), description: String(e.description || "").slice(0, 2500) });
 const TOOLS = () => [
   { name: "search_calendar", description: "Search Bradley's Google Calendar (primary). Returns matching events with titles, times and descriptions. Use words from titles like 'Personal: pool log', 'betting slate', 'PRICE-WATCH', 'bills'.",
     inputSchema: { type: "object", properties: { query: { type: "string" }, days_back: { type: "integer", default: 14 }, days_ahead: { type: "integer", default: 30 } }, required: ["query"] },
@@ -3649,8 +4161,470 @@ async function ask(q) {
   } finally { $("#askGo").disabled = false; }
 }
 $("#askForm").addEventListener("submit", (e) => { e.preventDefault();
+  const r = askNow($("#askIn").value); if (r && !r.unsure) { showFound($("#askIn").value); $("#askIn").blur(); return; }   // answered right here: no Claude needed
   if ($("#askCard").classList.contains("searchonly")) { $("#askIn").blur(); return; }   // no Claude here: Enter just closes the keyboard
   showFound(""); ask($("#askIn").value); });
+
+// ============ ask your calendar ============
+// Plain questions in the top box, answered on the spot from what this page has loaded; no Claude and no network: "am I free
+// Thursday at 3?", "when did I last change the filter?", "when do I fly home?", "what bills are due next week?". Strict on
+// purpose: every word has to be understood, else there is no answer (the search results and Ask Claude are still there).
+// A question about one thing ("when is the dentist") names whatever it found, so a wrong match can be seen.
+// Same rules as Android's Ask.kt; both answer appcheck/fixtures/ask-cases.json.
+// Look-ahead and look-back: the calendar here holds 2 weeks back and a month ahead (D.a … D.b); logs go all the way back.
+// An answer that needs more says so and offers to look there (more: { a, b, q: the words to look for }).
+const ASK_NOT = /\b(?:not|no|never|except|without|besides|instead|or|unless|isnt|arent|wasnt|dont|doesnt|didnt|cant|cannot|wont|havent)\b/;
+const ASK_OPEN = /^(?:what|when|where|which|how|who|am i|do i|did i|have i|is there|are there|will i|the last time|last time)\b/;
+// lower case, contractions opened, no punctuation, no "hey" or "please"
+function askPlain(text) {
+  let s = fold(text).replace(/[‘’`]/g, "'").replace(/\b(what|when|where|who|how|there|that|it)'s\b/g, "$1 is").replace(/\b(what|when|where)s\b/g, "$1 is")
+    .replace(/\bi'm\b/g, "i am").replace(/\bi've\b/g, "i have").replace(/\bi'll\b/g, "i will").replace(/'/g, "").replace(/[?!"“”…]+/g, " ").replace(/[.,;]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+  for (let i = 0; i < 3; i++) s = s.replace(/^(?:hey|hi|ok|okay|so|and|please|claude|tell me|(?:can|could) you (?:please )?(?:tell me|check|see))\s+/, "").replace(/\s+(?:please|thanks|thank you)$/, "");
+  return s;
+}
+// ---- the words of a thing ----
+const ASK_SMALL = new Set("a an the my our your this that these those to for of on in at with is are was were be been am do does did will would i me we us it have has had got got im and s next upcoming scheduled planned booked".split(" "));
+const ASK_VERB = new Set("go went going gone get got getting have had having take took taking taken make made making do did doing done visit play see saw seen seeing need pick start use attend meet met meeting plans plan thing things".split(" "));   // left out when the thing itself is named
+const ASK_SAME = { paid: "pay", went: "go", bought: "buy", took: "take", taken: "take", met: "meet", saw: "see", seen: "see", drove: "drive", ran: "run", ate: "eat", flew: "fly", flown: "fly", sent: "send", wrote: "write",
+  replace: "change", replaced: "change", replacing: "change", replacement: "change", swap: "change", swapped: "change", doctor: "dr", doctors: "dr", doc: "dr", bday: "birthday", bdays: "birthday", appt: "appointment", appts: "appointment", vet: "vet" };
+function askStem(w) {
+  w = ASK_SAME[w] || w; if (w.length < 4 || /\d/.test(w)) return w;
+  const two = (x) => /([^lsz])\1$/.test(x) ? x.slice(0, -1) : x;
+  if (/ies$/.test(w)) w = w.slice(0, -3) + "i"; else if (/ing$/.test(w) && w.length > 5) w = two(w.slice(0, -3)); else if (/ed$/.test(w) && w.length > 4) w = two(w.slice(0, -2));
+  else if (/(?:ches|shes|sses|xes)$/.test(w)) w = w.slice(0, -2); else if (/s$/.test(w) && !/ss$/.test(w)) w = w.slice(0, -1);
+  return w.replace(/e$/, "").replace(/y$/, "i");
+}
+// ("from Vienna" is one word: a flight from there isn't one to there)
+const askWords = (s) => goWords(fold(s).replace(/\bfrom\s+(?=[a-z])/g, "from"));
+const askStems = (s) => askWords(s).map(askStem);
+const ASK_VAGUE = /\b(?:anything|something|everything|nothing|anyone|someone|everyone|he|she|they|them|him|her)\b/;   // who or what isn't said
+// the words that name the thing asked about: small words out, and "take out the trash" is asked by "trash"
+function askTopic(s) {
+  const all = askWords(s).filter(w => !ASK_SMALL.has(w)), own = all.filter(w => !ASK_VERB.has(w));
+  return (own.length ? own : all).map(askStem);
+}
+// words that mean a kind of thing, not a word in its name
+const ASK_KIND = { appointment: ["appt"], bill: ["pay"], payment: ["pay"], trip: ["travel"], travel: ["travel"], return: ["ret"], renewal: ["renewal"], trial: ["renewal"], subscription: ["renewal"],
+  upkeep: ["upkeep"], chor: ["upkeep"], maintenanc: ["upkeep"], birthdai: ["yearly"], anniversari: ["yearly"] };
+// the calendar's own mark for each kind, to search it further out
+const ASK_FIND = { appointment: "APPT", bill: "pay", payment: "pay", flight: "TRIP", fli: "TRIP", trip: "TRIP", travel: "TRIP", hotel: "TRIP", return: "RETURN-BY", renewal: "RENEWAL", trial: "RENEWAL", subscription: "RENEWAL", upkeep: "UPKEEP", chor: "UPKEEP", maintenanc: "UPKEEP", birthdai: "YEARLY-DATE", anniversari: "YEARLY-DATE", golf: "tee", round: "tee" };
+const askKindOk = (w, e) => (ASK_KIND[w] || []).includes(kindOf(e)) || (/^(?:tee|golf|round)$/.test(w) && isTee(e)) || (w === "hotel" && /🏨/.test(title(e))) || (/^(?:flight|fli)$/.test(w) && /^Personal: ✈/.test(title(e)));
+const askCity = (code) => code === HOME_AP ? HOME_CITY : AIRPORTS[code]?.[0] || code;
+// does every word name this: in its name (or kind); wide: its place and notes too
+function askHit(e, words, wide = false) {
+  const f = flightOf(e), own = askStems(nice(e) + (f ? ` ${askCity(f.to)} from ${askCity(f.from)}` : "") + (wide ? " " + (e.location || "") + " " + plainLines(e.description).join(" ") : ""));
+  return words.every(w => askKindOk(w, e) || own.some(x => x === w || (w.length > 4 && x.startsWith(w))));
+}
+// ---- when ----
+const ASK_MON = "(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)";
+const ASK_T = "(?:(\\d{1,2})(?::(\\d{2}))?\\s*([ap])?\\.?m?\\.?|(noon|midnight))";
+// the days (a … b), the part of the day or the times, and how long, taken out of the words; rest: what's left.
+// past: the question is about what was ("on friday" is the last one). bad: two days at once, or a time that can't be.
+function askWhen(text, past, t, hm) {
+  const W = { a: null, b: null, say: "", part: "", from: null, to: null, at: null, mins: 0, rest: "", bad: false };
+  let s = " " + text + " ";
+  const cut = (re, f) => { const m = s.match(new RegExp(re, "i")); if (!m) return false; s = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length); f(m); return true; };
+  const wd = (d) => new Date(d + "T12:00:00Z").getUTCDay(), mon = (d) => plusDay(d, -((wd(d) + 6) % 7)), n = (w) => /^\d+$/.test(w) ? +w : QA_WORDS[w] || 0;
+  const month = (y, m) => { const x = new Date(Date.UTC(y, m - 1, 1, 12)), z = new Date(Date.UTC(y, m, 0, 12)); return [x.toISOString().slice(0, 10), z.toISOString().slice(0, 10)]; };
+  const Y = +t.slice(0, 4), M = +t.slice(5, 7), monName = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  const set = (a, b, say) => { if (W.a) W.bad = true; W.a = a; W.b = b; W.say = say; };
+  s = s.replace(/\s(?:between|from)\s+now\s+(?:and|to|until|till)(?=\s)/, " by");
+  // "from 2 to 4", "2-4pm", "between 10 and noon": the second time follows the first, and lends it its am or pm
+  cut("\\s(?:from\\s+|between\\s+|at\\s+)?" + ASK_T + "\\s*(?:-|–|to|until|till|and)\\s*" + ASK_T + "(?=\\s)", (m) => {
+    const read = (h, mi, ap, name) => { if (name) return name === "noon" ? 720 : 1440; if (+h < 1 || +h > 12 || +(mi || 0) > 59) { W.bad = true; return 0; } return (+h % 12 + (ap === "p" ? 12 : 0)) * 60 + +(mi || 0); };
+    if (/\sand\s/.test(m[0]) && !/between/.test(m[0])) W.bad = true;   // "at 2 and 4" is two times
+    let a = read(...m.slice(1, 5)), b = read(...m.slice(5, 9)); const am = m[3] || m[4], bm = m[7] || m[8];
+    if (!am && bm && a + 720 < b) a += 720;
+    if (!am && !bm && !/\smorning\s/.test(s) && (+m[1] <= 6 || +m[1] === 12 || W.part === "evening" || /\s(?:evening|night|afternoon|tonight)\s/.test(s))) a += a < 720 ? 720 : 0;
+    if (!bm) while (b <= a && b < 1440) b += 720;
+    if (b <= a || b > 1440) W.bad = true; W.from = a; W.to = b; });
+  const L = qaLen(s); if (L) { W.mins = L.mins; s = L.s; }
+  // a part of the day
+  cut("\\slast\\s+night(?=\\s)", () => { set(plusDay(t, -1), plusDay(t, -1), "last night"); W.part = "evening"; })
+    || cut("\\stonight(?=\\s)", () => { set(t, t, "tonight"); W.part = "evening"; })
+    || cut("\\sthis\\s+(morning|afternoon|evening)(?=\\s)", (m) => { set(t, t, "this " + m[1]); W.part = m[1]; })
+    || cut("\\s(?:in\\s+the\\s+|during\\s+the\\s+|at\\s+)?(morning|afternoon|evening|night)(?=\\s)", (m) => { W.part = m[1] === "night" ? "evening" : m[1]; });
+  // from or until a time: "after 5", "before noon"
+  cut("\\s(after|before|by|until|till|from)\\s+" + ASK_T + "(?=\\s)", (m) => {
+    let h = m[5] ? (m[5] === "noon" ? 12 : 24) : +m[2], mi = +(m[3] || 0);
+    if (!m[5]) { if (h < 1 || h > 12 || mi > 59) return void (W.bad = true); h = m[4] ? h % 12 + (m[4] === "p" ? 12 : 0) : h === 12 ? 12 : h <= 6 || W.part === "evening" ? h + 12 : h; }
+    if (W.from !== null && W.to !== null) W.bad = true; W[/after|from/.test(m[1]) ? "from" : "to"] = h * 60 + mi; });
+  // since / by a day: "since Friday", "by Friday", "before Jan 5"
+  const edge = s.match(/\s(since|by|before|until|till|through|thru)\s+(.+?)\s*$/);
+  if (edge) {
+    const E = askWhen(edge[2], edge[1] === "since", t, hm);
+    if (E.a && !E.rest && !E.bad && !E.part && E.at === null && E.from === null && E.to === null) {
+      s = s.slice(0, edge.index) + " ";
+      if (edge[1] === "since") set(E.a, t, "since " + E.say); else set(t, edge[1] === "before" ? plusDay(E.a, -1) : E.b, `${edge[1] === "before" ? "before" : "by"} ${E.say}`);
+    }
+  }
+  // several days
+  cut("\\s(?:the\\s+)?day\\s+before\\s+yesterday(?=\\s)", () => set(plusDay(t, -2), plusDay(t, -2), "")) || cut("\\syesterday(?=\\s)", () => set(plusDay(t, -1), plusDay(t, -1), "yesterday"));
+  cut("\\s(?:the\\s+)?rest\\s+of\\s+(?:the|this)\\s+week(?=\\s)", () => set(t, plusDay(mon(t), 6), "the rest of this week"));
+  cut("\\s(?:(?:in|over|during|for|on)\\s+)?(?:the\\s+)?(next|coming|last|past)\\s+" + QA_NUM + "\\s+(day|week|month)s?(?=\\s)", (m) => {
+    const k = n(m[2]), u = m[3], back = /last|past/.test(m[1]), days = u === "day" ? k : u === "week" ? 7 * k : 0; if (!k) return void (W.bad = true);
+    const far = u === "month" ? addMonths(t, back ? -k : k) : plusDay(t, back ? -days : days), say = `the ${back ? "last" : "next"} ${k === 1 ? u : `${k} ${u}s`}`;
+    if (back) set(far, t, say); else set(t, plusDay(far, -1), say); });
+  cut("\\s(?:(?:in|over|during|for|on)\\s+)?(this|the|next|last|past)\\s+(week|weekend|month|year)(?=\\s)", (m) => {
+    const u = m[2], w = m[1] === "the" ? "this" : m[1], k = w === "next" ? 1 : w === "last" ? -1 : 0, say = `${w} ${u}`;
+    if (w === "past") return set(u === "week" ? plusDay(t, -7) : u === "month" ? addMonths(t, -1) : u === "year" ? addMonths(t, -12) : plusDay(mon(t), -2), u === "weekend" ? plusDay(mon(t), -1) : t, u === "weekend" ? "last weekend" : `the last ${u}`);
+    if (u === "week") set(plusDay(mon(t), 7 * k), plusDay(mon(t), 7 * k + 6), say);
+    else if (u === "weekend") { const sat = plusDay(mon(t), 5 + 7 * k); set(sat, plusDay(sat, 1), say); }
+    else if (u === "month") { const [a, b] = month(Y, M + k); set(a, b, say); }
+    else set(`${Y + k}-01-01`, `${Y + k}-12-31`, say); });
+  cut("\\s(?:in|during|for|this|next|last)\\s+" + ASK_MON + "(?:\\s+(\\d{4}))?(?=\\s)(?!\\s+\\d{1,2}(?:st|nd|rd|th)?\\s)", (m) => { const mo = QA_MONTHS.indexOf(m[1].slice(0, 3)) + 1;
+    const y = m[2] ? +m[2] : past || /^\s*last/i.test(m[0]) ? (mo > M || (mo === M && /^\s*last/i.test(m[0])) ? Y - 1 : Y) : mo < M ? Y + 1 : Y, [a, b] = month(y, mo); set(a, b, "in " + monName(a) + (y === Y ? "" : " " + y)); });
+  if (/\b(?:ski|skied|skiing)\b/.test(s)) cut("\\s(?:this\\s+|the\\s+)?season(?=\\s)", () => { const y = M >= 9 ? Y : Y - 1; set(y + "-09-01", y + 1 + "-08-31", "this season"); });
+  cut("\\s(?:right\\s+)?now(?=\\s)", () => { set(t, t, "today"); W.at = +hm.slice(0, 2) * 60 + +hm.slice(3); });
+  cut("\\s" + QA_NUM + "\\s+(day|week|month)s?\\s+ago(?=\\s)", (m) => { const k = n(m[1]), d = m[2] === "month" ? addMonths(t, -k) : plusDay(t, -k * (m[2] === "week" ? 7 : 1)); set(d, d, ""); });
+  cut("\\s(?:on\\s+)?(?:last|this\\s+past)\\s+" + QA_WD + "(?=\\s)", (m) => { const k = (wd(t) - QA_DAYS[m[1].slice(0, 3)] + 7) % 7 || 7; set(plusDay(t, -k), plusDay(t, -k), ""); });
+  // days everyone knows by name: the next one, or the last when it's about what was
+  const named = (re, say, on) => cut("\\s(?:on\\s+|for\\s+)?" + re + "(?=\\s)", () => { let d = on(Y); if (past ? d > t : d < t) d = on(past ? Y - 1 : Y + 1); set(d, d, say); });
+  named("christmas\\s+eve", "Christmas Eve", (y) => y + "-12-24") || named("(?:christmas|xmas)(?:\\s+day)?", "Christmas", (y) => y + "-12-25")
+    || named("new\\s+years\\s+eve", "New Year's Eve", (y) => y + "-12-31") || named("new\\s+years?(?:\\s+day)?", "New Year's Day", (y) => y + "-01-01")
+    || named("valentines(?:\\s+day)?", "Valentine's Day", (y) => y + "-02-14") || named("halloween", "Halloween", (y) => y + "-10-31")
+    || named("thanksgiving(?:\\s+day)?", "Thanksgiving", (y) => { const d = y + "-11-01"; return plusDay(d, (4 - wd(d) + 7) % 7 + 21); });
+  // one day and a time, read as the quick add reads them
+  const q = parseQuick(s, { day: t, hm });
+  if (q) {
+    if (q.repeat) W.bad = true;
+    W.rest = q.what;
+    if (q.time) { W.at = +q.time.slice(0, 2) * 60 + +q.time.slice(3); if (W.part === "evening" && W.at < 720) W.at += 720; if (q.mins) W.mins = q.mins; }
+    if (q.day) {
+      let d = q.day; const timeOnly = q.time ? (parseQuick("x at " + q.time, { day: t, hm }) || {}).day : null;
+      const dated = !/\d{4}/.test(s) && new RegExp("\\s(?:" + QA_MON + "\\s+\\d|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?" + QA_MON + "|\\d{1,2}/\\d)", "i").test(s);
+      if (past && d > t && !/\btom|\btmr|\btmw/i.test(s)) d = dated ? addMonths(d, -12) : new RegExp("\\s" + QA_WD + "\\s", "i").test(s) ? plusDay(d, -7) : /\d(?:st|nd|rd|th)\b/.test(s) ? addMonths(d, -1) : d;
+      else if (dated && ymdDiff(t, d) > 300) d = addMonths(d, -12);
+      const wdSaid = !dated && new RegExp("\\s" + QA_WD + "\\s", "i").test(s);
+      if (!W.a) set(d, d, "");
+      else if (wdSaid && ymdDiff(W.a, W.b) === 6) { while (wd(W.a) !== wd(d)) W.a = plusDay(W.a, 1); W.b = W.a; W.say = ""; }   // "Friday next week"
+      else if (d !== timeOnly) W.bad = true;
+    }
+  }
+  // "in the morning" alone is the next one
+  if (W.part && !W.a) { const end = { morning: "12:00", afternoon: "17:00", evening: "22:00" }[W.part], d = past ? t : hm < end ? t : plusDay(t, 1); set(d, d, ""); }
+  if (W.a && !W.say) W.say = askDay(W.a, t);
+  if (W.part && !/morning|afternoon|evening|night/.test(W.say)) W.say = W.say === "today" ? "this " + W.part : `${W.say} ${W.a === W.b ? "in the " + W.part : W.part + "s"}`.replace(/^(tomorrow|yesterday) in the /, "$1 ");
+  return W;
+}
+const addMonths = (d, k) => { const m = +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1 + k, y = Math.floor(m / 12), last = new Date(Date.UTC(y, m % 12 + 1, 0, 12)).getUTCDate(); return `${y}-${String(m % 12 + 1).padStart(2, "0")}-${String(Math.min(+d.slice(8), last)).padStart(2, "0")}`; };
+// "today", "tomorrow", "yesterday", "Fri, Jan 1, 2027"
+// (a year is said only when it could be another one: more than half a year away)
+const askDay = (d, t) => d === plusDay(t, -1) ? "yesterday" : Math.abs(ymdDiff(t, d)) < 183 ? qaDay(d, t).replace(/^To(day|morrow)$/, "to$1").replace(/, \d{4}$/, "") : qaDay(d, t);
+const askUp = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// "in 11 days", "17 days ago"; nothing for today, tomorrow and yesterday (the day already says it)
+const askGap = (d, t) => { const n = ymdDiff(t, d); return Math.abs(n) < 2 ? "" : n > 0 ? `in ${n} days` : `${-n} days ago`; };
+const askMin = (m) => `${Math.floor(m / 60) % 12 || 12}${m % 60 ? ":" + String(m % 60).padStart(2, "0") : ""} ${m % 1440 < 720 ? "AM" : "PM"}`;
+const askDur = (ms) => { const m = Math.round(ms / 60e3), h = Math.floor(m / 60), r = m % 60; return [h ? `${h} h` : "", r ? `${r} min` : ""].filter(Boolean).join(" ") || "0 min"; };
+// the logs that say what you did: which words mean the log itself (not something in its lines), and one that must be said
+const ASK_LOGS = [["Personal: pool log", "pool billiards practice session"], ["Personal: ski workout log", "ski workout exercise work out train", /^(?:workout|exercis|work|train)$/], ["Personal: betting lesson log", "betting bet lesson"],
+  ["Personal: car log", "car truck"], ["Personal: ski season log", "ski skiing slope mountain"]];
+const ASK_PART = { morning: [0, 720], afternoon: [720, 1020], evening: [1020, 1440] };
+const ASK_BAG = new Set("what is are was were do did does i my me have had has got get going on happening happen doing planned scheduled plans plan schedule calendar agenda day look looks looking like the a an anything any thing things there to for up coming event events else am will be how busy in at of need".split(" "));
+
+// D: { events, logs (title → event), pays (this month's bills), now (ms), a, b (the days loaded) }
+// → null (not a question), { unsure: true }, or { head, line, note, rows: [{ id, d, n, x, done }], url, more: { a, b, q } }
+function askLife(text, D) {
+  const s = askPlain(text); if (s.length < 4 || !/\s/.test(s)) return null;
+  const open = ASK_OPEN.test(s), t = hereToday(D.now), hm = hereISO(D.now).slice(11, 16), no = open ? { unsure: true } : null;
+  if (ASK_NOT.test(s)) return no;
+  const A = askWith(D, t, hm); let m;
+  const get = (re) => (m = s.match(re));
+  const pick = (r) => r || no;
+  // how long until, how many days left, how long since, how long is
+  if (get(/^how (?:many (?:more )?days|long)(?: (?:is|are) (?:it|there|left))?(?: left)? (?:until|till|til|to|before) (?:i )?(.+)$/)) return pick(A.until(m[1]));
+  if (get(/^how (?:many (?:more )?days|long) (?:(?:are|is|do i have) )?left(?: do i have)?(?: (?:on|of|in|for) (.+))?$/)) return pick(A.left(m[1] || ""));
+  if (get(/^how (?:long|many days)(?: ago)?(?: (?:has it been|is it))? since (?:the last time )?(?:i )?(?:my )?(?:last )?(.+)$/) || get(/^how (?:long|many days) ago (?:did i|was) (?:my )?(?:last )?(.+)$/)) return pick(A.last(m[1], true));
+  if (get(/^how long (?:is|will|does) (.+?)(?: be| take| last)?$/)) return pick(A.long(m[1]));
+  if (get(/^how many (?:times|days) (?:did|have) i (.+)$/)) return pick(A.times(m[1]));
+  // money: the trip's own log when the words name the trip, else bills
+  if (get(/^how much (?:money )?(?:did i|have i) (?:already )?(?:pay|paid|spend|spent) (.+)$/)) { const T = tripNow(D.events, D.now), S = T && tripState(T, D.now), e = T && D.logs[TM_TITLE], L = e && tmRead(e.description), r = L && tmFits(L, S, D.now) && tmAsk(m[1], T, S, L, tpYmd(D.now, T.zone)); if (r) return r; }
+  if (get(/^how much (?:money )?(?:did i|have i) (?:already )?(?:pay|paid|spend|spent)(?: (.*))?$/)) return pick(A.paid((m[1] || "").replace(/^(?:for|on) /, "")));
+  if (get(/^(?:how much|what) (?:money )?do i (?:still )?(?:owe|have to pay|need to pay|have left to pay)(?: (.*))?$/)) return pick(A.due(m[1] || ""));
+  if (get(/^how much (?:is|are|was|were) (?:(?:my|the|all|our) )*(.+?)$/)) return pick(A.much(m[1]));
+  if (get(/^(?:what|which) (?:bills?|payments?)(?: (?:do i have|have i got|are|is|due|left|coming up|to pay|unpaid|open))*(?: (.*))?$/)) return pick(A.due(m[1] || "", /\b(?:did|was|were|had)\b/.test(s)));
+  if (get(/^do i (?:need|have) to pay (?:anything|any bills?|bills?)(?: (.*))?$/)) return pick(A.due(m[1] || ""));
+  // late, or due
+  if (/^(?:what|which things?|anything|is anything) (?:is |are )?(?:overdue|late|past due)$/.test(s)) return A.late();
+  if (get(/^(?:what|which things?|anything|is anything) (?:is |are )?(?:due|coming due)(?: (.*))?$/)) return pick(A.dueAll(m[1] || ""));
+  // free or busy
+  if (get(/^(?:(when|what times?|what days?|which days?) )?(?:am i|will i be|is my calendar)(?: still| all)? (free|available|open|clear|busy|booked)(?: (.*))?$/)) return pick(m[1] && /busy|booked/.test(m[2]) ? A.agenda(m[3] || "", false) : A.free(m[3] || "", false, !m[1]));
+  if (get(/^(?:when |what times? )?(?:do i have|have i got|is there)(?: any| some| a)?(?: (?:free|open) (?:time|hours?|days?|slots?)| time| openings?| gap)(?: free| open)?(?: (.*))?$/)) return pick(A.free(m[1] || ""));
+  if (get(/^is (.+) (?:free|open|clear)$/)) { const r = A.free(m[1], true); if (r) return r; }
+  if (get(/^(?:any )?free(?: time)? (.+)$/)) return A.free(m[1], true);
+  // what's next, and what's on
+  if (/^(?:what|when) is (?:my |the )?(?:coming up )?next(?: (?:thing|event|one|up))?(?: on my calendar| for me)?$/.test(s) || s === "what do i have next") return A.next();
+  { const past = /\b(?:did|was|were|had)\b/.test(s), r = /^(?:what|do i|did i|have i|am i|anything|is there|are there|how)\b/.test(s) ? A.bag(s, past) : null; if (r) return r; }
+  // the last time
+  if (get(/^when did i last (.+)$/) || get(/^when (?:is|was) the last time (?:that )?i (.+)$/) || get(/^when was (?:my |the |our )?(?:last |latest |most recent )?(.+)$/) || get(/^(?:the )?last time (?:that )?i (.+)$/) || get(/^when did i (.+?)(?: last)?$/)) return pick(A.last(m[1], false));
+  if (get(/^(?:did|have) i (?:already |ever )?(.+?)(?: yet| already)?$/)) return pick(A.did(m[1]));
+  // where
+  if (get(/^where (?:is|are|was) (.+)$/)) return pick(A.where(/^i staying\b/.test(m[1]) ? m[1].replace(/^i staying/, "hotel") : m[1]));
+  if (/^where am i staying$/.test(s)) return pick(A.where("hotel"));
+  // one thing: when it is, or whether there is one
+  if (get(/^(?:when|what time|what day|what date) (?:is|are|do|does|am|will) (.+)$/)) return pick(A.when(m[1]));
+  if (get(/^(?:what|when) (?:is|are) (?:my |the )?(next .+)$/)) return pick(A.when(m[1]));
+  if (get(/^(?:do i have|have i got|is there|are there|any)(?: any| a| an| my| the| some)* (.+)$/)) { const r = A.list(m[1]); return /^any /.test(s) ? r : pick(r); }
+  if (get(/^(what|which|how many) (.+?) (?:do i have|have i got|are there|are|is)(?: (?:left|open|planned|scheduled))?(?: (.+))?$/)) return pick(A.list(m[2] + (m[3] ? " " + m[3] : ""), m[1] === "how many"));
+  if (get(/^do i (.+)$/)) return pick(A.list(m[1]));
+  if (get(/^(?:is|are) (?:my |the )(.+)$/)) return A.when(m[1], true);
+  if (get(/^(?:my )?next (.+)$/)) return A.when(m[1], true);
+  return no;
+}
+// the answers, over one set of loaded things
+function askWith(D, t, hm) {
+  const now = D.now, day = (d) => askDay(d, t), at = (e) => +evStart(e), timed = (e) => !!e.start?.dateTime, endOf = (e) => Math.max(at(e), Date.parse(e.end?.dateTime || "") || 0);
+  const quiet = (e) => BRIEFS.includes(kindOf(e)) || ALERT_KINDS.includes(kindOf(e));
+  const live = D.events.filter(e => !quiet(e) && !(NOTICE_RE.test(e.summary || "") && kindOf(e) !== "travel"));
+  // the day it counts for: a return's last day, not its reminder's; what an expiration's notes say
+  const onD = (e) => { const x = kindOf(e) === "expires" && String(e.description || "").match(/EXPIRES:.*?(\d{4}-\d{2}-\d{2})/); return x && x[1] >= evDay(e) ? x[1] : dueDay(e); };
+  const clock = (e) => timed(e) && onD(e) === evDay(e) ? hereTime(at(e)) : "";
+  // a flight from somewhere else goes by the clock on its ticket
+  const flyAt = (e) => { const l = flightOf(e), z = l && (l.zoneFrom || AIRPORTS[l.from]?.[1] || TZ); return l && tpOffset(l.dep, z) !== tpOffset(l.dep, TZ) ? { d: tpYmd(l.dep, z), c: `${tpTime(l.dep, z)} ${askCity(l.from)}` } : null; };
+  // (a stay you're in the middle of says when it ends)
+  const whenOf = (e) => flyAt(e) ? `${day(flyAt(e).d)}, ${flyAt(e).c}` : !timed(e) && onD(e) < t && coversDay(e, t) ? "through " + day(evLastDay(e)) : day(onD(e)) + (clock(e) ? ", " + clock(e) : "");
+  const nameOf = (e) => (isTee(e) ? weekName(e).replace(/^⛳ /, "Tee time: ") : kindOf(e) === "pay" ? billName(e).replace(/(?:\s+bill)?$/i, " bill") : kindOf(e) === "ret" ? "Return " + soonName(e) : nice(e)).replace(/\s+/g, " ").trim();
+  const placeOf = (e) => { const w = evWhere(e.location); return w && !fold(nameOf(e)).includes(fold(w.short)) ? w.short : ""; };
+  const gapOf = (e) => clock(e) && onD(e) === t ? (at(e) > now ? untilText(at(e) - now) : "") : askGap(onD(e), t);
+  const dollars = (e) => { const x = kindOf(e) !== "pay" ? 0 : isDone(e) ? paidAmt(e) : billAmt(e); return x ? cents(x) : ""; };
+  const row = (e) => ({ id: e.id, d: askUp(day(flyAt(e)?.d || onD(e))), n: nameOf(e), x: flyAt(e)?.c || clock(e) || dollars(e), done: isDone(e) });
+  const slotRow = (e) => ({ ...row(e), d: timed(e) ? hereTime(at(e)) : "All day", x: dollars(e) });   // on one day's list the time says more than the day
+  const ahead = live.filter(e => !isDone(e) && (timed(e) && onD(e) === evDay(e) ? endOf(e) > now - 10 * 60e3 && !travelOver(e, now, t) : onD(e) >= t || coversDay(e, t))).sort((a, b) => onD(a).localeCompare(onD(b)) || dayOrder(a, b));
+  const read = (x, past = false) => { const W = askWhen(x, past, t, hm); return W.bad ? null : W; };
+  const plainW = (W) => W && W.at === null && !W.mins && W.from === null && W.to === null && !W.part && !ASK_VAGUE.test(W.rest);   // only days were said
+  const inW = (d, W) => !W.a || (d >= W.a && d <= W.b);
+  const spans = (e, W) => !W.a || (evDay(e) <= W.b && evLastDay(e) >= W.a) || inW(onD(e), W);
+  // where else to look: the words as the calendar has them (its marks for a kind of thing), a year further back or ahead
+  const look = (x, way) => { const g = goWords(x).filter(w => !ASK_SMALL.has(w)), own = g.filter(w => !ASK_VERB.has(w)), q = [...new Set((own.length ? own : g).map(w => ASK_FIND[askStem(w)] || w))].slice(0, 4);
+    return way === "back" ? { a: addMonths(D.a, -12), b: plusDay(D.a, -1), q } : { a: plusDay(D.b, 1), b: addMonths(D.b, 12), q }; };
+  // days asked about that run past what's loaded: said as far as it goes, with the rest a tap away
+  const upTo = (W) => W.b > D.b && W.a <= D.b ? `up to ${day(D.b)}` : W.say;
+  const rest = (W, x) => W.b > D.b && ymdDiff(t, W.b) < 800 ? { more: { ...look(x, "ahead"), b: W.b } } : {};
+  const said = (x) => `“${x.replace(/^(?:my|the|an?|our) (?=.)/, "")}”`;
+  const reach = (W) => W.b > D.b ? `Your calendar is loaded here up to ${day(D.b)}.` : W.a < D.a ? `Your calendar is loaded here from ${day(D.a)} on.` : "";
+  // a trip you're on or going on, when a day falls in it
+  const trip = () => tripsOf(D.events).find(T => T.home === null || T.home > now) || null;
+  // a whole day away on a trip you haven't left for yet (the days you leave and land have their flights on them)
+  const goneOn = (d) => { if (HERE) return ""; const T = tripsOf(D.events).find(T => { const S = tripState(T, now); return S.depDay && d > S.depDay && (!S.homeDay || d < S.homeDay); }); return T ? T.city : ""; };
+  const awayOn = (d) => { const T = tripsOf(D.events).find(T => { const S = tripState(T, now); return S.depDay && d >= S.depDay && (!S.homeDay || d <= S.homeDay); }); if (!T) return ""; const S = tripState(T, now); return `${now < (T.leave ?? 0) ? "You'll be" : "You're"} on your trip to ${T.city}${S.homeDay ? ` until ${day(S.homeDay)}` : ""}.`; };
+
+  // ---- things that happened: ticked off, on the calendar and over, or in a log ----
+  const dropped = (e) => /^DONE \d{4}-\d{2}-\d{2} – (?:dropped|skipped|missed)/im.test(e.description || "");
+  function happened(words) {
+    const out = [], seen = new Set();
+    for (const e of [...D.events, ...(D.pays || [])]) {
+      if (seen.has(e.id) || quiet(e)) continue; seen.add(e.id); if (!askHit(e, words)) continue;
+      const how = String(e.description || "").match(/^DONE (\d{4}-\d{2}-\d{2})/m);
+      if (isDone(e)) { if (dropped(e)) continue; const d = how ? how[1] : evDay(e); if (d <= t) out.push({ d, n: nameOf(e), id: e.id, at: at(e), x: dollars(e) }); }
+      else if ((kindOf(e) === "appt" || kindOf(e) === "travel" || isTee(e) || (timed(e) && endOf(e) - at(e) > 30 * 60e3 && kindOf(e) === "reminder")) && endOf(e) <= now && evDay(e) <= t && !/^Personal: (?:check in|leave) for/.test(title(e))) out.push({ d: evDay(e), n: nameOf(e), id: e.id, at: at(e), x: clock(e) });
+    }
+    for (const [name, about, need] of ASK_LOGS) {
+      const lg = D.logs[name]; if (!lg || (need && !words.some(w => need.test(w)))) continue; const own = askStems(about);
+      const rows = name.includes("season") ? [...String(lg.description || "").matchAll(/^SKI DAY: (\d{4}-\d{2}-\d{2})\s*(.*)$/gm)].map(m => ({ date: m[1], text: m[2] ? "Ski day at " + m[2] : "Ski day" })) : logEntries(lg.description);
+      for (const l of rows) { if (l.date > t || /^(?:skip|missed|no\b|didn)/i.test(l.text)) continue; const st = askStems(l.text);
+        if (words.every(w => own.includes(w) || st.includes(w))) out.push({ d: l.date, n: askUp(l.text) || nice(lg), id: lg.id, at: 0, x: "", log: name }); }
+    }
+    return out.sort((a, b) => b.d.localeCompare(a.d) || b.at - a.at);
+  }
+  const doneRow = (h) => ({ id: h.id, d: askUp(day(h.d)), n: h.n, x: h.x, done: false });
+  const stillOpen = (words) => live.filter(e => !isDone(e) && askHit(e, words));
+  const noneOf = (W) => W.a && W.b < D.a ? `Nothing about ${said(W.rest)} in your logs then, and your calendar is loaded here from ${day(D.a)} on.` : `Nothing about ${said(W.rest)} is ticked off ${W.a && W.a >= D.a ? W.say : "since " + day(D.a)}, or in your logs.`;
+  const last = (x, ago) => {
+    const W = read(x, true); if (!plainW(W) || !W.rest) return null; const words = askTopic(W.rest); if (!words.length) return null;
+    const all = happened(words), hits = all.filter(h => inW(h.d, W)), nx = ahead.find(e => askHit(e, words)), note = nx ? `Next one: ${whenOf(nx)}` : "";
+    if (!hits.length) return { head: "Not found", line: noneOf(W), note, rows: nx ? [row(nx)] : [], ...(!W.a || W.a < D.a ? { more: look(W.rest, "back") } : {}) };
+    const h = hits[0], g = askGap(h.d, t);
+    return { head: ago ? (g ? g.replace(/ ago$/, "") : h.d === t ? "Today" : "Yesterday") : askUp(day(h.d)), line: [h.n, ago ? day(h.d) : g].filter(Boolean).join(" · "), note, rows: hits.slice(0, 5).map(doneRow) };
+  };
+  const did = (x) => {
+    const W = read(x, true); if (!plainW(W) || !W.rest) return null; const words = askTopic(W.rest); if (!words.length) return null;
+    const h = happened(words).filter(h => inW(h.d, W))[0], late = stillOpen(words).filter(e => onD(e) <= t && !(timed(e) && endOf(e) > now) && !(h && h.id === e.id) && inW(onD(e), W) && !travelOver(e, now, t)).sort((a, b) => onD(b).localeCompare(onD(a)))[0], nx = ahead.find(e => askHit(e, words));
+    if (late && (!h || onD(late) > h.d)) return { head: "Not ticked off yet", line: `${nameOf(late)} · ${onD(late) === t ? "due today" : "was for " + day(onD(late))}`, note: h ? `Last done: ${day(h.d)}` : "", rows: [row(late), ...(h ? [doneRow(h)] : [])] };
+    if (h) return { head: `Yes, ${day(h.d)}`, line: [h.n, askGap(h.d, t)].filter(Boolean).join(" · "), note: "", rows: [doneRow(h)] };
+    if (nx && (!W.a || W.b >= t)) return { head: "Not yet", line: `${nameOf(nx)} · ${whenOf(nx)}`, note: "", rows: [row(nx)] };
+    return { head: "Not found", line: noneOf(W), note: "", rows: [], ...(!W.a || W.a < D.a ? { more: look(W.rest, "back") } : {}) };
+  };
+  const times = (x) => {
+    const W = read(x, true); if (!plainW(W) || !W.rest) return null; const words = askTopic(W.rest); if (!words.length) return null; const hits = happened(words).filter(h => inW(h.d, W)), logged = hits.some(h => h.log) || !hits.length;
+    const k = new Set(hits.map(h => h.log ? h.d + h.log : h.id)).size;
+    return { head: plural(k, "time") + (W.a ? ` ${W.say}` : ""), line: hits.length ? `${askUp(W.rest)} · last ${day(hits[0].d)}` : `Nothing about ${said(W.rest)} is ticked off or in your logs${W.a ? " then" : ""}.`,
+      note: (!W.a || W.a < D.a) && (!logged || hits.some(h => !h.log) || !hits.length) ? `Ticked-off things are loaded here from ${day(D.a)} on; logs go all the way back.` : "", rows: hits.slice(0, 5).map(doneRow) };
+  };
+
+  // ---- one thing ahead: when, how long, where ----
+  const named = (x) => { const words = askTopic(x); if (!words.length) return null; let hits = ahead.filter(e => askHit(e, words)), wide = false; if (!hits.length) { hits = ahead.filter(e => askHit(e, words, true)); wide = hits.length > 0; } return { words, hits, wide }; };
+  const tripWords = (x) => {
+    x = x.replace(/^(?:i|we|my|the|our) /, "").replace(/^(?:next )?(?:flight|plane) (?:leave|depart|take off)s?$/, "next flight");
+    if (/^(?:(?:fly|flying|head|heading|come|coming|go|going|travel|leave|leaving) (?:back )?(?:home|back|to denver|for home)|(?:my |the )?(?:flight|plane|trip) (?:back )?(?:home|back|to denver)(?: leaves?)?|flying back home)$/.test(x)) return "home";
+    if (/^(?:(?:get|getting|be|arrive|arriving) (?:back )?(?:home|back|in denver|to denver)|(?:back )?home|land|landing|back (?:home|in denver)|(?:(?:my |the )?(?:flight|plane) (?:home |back )?)?(?:land|arrive|get in)s?(?: (?:home|in denver|at home))?)$/.test(x)) return "land";
+    if (/^(?:leave|leaving|fly out|flying out|take off|depart|departing|go on (?:my )?(?:trip|vacation)|leave on (?:my )?(?:trip|vacation)|fly|flying)$/.test(x)) return "leave";
+    if (/^(?:next )?(?:flight|plane)$/.test(x)) return "next";
+    if (/^(?:next )?(?:trip|vacation)$/.test(x)) return "trip"; return "";
+  };
+  const legCity = (T, code) => code === HOME_AP ? HOME_CITY : code === T.code ? T.city : AIRPORTS[code]?.[0] || code;
+  // { at, d, head, line, rows } of the flight home, the landing, leaving, or the next flight
+  const flight = (what) => {
+    const T = trip(), legs = tripsOf(D.events).flatMap(T => T.legs.map(l => ({ l, T }))).filter(x => x.l.dep > now), zOf = (l) => l.zoneFrom || AIRPORTS[l.from]?.[1] || TZ, off = (l) => tpOffset(l.dep, zOf(l)) !== tpOffset(l.dep, TZ),
+      rowL = (l, T) => ({ id: l.e.id, d: askUp(day(tpYmd(l.dep, zOf(l)))), n: nameOf(l.e), x: tpTime(l.dep, zOf(l)) + (off(l) ? " " + legCity(T, l.from) : ""), done: false });
+    const none = { at: null, head: "No flight found", line: `No ${what === "home" || what === "land" ? "flight home" : "flight"} on your calendar up to ${day(D.b)}.`, rows: [], more: look("flight", "ahead") };
+    if (!T && !legs.length) return none;
+    const S = T && tripState(T, now), soon = S?.phase === "soon", H = T?.homeLeg;
+    if (what === "trip") { if (!T) return none; if (!soon && H) return { ...flight("home"), line: `${T.city}${S.total ? ` · day ${S.day} of ${S.total}` : ""} · lands ${day(tpYmd(T.home, TZ))}, ${tpTime(T.home, TZ)} ${HOME_CITY}` }; what = "leave"; }
+    if (what === "leave" && !soon) what = H && H.dep > now ? "home" : "next";
+    if (what === "home" || what === "land") {
+      if (!H) return none;
+      const z = zOf(H), dep = `${tpDay(H.dep, z)}, ${tpTime(H.dep, z)}${off(H) ? ` ${legCity(T, H.from)} time` : ""}`, arr = `${tpDay(T.home, TZ)}, ${tpTime(T.home, TZ)}`;
+      const back = T.legs.filter(l => l.dep >= H.dep), d = what === "home" ? tpYmd(H.dep, z) : tpYmd(T.home, TZ);
+      return what === "home" ? { at: H.dep, d, head: dep, line: [`${H.airline || "Flight"} ${H.from} → ${H.to}`.trim(), `lands in ${HOME_CITY} ${arr}`, askGap(d, t)].filter(Boolean).join(" · "), rows: back.map(l => rowL(l, T)) }
+        : { at: T.home, d, head: arr + (off(H) ? ` ${HOME_CITY} time` : ""), line: [`Landing in ${HOME_CITY}`, `the flight leaves ${dep}`, askGap(d, t)].filter(Boolean).join(" · "), rows: back.map(l => rowL(l, T)) };
+    }
+    const x = legs[0]; if (!x) return none; const l = x.l, z = zOf(l), d = tpYmd(l.dep, z), leave = ahead.find(e => /^Personal: leave for/.test(title(e)) && at(e) <= l.dep && at(e) > l.dep - 864e5);
+    return { at: l.dep, d, head: `${tpDay(l.dep, z)}, ${tpTime(l.dep, z)}${off(l) ? ` ${legCity(x.T, l.from)} time` : ""}`, line: [`${l.airline || "Flight"} ${l.from} → ${l.to}`.trim(), askGap(d, t)].filter(Boolean).join(" · "), rows: [...(leave ? [row(leave)] : []), rowL(l, x.T)] };
+  };
+  const when = (x, soft = false) => {
+    x = x.replace(/\s+(?:start|starts|begin|begins|happening|again)$/, "");
+    const f = tripWords(x.trim()); if (f) { const { at, d, ...r } = flight(f); return soft && at === null ? null : r; }
+    if (/^(?:i )?(?:leave|leaving|need to leave|have to leave) (?:for )?(?:the )?airport$/.test(x)) { const e = ahead.find(e => /^Personal: leave for/.test(title(e))); return e ? { head: askUp(whenOf(e)), line: [nameOf(e), gapOf(e)].filter(Boolean).join(" · "), rows: [row(e)] } : null; }
+    const W = read(x.replace(/^(?:i|we) /, "")); if (!plainW(W)) return null;
+    if (!W.rest) return W.a && !soft ? { head: askUp(day(W.a)) + (W.b === W.a ? "" : ` to ${day(W.b)}`), line: [W.say === day(W.a) ? "" : askUp(W.say), askGap(W.a, t)].filter(Boolean).join(" · "), rows: [] } : null; 
+    const ends = /\s(?:end|ends|over|finish|finishes)$/.test(W.rest), bare = ` ${W.rest} `.replace(/\s(?:end|ends|over|finish|finishes|start|starts|expires?|due|closes?|renews?)(?=\s)/g, " ").trim(); W.rest = bare || W.rest;
+    const R = named(W.rest); if (!R) return null;
+    const hits = R.hits.filter(e => spans(e, W));
+    if (hits.length) { const e = hits[0];
+      if (ends) { if (!timed(e) || endOf(e) <= at(e)) return { head: "No end time", line: `${nameOf(e)} · ${whenOf(e)}`, rows: [row(e)] }; const d = hereISO(endOf(e)).slice(0, 10); return { head: `${d === onD(e) ? "" : askUp(day(d)) + ", "}${hereTime(endOf(e))}`, line: `${nameOf(e)} · from ${whenOf(e)}`, rows: [row(e)] }; }
+      return { head: askUp(whenOf(e)), line: [nameOf(e), gapOf(e), placeOf(e)].filter(Boolean).join(" · "), note: R.wide ? "Found in its notes, not its name." : "", rows: hits.slice(0, 5).map(row) }; }
+    if (soft && !R.hits.length) return null;
+    const h = happened(R.words)[0];
+    if (R.hits.length) return { head: `Not ${W.say}`, line: `Next one: ${whenOf(R.hits[0])} · ${nameOf(R.hits[0])}`, rows: R.hits.slice(0, 3).map(row) };
+    return { head: "Nothing coming up", line: h ? `The last one was ${day(h.d)} · ${h.n}` : `Nothing called ${said(W.rest)} on your calendar up to ${day(D.b)}.`, rows: h ? [doneRow(h)] : [], more: look(W.rest, "ahead") };
+  };
+  const long = (x) => { const f = tripWords(x.replace(/^(?:my|the) /, ""));
+    if (f === "trip") { const T = trip(), S = T && tripState(T, now); return S?.total ? { head: plural(S.total, "day"), line: `${T.city} · ${day(S.depDay)} to ${day(S.homeDay)}`, rows: [] } : null; }
+    if (f === "home" || f === "next") { const T = trip(), l = f === "home" ? T?.homeLeg : tripsOf(D.events).flatMap(T => T.legs).find(l => l.dep > now); return l && l.arr > l.dep ? { head: askDur(l.arr - l.dep), line: `${l.airline || "Flight"} ${l.from} → ${l.to} · ${day(evDay(l.e))}`.trim(), rows: [row(l.e)] } : null; }
+    const W = read(x); if (!plainW(W) || !W.rest) return null; const R = named(W.rest), e = R?.hits.filter(e => spans(e, W))[0]; if (!e || !timed(e)) return null;
+    return endOf(e) > at(e) ? { head: askDur(endOf(e) - at(e)), line: `${nameOf(e)} · ${day(evDay(e))}, ${hereClock(at(e))}–${hereTime(endOf(e))}`, rows: [row(e)] } : { head: "No end time", line: `${nameOf(e)} · ${whenOf(e)}`, rows: [row(e)] }; };
+  const until = (x) => {
+    const f = tripWords(x.replace(/^(?:my|the) /, "")), say = (d, line, rows) => { const k = ymdDiff(t, d); return k < 0 ? null : { head: k === 0 ? "Today" : plural(k, "day"), line, rows }; };
+    if (f === "trip" && trip() && tripState(trip(), now).phase !== "soon") return left("");
+    if (f) { const r = flight(f); return r.at === null ? { head: r.head, line: r.line, rows: [], more: r.more } : say(r.d, `${r.head} · ${r.line.replace(/ · in \d+ days$/, "")}`, r.rows); }
+    const W = read(x); if (!plainW(W)) return null;
+    if (W.a && !W.rest) return say(W.a, W.say === askDay(W.a, t) ? askUp(W.say) : `${askUp(W.say)} · ${day(W.a)}`, []);
+    if (!W.rest) return null; const R = named(W.rest), e = R?.hits.filter(e => spans(e, W))[0]; if (!R) return null;
+    return e ? { ...say(onD(e) < t ? t : onD(e), `${nameOf(e)} · ${whenOf(e)}`, [row(e)]), ...(clock(e) && onD(e) === t && at(e) > now ? { head: askDur(at(e) - now) } : {}) } : when(x);
+  };
+  const left = (x) => { const T = trip(), S = T && tripState(T, now); if (!T || (x && !/^(?:(?:my|the|this) )?(?:trip|vacation|here)$/.test(x) && fold(T.city) !== x)) return null; if (S.phase === "soon") return until("my trip"); if (S.phase !== "away" || S.left === null) return null;
+    return { head: S.left ? `${plural(S.left, "day")} left` : "You fly home today", line: `${T.city} · day ${S.day} of ${S.total} · ${flight("home").head}`, rows: flight("home").rows }; };
+  const where = (x) => { const W = read(x.replace(/^(?:my|the) /, "")); if (!plainW(W) || !W.rest) return null; const R = named(W.rest); if (!R) return null; const e = R.hits.filter(e => spans(e, W))[0];
+    if (!e) return when(x); const w = evWhere(e.location); return { head: w ? w.say : "No place on it", line: `${nameOf(e)} · ${whenOf(e)}`, rows: [row(e)], ...(w?.url ? { url: w.url } : {}) }; };
+
+  // ---- lists: a kind of thing in some days; what's on; what's late ----
+  const list = (x, count = false) => {
+    if (tripWords(x) === "trip") return when(x);
+    x = ` ${x} `.replace(/\s(?:due|coming up|left|open|soon|closing|ending|expiring|booked|scheduled|planned)(?=\s)/g, " ").trim();
+    const W = read(x); if (!plainW(W) || !W.rest) return null; const R = named(W.rest); if (!R || R.wide) return R ? when(x) : null;
+    if (R.words.length === 1 && ASK_KIND[R.words[0]]?.[0] === "pay") return due(W.a ? x.replace(/\b(?:bills?|payments?)\b/, "").trim() : "");
+    const hits = R.hits.filter(e => spans(e, W)), where = W.a ? upTo(W) : `up to ${day(D.b)}`;
+    if (!hits.length) { const e = R.hits[0]; return { head: `None ${where}`, line: e ? `Next one: ${whenOf(e)} · ${nameOf(e)}` : `Nothing called ${said(W.rest)} is on your calendar${W.a ? " then" : ""}.`, note: W.a ? reach(W) : "", rows: e ? [row(e)] : [], ...(!W.a || W.b > D.b ? { more: look(W.rest, "ahead") } : {}) }; }
+    const e = hits[0];
+    return hits.length === 1 && !count ? { head: `Yes, ${whenOf(e)}`, line: [nameOf(e), gapOf(e)].filter(Boolean).join(" · "), note: W.a ? reach(W) : "", rows: [row(e)], ...(W.a ? rest(W, W.rest) : {}) }
+      : { head: `${hits.length} ${where}`, line: `${hits.length > 1 ? "First: " : ""}${nameOf(e)} · ${whenOf(e)}`, note: W.a ? reach(W) : "", rows: hits.slice(0, 6).map(row), extra: Math.max(0, hits.length - 6), ...(W.a ? rest(W, W.rest) : {}) };
+  };
+  // timed: only what touches the part of the day or the times said
+  const cutTo = (W) => { let [a, b] = W.part ? ASK_PART[W.part] : [0, 1440]; if (W.from !== null) a = Math.max(a, W.from); if (W.to !== null) b = Math.min(b, W.to); if (W.at !== null) { a = W.at; b = W.at + (W.mins || 60); } return a === 0 && b === 1440 ? null : [a, b]; };
+  const agendaOf = (W, past) => {
+    const slot = cutTo(W), a = !past && W.a < t && W.b >= t ? t : W.a, b = past && W.b > t ? t : W.b, days = ymdDiff(a, b) + 1; if (slot && slot[1] <= slot[0]) return null;
+    if (a > D.b || b < D.a) return { head: "Further than what's loaded", line: `Your calendar is loaded here from ${day(D.a)} to ${day(D.b)}.`, rows: [], ...(days < 63 ? { more: { a, b, q: ["Personal"], only: true } } : {}) };
+    const over = b < t, clip = (d) => [+hereAt(`${d}T00:00:00`) + slot[0] * 60e3, +hereAt(`${d}T00:00:00`) + slot[1] * 60e3];
+    const seen = new Set(), rows = [], all = []; let done = 0;
+    for (let i = 0, d = a; i < days; i++, d = plusDay(d, 1)) for (const e of live.filter(e => coversDay(e, d)).sort(dayOrder)) {
+      if (seen.has(e.id) || (isDone(e) && ((!past && !over) || dropped(e)))) continue;
+      if (slot) { if (!timed(e)) { if (!all.includes(e) && kindOf(e) !== "travel") all.push(e); continue; } const [p, q] = clip(d), z = endOf(e) > at(e) ? endOf(e) : at(e) + 1; if (!(at(e) < q && z > p)) continue; }
+      seen.add(e.id); if (isDone(e)) done++; const from = evDay(e) < d;
+      rows.push({ id: e.id, d: askUp(day(d)), n: nameOf(e), x: timed(e) ? (from ? "Until " + hereTime(endOf(e)) : hereTime(at(e))) : dollars(e), done: isDone(e), ev: e }); }
+    const nm = W.at !== null ? `${W.say} at ${askMin(W.at)}` : W.from !== null && W.to !== null ? `${W.say} from ${askMin(W.from)} to ${askMin(W.to)}` : W.from !== null || W.to !== null ? `${upTo(W)} ${[W.from !== null ? "after " + askMin(W.from) : "", W.to !== null ? "before " + askMin(W.to) : ""].filter(Boolean).join(" and ")}` : over || past ? (a < D.a ? `since ${day(D.a)}` : W.say) : upTo(W);
+    const pays = rows.filter(r => kindOf(r.ev) === "pay" && !r.done), sum = pays.reduce((s, r) => s + billAmt(r.ev), 0), tee = rows.filter(r => isTee(r.ev)).length, trp = a === b ? awayOn(a) : "";
+    const next = rows.find(r => r.ev.start?.dateTime && at(r.ev) > now), first = rows.find(r => timed(r.ev));
+    const line = !rows.length ? "" : [done ? `${done} done` : "", pays.length ? plural(pays.length, "bill") + (sum ? `, ${cents(sum)}` : "") : "", tee ? plural(tee, "tee time") : "", a === b && a === t && next ? `next: ${next.n}, ${next.x}` : a === b && a > t && first ? `starts ${first.x}` : ""].filter(Boolean).join(" · ");
+    if (rows.length === 1) { const r = rows[0], e = r.ev; return { head: r.n, line: [askUp(nm), timed(e) ? (evDay(e) < a ? "until " + hereTime(endOf(e)) : endOf(e) > at(e) ? `${hereClock(at(e))}–${hereTime(endOf(e))}` : hereTime(at(e))) : r.x, placeOf(e), r.done ? "done" : ""].filter(Boolean).join(" · "), note: [all.length ? `No set time: ${all.map(nameOf).join(", ")}` : "", trp, reach({ a, b })].filter(Boolean).join(" · "), rows: [row(e)] }; }
+    return { head: rows.length ? `${plural(rows.length, "thing")} ${nm}` : `Nothing ${nm}`, line: askUp(line) || (all.length ? "No set time: " + all.map(nameOf).join(", ") : !rows.length && a === b && a > t && !slot ? "The whole day is open." : ""), note: [trp, reach({ a, b })].filter(Boolean).join(" "), rows: rows.slice(0, 8).map(({ ev, ...r }) => a === b && !(timed(ev) && evDay(ev) < a) ? { ...r, d: slotRow(ev).d, x: slotRow(ev).x } : r), extra: Math.max(0, rows.length - 8) };
+  };
+  // "what did I do last week": ticked off, been to, or in a log; not what was left open
+  const deeds = (W) => { if (cutTo(W)) return null; if (!W.a) { W.a = D.a; W.b = t; W.say = "in the last 2 weeks"; } const l = happened([]).filter(h => inW(h.d, W)); return { head: l.length ? `${plural(l.length, "thing")} done ${W.say}` : `Nothing ticked off ${W.say}`, line: "", note: W.a < D.a ? `Ticked-off things are loaded here from ${day(D.a)} on; logs go all the way back.` : "", rows: l.slice(0, 8).map(doneRow), extra: Math.max(0, l.length - 8) }; };
+  const agenda = (x, past) => { const W = read(x, past); if (!W || W.rest) return null; if (!W.a) { W.a = past ? D.a : t; W.b = past ? t : plusDay(t, 6); W.say = past ? "in the last 2 weeks" : "in the next 7 days"; } return agendaOf(W, past); };
+  const bag = (s, past) => {
+    const W = read(s, past); if (!W) return null; const left = goWords(W.rest); if (!left.every(w => ASK_BAG.has(w) || (w === "week" && !W.a))) return null;
+    // it has to ask about things: "what do i have", "am i doing anything", not just "what is"
+    if (!left.some(w => /^(?:have|had|got|going|happening|happen|doing|planned|scheduled|plans|plan|schedule|calendar|agenda|anything|thing|things|event|events|up|day|week|look|looks|looking|busy|on)$/.test(w)) && !(W.a && /^what (?:is|was) /.test(s)) && !/^what did i do /.test(s)) return null;
+    if (!W.a) { const wk = left.includes("week") || (left.includes("coming") && left.includes("up")); if (past) return /^what did i (?:do|get done)$/.test(s) ? deeds(W) : null; W.a = t; W.b = wk ? plusDay(t, 6) : t; W.say = wk ? "in the next 7 days" : "today"; }
+    return past && /^what (?:all )?(?:did|have) i (?:do|done|get done)\b/.test(s) ? deeds(W) : agendaOf(W, past || W.b < t);
+  };
+  const next = () => { const e = ahead.find(e => timed(e) && at(e) > now), all = ahead.filter(e => !timed(e) && evDay(e) === t);
+    return e ? { head: nameOf(e), line: [askUp(whenOf(e)), gapOf(e), placeOf(e)].filter(Boolean).join(" · "), note: all.length ? `Any time today: ${all.map(nameOf).join(", ")}` : "", rows: [row(e)] } : { head: "Nothing at a set time", line: all.length ? `Any time today: ${all.map(nameOf).join(", ")}` : `Nothing with a time up to ${day(D.b)}.`, rows: all.slice(0, 5).map(row) }; };
+  const late = () => { const l = overdueOf(D.events, t, now); return { head: l.length ? `${plural(l.length, "thing")} overdue` : "Nothing overdue", line: l.length ? `Oldest: ${nameOf(l[0])} · ${day(onD(l[0]))}` : "", rows: l.slice(0, 8).map(row), extra: Math.max(0, l.length - 8) }; };
+  const dueAll = (x) => { const W = read(x); if (!plainW(W) || (W.rest && W.rest !== "soon")) return null; if (!W.a) { W.a = t; W.b = plusDay(t, 13); W.say = "in the next 14 days"; } const a = W.a < t ? t : W.a;
+    const l = live.filter(e => !isDone(e) && ["pay", "ret", "renewal", "expires", "upkeep"].includes(kindOf(e)) && onD(e) >= a && onD(e) <= W.b).sort((x, y) => onD(x).localeCompare(onD(y)) || dayOrder(x, y)), sum = l.filter(e => kindOf(e) === "pay").reduce((s, e) => s + billAmt(e), 0);
+    return { head: l.length ? `${plural(l.length, "thing")} due ${upTo(W)}` : `Nothing due ${upTo(W)}`, line: sum ? `${cents(sum)} in bills` : "", note: [reach({ a, b: W.b }), lateNote({ a, b: W.b }, live.filter(e => ["pay", "upkeep"].includes(kindOf(e))))].filter(Boolean).join(" "), rows: l.slice(0, 8).map(row), extra: Math.max(0, l.length - 8) }; };
+
+  // ---- money: bills, by what's due and what you paid ----
+  const bills = () => { const seen = new Set(); return [...D.events, ...(D.pays || [])].filter(e => kindOf(e) === "pay" && !seen.has(e.id) && seen.add(e.id)).sort((a, b) => onD(a).localeCompare(onD(b)) || at(a) - at(b)); };
+  const thisMonth = () => ({ a: t.slice(0, 8) + "01", b: plusDay(addMonths(t.slice(0, 8) + "01", 1), -1), say: "this month" });
+  const billsFrom = () => D.pays && thisMonth().a < D.a ? thisMonth().a : D.a;
+  const known = (W) => W.b > D.b ? reach(W) : W.a < billsFrom() ? `Bills are loaded here from ${day(billsFrom())} on.` : "";
+  const tooFar = (W, words) => W.b < billsFrom() ? { head: "Further back than what's loaded", line: `Bills are loaded here from ${day(billsFrom())} on.`, rows: [], more: { ...look(words.length ? W.rest : "bill", "back"), a: W.a, b: W.b } } : null;
+  // days that start today or later leave out what's already late: said, so "nothing due" isn't read as nothing to pay
+  const lateNote = (W, l) => { const k = W.a <= t && W.b >= t ? l.filter(e => !isDone(e) && onD(e) < W.a) : [], sum = k.reduce((s, e) => s + (kindOf(e) === "pay" ? billAmt(e) : 0), 0); return k.length ? `${plural(k.length, k.every(e => kindOf(e) === "pay") ? "bill" : "thing")} from before ${k.length === 1 ? "is" : "are"} still open${sum ? `, ${cents(sum)}` : ""}.` : ""; };
+  const due = (x, past = false) => { const W = read(x, past); if (!plainW(W)) return null; const words = askTopic(W.rest.replace(/^(?:on|for) /, "")).filter(w => w !== "bill" && w !== "payment"); if (!W.a) Object.assign(W, thisMonth()); if (tooFar(W, words)) return tooFar(W, words); const late = lateNote(W, bills().filter(e => !words.length || askHit(e, words)));
+    const mine = bills().filter(e => (!words.length || askHit(e, words)) && inW(onD(e), W)), open = mine.filter(e => !isDone(e)), paid = mine.filter(isDone), sum = open.reduce((s, e) => s + billAmt(e), 0), ps = paid.reduce((s, e) => s + paidAmt(e), 0), blank = open.filter(e => !billAmt(e)).length;
+    if (words.length && !mine.length) return { head: `None ${upTo(W)}`, line: `No bill called ${said(W.rest)} is on your calendar${W.b > D.b ? " there" : " then"}.`, note: [known(W), late].filter(Boolean).join(" "), rows: [], ...rest(W, W.rest) };
+    return { head: open.length ? (sum ? `${cents(sum)} due ${upTo(W)}` : `${plural(open.length, "bill")} due ${upTo(W)}`) : mine.length ? `All paid ${upTo(W)}` : `No bills ${upTo(W)}`, line: [open.length && sum ? plural(open.length, "bill") : "", ps ? `${cents(ps)} already paid` : paid.length ? `${plural(paid.length, "bill")} already paid` : ""].filter(Boolean).join(" · "),
+      note: [blank && sum ? `${plural(blank, "bill")} with no amount on ${blank === 1 ? "it" : "them"}, not counted.` : "", known(W), late].filter(Boolean).join(" "), rows: open.slice(0, 8).map(row), extra: Math.max(0, open.length - 8), ...rest(W, words.length ? W.rest : "bill") }; };
+  const paid = (x) => { const W = read(x, true); if (!plainW(W)) return null; const words = askTopic(W.rest.replace(/^(?:on|for) /, "")).filter(w => w !== "bill" && w !== "payment"); if (!W.a) Object.assign(W, thisMonth()); if (tooFar(W, words)) return tooFar(W, words);
+    const l = bills().filter(e => isDone(e) && (!words.length || askHit(e, words)) && inW(evDay(e), W)), sum = l.reduce((s, e) => s + paidAmt(e), 0), blank = l.filter(e => !paidAmt(e)).length, short = W.a < billsFrom(), then = short ? `since ${day(billsFrom())}` : W.say;
+    return { head: l.length ? `${cents(sum)} ${then}` : `Nothing paid ${then}`, line: l.length ? `${plural(l.length, "bill")} paid${words.length ? ": " + [...new Set(l.map(billName))].join(", ") : ""}` : words.length ? `No bill called ${said(W.rest)} is ticked off.` : "",
+      note: [blank ? `${plural(blank, "bill")} with no amount on ${blank === 1 ? "it" : "them"}, not counted.` : "", known(W)].filter(Boolean).join(" "), rows: l.slice(-8).reverse().map(e => ({ ...row(e), done: false })), extra: Math.max(0, l.length - 8), ...(short ? { more: { ...look(words.length ? W.rest : "bill", "back"), a: W.a } } : {}) }; };
+  const much = (x) => { const y = x.replace(/\s+(?:due|coming up|left)\b/g, ""), W = read(y); if (!plainW(W)) return null; const g = goWords(W.rest);
+    if (g.some(w => /^(?:bills?|payments?)$/.test(w)) && !g.filter(w => !/^(?:bills?|payments?|my|the|all|our)$/.test(w)).length) return due(y.replace(/\b(?:my|the|all|our|bills?|payments?)\b/g, " ").replace(/\s+/g, " ").trim());
+    const words = askTopic(W.rest).filter(w => w !== "bill" && w !== "payment"); if (!words.length) return null;
+    const own = bills().filter(e => askHit(e, words) && (!W.a || inW(onD(e), W))), e = own.find(e => !isDone(e) && onD(e) >= t) || own.at(-1) || ahead.find(e => askHit(e, words) && billAmt(e) && spans(e, W)); if (!e) return { head: "Not found", line: `No bill called ${said(W.rest)} on your calendar up to ${day(D.b)}.`, rows: [], more: look(W.rest, "ahead") };
+    const amt = isDone(e) ? paidAmt(e) : billAmt(e); return { head: amt ? cents(amt) : "No amount on it", line: `${kindOf(e) === "pay" ? billName(e) : nameOf(e)} · ${isDone(e) ? "paid, " : "due "}${day(onD(e))}`, rows: [row(e)] }; };
+
+  // ---- free: 9 AM–9 PM unless a part of the day or times are said; the same things hold time as in Send my free times ----
+  const free = (x, soft = false, today = false) => {
+    let meal = null; x = ` ${x} `.replace(/ for (breakfast|brunch|lunch|dinner)(?= )/, (_, k) => { meal = k; return " "; }).trim();
+    const W = read(x); if (!W || W.rest) return null; if (soft && !W.a) return null;
+    // "am I free after 5?" is about today, or tomorrow once that's over; "when am I free after 5?" is the next 7 days
+    if (!W.a && today && (W.from !== null || W.to !== null || meal)) { W.a = W.b = (W.to ?? { breakfast: 600, brunch: 780, lunch: 810, dinner: 1230 }[meal] ?? 1440) > +hm.slice(0, 2) * 60 + +hm.slice(3) ? t : plusDay(t, 1); W.say = day(W.a); }
+    if (!W.a) { W.a = t; W.b = plusDay(t, 6); W.say = "in the next 7 days"; }
+    if (W.b < t) return agendaOf(W, true);
+    const a = W.a < t ? t : W.a, b = W.b, holds = (d) => timedOn(D.events, d).filter(k => !NOT_BUSY.includes(kindOf(k.e)) && !(NOTICE_RE.test(k.e.summary || "") && kindOf(k.e) !== "travel")), at0 = (d, m) => +hereAt(`${d}T00:00:00`) + m * 60e3;
+    const things = (d) => weekDays(D.events, d, 1)[0].list.filter(e => !NOT_BUSY.includes(kindOf(e))), allDay = (d) => things(d).filter(e => !timed(e) && kindOf(e) !== "travel"), rowD = (d) => things(d).map(slotRow);
+    if (a > D.b) return { head: "Further than what's loaded", line: `Your calendar is loaded here up to ${day(D.b)}.`, rows: [], ...(ymdDiff(a, b) < 62 ? { more: { a, b, q: ["Personal"], only: true } } : {}) };
+    if (a === b && goneOn(a)) return { head: `Away ${W.at !== null ? day(a) : W.say}`, line: awayOn(a), rows: rowD(a) };
+    if (W.at !== null) {
+      if (a !== b || W.from !== null || W.to !== null) return null; const s0 = at0(a, W.at), len = W.mins * 60e3, h = holds(a), busy = h.filter(k => k.s < s0 + Math.max(len, 60e3) && k.x > s0), nx = h.find(k => k.s >= s0 + len && !busy.includes(k)), when = `${day(a)} at ${askMin(W.at)}`;
+      if (s0 < now - 5 * 60e3) return { head: "That time is past", line: `It was ${when}.`, rows: [] };
+      const note = [allDay(a).length ? `No set time: ${allDay(a).map(nameOf).join(", ")}` : "", awayOn(a)].filter(Boolean).join(" · ");
+      if (busy.length) return { head: `Busy ${when}`, line: busy.map(k => `${nameOf(k.e)}, ${hereClock(k.s)}–${hereTime(k.x)}`).join(" · "), note, rows: rowD(a) };
+      return { head: `Free ${when}`, line: nx ? `Then ${nameOf(nx.e)} at ${hereTime(nx.s)}` : h.length ? "Nothing else after that." : "Nothing else that day.", note, rows: rowD(a) };
+    }
+    let [p, q] = W.part ? { morning: [540, 720], afternoon: [720, 1020], evening: [1020, 1320] }[W.part] : [FREE_FROM * 60, FREE_TO * 60];
+    if (meal) { if (W.part || W.from !== null || W.to !== null) return null; [p, q] = { breakfast: [480, 600], brunch: [600, 780], lunch: [690, 810], dinner: [1050, 1230] }[meal]; }
+    if (W.from !== null) { p = W.from; q = Math.max(q, Math.min(1320, W.from + 60) > q ? 1440 : q); } if (W.to !== null) { q = W.to; if (p >= q) p = Math.max(0, q - 180); } if (p >= q) return null;
+    const need = (W.mins || Math.min(FREE_MIN, q - p)) * 60e3, half = 30 * 60e3;
+    const open = (d) => { const lo = at0(d, p), hi = at0(d, q); let cur = d === t ? Math.max(lo, Math.ceil(now / half) * half) : lo; const out = [];
+      for (const k of [...holds(d), { s: hi, x: hi }]) { const s = Math.min(k.s, hi); if (s - cur >= need) out.push({ s: cur, e: s }); cur = Math.max(cur, k.x); } return out; };
+    const c = (ms) => hereClock(ms).replace(":00", ""), text = (d, l) => { const lo = at0(d, p), hi = at0(d, q); return l.length === 1 && l[0].s === lo && l[0].e === hi ? "" : l.map(z => z.e === hi && !W.part && !meal && W.to === null ? `after ${c(z.s)}` : z.s === lo && !W.part && !meal && W.from === null ? `before ${c(z.e)}` : `${c(z.s)}–${c(z.e)}`).join(" or "); };
+    const span = `${askMin(p)} to ${askMin(q)}`, long = W.mins && W.mins !== 60 ? ` for ${askDur(need)}` : "", mealSay = meal ? ` for ${meal}` : "";
+    if (a === b) { const l = open(a), tx = text(a, l), gone = a === t && at0(a, q) <= now + need, note = [allDay(a).length ? `No set time: ${allDay(a).map(nameOf).join(", ")}` : "", awayOn(a)].filter(Boolean).join(" · ");
+      const parts = l.length > 1 || (!!tx && W.from !== null && W.to !== null);
+      return { head: gone ? `Too late ${W.say}${mealSay}` : !l.length ? `Not free ${W.say}${mealSay}${long}` : `${parts ? "Partly free" : "Free"} ${W.say}${mealSay}${long}${tx && !parts ? ": " + tx : ""}`, line: gone ? `That was ${span}.` : !l.length ? `Nothing open for ${askDur(need)} from ${span}.` : tx ? (parts ? `${askUp(tx)}. ` : "") + `Looking at ${span}.` : `Open the whole time, ${span}.`, note, rows: rowD(a) }; }
+    const days = []; for (let d = a, i = 0; d <= b && i < 62; i++, d = plusDay(d, 1)) if (d <= D.b) days.push(d);
+    const got = days.map(d => ({ d, gone: goneOn(d), l: goneOn(d) ? [] : open(d) })), ok = got.filter(x => x.l.length), rows = got.map(({ d, gone, l }) => ({ d: askUp(day(d)), n: [gone ? `Away in ${gone}` : !l.length ? "Not free" : askUp(text(d, l) || "any time"), ...(gone ? [] : allDay(d).slice(0, 1).map(nameOf))].join(" · "), x: "", done: false }));
+    return { head: `Free on ${ok.length} of ${plural(days.length, "day")}${mealSay}${long}`, line: `${askUp(W.say)}, ${span}, ${askDur(need)} or more.`, note: reach({ a, b }), rows: rows.slice(0, 8), extra: Math.max(0, rows.length - 8) };
+  };
+  return { until, left, last, long, times, paid, due, much, late, dueAll, agenda, free, next, bag, did, where, when, list };
+}
+// ============ end of ask your calendar ============
 
 // ============ search everything ============
 // Typing in the top box lists matching events at once, from everything this page has loaded: the last 2 weeks and
@@ -3695,19 +4669,41 @@ function searchAll(q) {
 }
 let foundAll = false;
 const FOUND_SHOW = 10;
+// what the question is answered from: what's loaded here, and what "Look further" found for this very question
+let ASK_FAR = null;   // { q, events, a, b }
+function askNow(q) {
+  const t = hereToday(), D = { events: EV, logs: LOGS, pays: PAYM, now: Date.now(), a: plusDay(t, -13), b: plusDay(t, 30) }, F = ASK_FAR?.q === askPlain(q) ? ASK_FAR : null;
+  if (F) { const have = new Set(EV.map(e => e.id)); D.events = oneOfEach([...EV, ...F.events.filter(e => !have.has(e.id))]); Object.assign(D, F.only ? { a: F.a, b: F.b } : { a: F.a < D.a ? F.a : D.a, b: F.b > D.b ? F.b : D.b }); }
+  const r = askLife(q, D); if (r && F) delete r.more; return r;
+}
+async function askFar(q, m) {
+  const got = await Promise.all(m.q.map(w => listAll(w, m.a + "T00:00:00", plusDay(m.b, 1) + "T00:00:00", m.only ? 3 : 2)));
+  ASK_FAR = { q: askPlain(q), events: got.flat().filter(e => /^(✅\s*)?Personal/.test(e.summary || "")), a: m.a, b: m.b, only: m.only };
+}
+const ASK_TRY = ["Am I free Friday?", "What's on this weekend?", "When do I fly home?", "When did I last change the filter?", "What bills are due next week?"];
+function answerCard(r) {
+  if (!r) return "";
+  if (r.unsure) return `<div class="ans"><div class="when">I can't answer that one from your calendar. Try one like:</div><div class="ans-try">${ASK_TRY.map(q => `<button type="button" data-ask-try="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>`;
+  const row = (x) => { const inner = `<span class="d">${esc(x.d)}</span><span class="n">${esc(x.n)}</span>${x.x || x.done ? `<span class="k">${x.done ? "✓ " : ""}${esc(x.x)}</span>` : ""}`; const e = x.id && [...EV, ...Object.values(LOGS), ...PAYM, ...(ASK_FAR?.events || [])].find(e => e.id === x.id); if (e) REG[x.id] = e;
+    return e ? `<button type="button" class="hit${x.done ? " done" : ""}" data-hit="${esc(x.id)}" aria-expanded="false">${inner}</button>` : `<div class="hit">${inner}</div>`; };
+  const back = r.more && r.more.b < hereToday();
+  return `<div class="ans" role="status"><div class="ans-h">${esc(r.head)}</div>${r.line ? `<div class="ans-l">${esc(r.line)}</div>` : ""}${r.note ? `<div class="when">${esc(r.note)}</div>` : ""}`
+    + (r.rows?.length ? `<div class="ans-r">${r.rows.map(row).join("")}</div>` : "") + (r.extra ? `<div class="when">and ${r.extra} more</div>` : "")
+    + (r.url || r.more ? `<div class="acts">${r.url ? `<a class="ev-where" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">${/maps/.test(r.url) ? "📍" : "🔗"}</span><span>${/maps/.test(r.url) ? "Open the map" : "Join the call"}</span></a>` : ""}${r.more ? `<button type="button" class="g" data-ask-far>${r.more.only ? "Look there" : back ? "Look further back" : "Look further ahead"}</button>` : ""}</div>` : "") + `</div>`;
+}
 function showFound(q) {
-  const box = $("#found"), hits = searchAll(q);
+  const box = $("#found"), hits = searchAll(q), ans = hits && askNow(q), said = ans && !ans.unsure;
   box.classList.toggle("hide", !hits); $("#sugs").classList.toggle("hide", !!hits);
-  if (!hits) { box.innerHTML = ""; foundAll = false; return; }
+  if (!hits) { box.innerHTML = ""; foundAll = false; ASK_FAR = null; return; }
   const words = String(q).trim().split(/\s+/).filter(w => w.length > 1), shown = foundAll ? hits : hits.slice(0, FOUND_SHOW);
   const canAsk = !$("#askCard").classList.contains("searchonly");
   let g = -1;
-  box.innerHTML = `<div class="found-h">${hits.length ? `${hits.length} match${hits.length === 1 ? "" : "es"}` : `Nothing on your calendar matches “${esc(q.trim())}”.`}${canAsk ? ` <button type="button" class="l" data-ask-found>Ask Claude ›</button>` : ""}</div>`
+  box.innerHTML = (ans && (said || !hits.length) ? answerCard(ans) : "") + `<div class="found-h">${ans && !hits.length ? "<span></span>" : hits.length ? `${hits.length} match${hits.length === 1 ? "" : "es"}` : `Nothing on your calendar matches “${esc(q.trim())}”.`}${canAsk ? ` <button type="button" class="l" data-ask-found>Ask Claude ›</button>` : ""}</div>`
     + shown.map(h => { REG[h.e.id] = h.e;
       const head = h.group !== g ? `<div class="found-g">${FOUND_GROUPS[g = h.group]}</div>` : "";
       return head + `<button type="button" class="hit${h.done ? " done" : ""}" data-hit="${esc(h.e.id)}" aria-expanded="false"><span class="d">${esc(h.day)}</span><span class="n">${markUp(h.name, words)}${h.snip ? `<small>${markUp(h.snip, words)}</small>` : ""}</span>${h.kind ? `<span class="k">${esc(h.kind)}${h.done ? " ✓" : ""}</span>` : ""}</button>`; }).join("")
     + (hits.length > shown.length ? `<button type="button" class="l" data-found-all>Show all ${hits.length}</button>` : "")
-    + `<div class="found-f">Searches the last 2 weeks, the next month, your logs and watches.</div>`;
+    + (ans && !hits.length ? "" : `<div class="found-f">Searches the last 2 weeks, the next month, your logs and watches.</div>`);
 }
 // land on the card for event `id` on tab `k` (switching tabs if needed) and flash it; false if that tab has no such card
 function landOn(k, id) {
@@ -3736,6 +4732,9 @@ $("#askIn").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#a
 $("#found").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.hit) openHit(b);
+  else if (b.dataset.askTry) { $("#askIn").value = b.dataset.askTry; showFound(b.dataset.askTry); }
+  else if (b.hasAttribute("data-ask-far")) { const q = $("#askIn").value, r = askNow(q); if (!r?.more || !mcp) return; b.disabled = true; b.textContent = "Looking…";
+    askFar(q, r.more).then(() => { if ($("#askIn").value === q) showFound(q); }, (e) => { toast(calErr(e)); if ($("#askIn").value === q) showFound(q); }); }
   else if (b.hasAttribute("data-found-all")) { foundAll = true; showFound($("#askIn").value); }
   else if (b.hasAttribute("data-ask-found")) { const q = $("#askIn").value; showFound(""); ask(q); }
 });
@@ -3848,7 +4847,7 @@ document.addEventListener("keydown", (e) => {
 const GO = [
   ["today", "Today", "home tab agenda"], ["ski", "Ski", "tab workout powder snow"], ["bets", "Sports", "tab bets picks slate lesson"],
   ["pool", "Pool", "tab practice drill"], ["golf", "Golf", "tab tee times course"], ["life", "Admin", "tab bills returns appointments"],
-  ["week", "Your week", "next 7 days calendar upcoming"], ["year", "Year in review", "recap stats"], ["trip", "Your trip", "flights travel packing vacation"], ["free", "Send my free times", "availability share open slots meet"], ["load", "Daily limit", "workload busy hours full capacity"], ["copyday", "Copy a day", "duplicate repeat template"], ["timer", "Focus timer", "pomodoro countdown stopwatch"],
+  ["week", "Your week", "next 7 days calendar upcoming"], ["year", "Year in review", "recap stats"], ["trip", "Your trip", "flights travel packing vacation"], ["money", "Trip money", "spending spent expense budget euros dollars currency convert exchange rate cost"], ["free", "Send my free times", "availability share open slots meet"], ["load", "Daily limit", "workload busy hours full capacity"], ["copyday", "Copy a day", "duplicate repeat template"], ["timer", "Focus timer", "pomodoro countdown stopwatch"],
   ["add", "Add a reminder", "new task todo bill appointment quick"], ["refresh", "Refresh", "reload sync update"],
   ["snoozeall", "Move overdue to tomorrow", "snooze overdue catch up"], ["price", "Watch an item's price", "deal drop sale"],
   ["flight", "Watch a flight", "airfare fare plane"], ["show", "Watch for a show", "concert tickets comedian game"],
@@ -3883,6 +4882,7 @@ function goRows(text) {
   const t = text.trim(), rows = [];
   const q = t ? parseQuick(t, qaNow()) : null;
   if (q && q.what && (q.day || q.time)) rows.push({ k: "qa", q, say: "Add " + qaPreview(q, today()).replace(/^(Bill|Reminder): /, (m, k) => k.toLowerCase() + ": ") });
+  const a = t ? askNow(t) : null; if (a && !a.unsure) rows.unshift({ k: "ans", say: [a.head, a.line].filter(Boolean).join(" · ") });
   for (const id of t ? goMatch(t) : GO.map(g => g[0])) rows.push({ k: "go", id, say: GO.find(g => g[0] === id)[1] });
   if (t) rows.push({ k: "find", say: `Search your calendar for “${t}”` }, { k: "ask", say: `Ask Claude: ${t}` });
   return rows;
@@ -3899,7 +4899,7 @@ function goOpen() {
   const close = () => bg.remove();
   const run = async (r) => { if (!r) return; close();
     if (r.k === "qa") return addQuick(r.q);
-    if (r.k === "find") { const i = $("#askIn"); i.value = inp.value.trim(); i.focus(); return showFound(i.value); }
+    if (r.k === "find" || r.k === "ans") { const i = $("#askIn"); i.value = inp.value.trim(); i.focus(); return showFound(i.value); }
     if (r.k === "ask") return ask(inp.value.trim());
     return goRun(r.id); };
   inp.addEventListener("input", () => { on = 0; draw(); });
@@ -3989,8 +4989,9 @@ document.addEventListener("keydown", (e) => {
   if (!top || (from && from !== top)) return;   // no sheet, or this one already closed itself
   e.preventDefault(); (top.querySelector(".no,[data-x]") || top).click();
 });
-// the shortcut in each tab's and button's tooltip (desktop), once the Golf tab has been added
+// the shortcut in each tab's and button's tooltip (desktop), once the Golf tab has been added; a phone has no keys to name
 document.addEventListener("DOMContentLoaded", () => {
+  if (matchMedia("(hover:none) and (pointer:coarse)").matches) { $("#refresh").title = "Refresh"; return; }
   document.querySelectorAll("nav button[data-tab]").forEach((b, i) => { if (i < 9) b.title = `${b.textContent.trim()} (${i + 1})`; });
   $("#refresh").title = "Refresh (R)";
 });
@@ -4148,7 +5149,7 @@ domReady.then(() => { if (!lastLoad && !snapAt && !loadFail) tabsSay(TAB_WAIT); 
 (async () => {
   const c = window.claude;
   if (!c?.use) { setup("Open this page in Claude to load your life data."); return; }
-  c.use("sample").then(s => { sample = s; if (!s && !window.lifeDesktop) { $("#askCard").classList.add("searchonly"); $("#askIn").placeholder = "Search your calendar…"; $("#askIn").setAttribute("aria-label", "Search your calendar"); } });
+  c.use("sample").then(s => { sample = s; if (!s && !window.lifeDesktop) { $("#askCard").classList.add("searchonly"); } });
   // the Windows app's jump list and tray: a screen, or "ev:<id>" (a row of the tray's Up next) lands on that card on
   // Today, once the calendar has loaded
   const landSoon = (id, n = 0) => { if (!landOn("today", id) && n < 30) setTimeout(() => landSoon(id, n + 1), 500); };
