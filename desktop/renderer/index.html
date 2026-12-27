@@ -111,7 +111,7 @@
   .soon .n{flex:1;min-width:0;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .soon .k{flex:none;color:var(--mute);font-size:12px;white-space:nowrap}
   .soon.week .d{flex:0 0 4.9em;white-space:nowrap}
-  .soon .past{opacity:.55}
+  .soon .past,.soon .past .d{color:var(--mute)}   /* quieter, never faded: half-strength blue on white can't be read. The phone does the same */
   .tonight{padding:4px 14px}
   .tonight>button{border-radius:0;box-shadow:none;font-weight:400;display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:inherit;font:inherit;text-align:left;padding:0;height:60px;overflow:hidden;cursor:pointer}
   .tonight>button:last-child{border-bottom:0}
@@ -149,7 +149,7 @@
   .trip-tl>div{display:flex;align-items:center;height:54px;border-bottom:1px solid var(--line);overflow:hidden}
   .trip-tl>div:last-child{border-bottom:0} .trip-tl .n{flex:1;min-width:0}
   .trip-tl b,.trip-tl small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .trip-tl b{font-weight:600;font-size:14.5px}
-  .trip-tl small{color:var(--mute);font-size:12.5px} .trip-tl .land b{font-weight:400} .trip-tl .past{opacity:.55}
+  .trip-tl small{color:var(--mute);font-size:12.5px} .trip-tl .land b{font-weight:400} .trip-tl .past,.trip-tl .past *{color:var(--mute)}
   .tp-asum{margin:0 4px 2px}
   .trip-pack{padding:4px 14px} .trip-pack .tp-del{flex:none;padding:4px 8px;color:var(--mute)}
   .mny{padding:14px} .mny-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap} .mny-top b{font:900 36px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums} .mny-top span{color:var(--mute);font-size:13.5px}
@@ -355,8 +355,8 @@
   .dp-free{position:absolute;top:0;bottom:0;min-width:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--good);opacity:.16;cursor:copy}
   .dp-free:hover{opacity:.3} .dp-free:focus-visible{opacity:.3;outline:2px solid var(--good);outline-offset:-2px}
   .dp-blk{position:absolute;top:3px;bottom:3px;min-width:4px;padding:0;border-radius:4px;background:var(--acc);box-shadow:none}
-  .dp-blk span{display:block;padding:0 5px;font-size:10.5px;font-weight:600;line-height:16px;color:#fff;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .dp-blk.past{opacity:.35}
+  .dp-blk span{display:block;padding:0 5px;font-size:10.5px;font-weight:600;line-height:16px;color:var(--btn-ink,#0b1d38);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dp-blk.past{background:color-mix(in srgb,var(--acc) 35%,var(--panel))} .dp-blk.past span{color:var(--ink)}
   .dp-past{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 7px);opacity:.9}
   .dp-blk:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
   .dp-bar{touch-action:pan-y}
