@@ -106,7 +106,8 @@ def walk():
     # fewer dice: the 8-dice pile, then one more 20-sided
     p.press("Quick 8"); p.ok(p.wait("8 dice", 5), "8 dice after Quick 8")
     for _ in range(3): sh("input swipe 540 1750 540 1250 400"); time.sleep(1)
-    p.press("One 20-sided more"); p.ok(p.wait("9 dice|Play with 9 dice", 5), "9 dice after one more"); p.shot("dice")
+    p.press("One 20-sided more"); p.ok(p.wait("9 dice|Play with 9 dice", 5), "9 dice after one more"); time.sleep(4); p.look()
+    b = p.find("Play with 9 dice"); p.ok(b and bottom - 90 < b["y2"] <= bottom, f"the page fills the screen again without the keyboard and the banner ({b and b['y2']}, {bottom})"); p.shot("dice")
     p.press("Play with 9 dice", wait=3); p.press("Got it", wait=3)
     p.look(); a = p.find("Alex"); r = p.find("Roll all 9")
     p.ok(a and a["y1"] >= top, f"the name is clear of the status bar ({a and a['y1']}, {top})"); p.ok(r and r["y2"] <= bottom, f"the button is clear of the navigation bar ({r and r['y2']}, {bottom})"); p.shot("table")
