@@ -28,12 +28,10 @@ jobs:
             t() { echo "$s $1: $(curl -s -m 25 -o /tmp/o -w '%{http_code} %{time_total}s' "${@:2}" --data-urlencode "$q" "$s") $(grep -c '"way"' /tmp/o) holes"; }
             t 'a page without referrer' -A "$wv" -H 'Origin: null'; t 'a page with referrer' -A "$wv" -e https://github.com/; t 'an app that says who it is' -A 'GolfGPS/0.4 (personal Android app)'
           done
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: python3 android-check/$APP.py /tmp/app.apk
+      - name: Real course maps with more than 18 holes
+        run: |
+          get() { for s in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass-api.de/api/interpreter; do
+            curl -s -m 60 -A 'GolfGPS/0.4 (personal Android app)' --data-urlencode "data=[out:json][timeout:50];(way[\"golf\"=\"hole\"]($2););out tags geom;" "$s" -o /tmp/o; grep -q '"way"' /tmp/o && break; sleep 5; done
+            echo "PLACE $1 $(jq -c '[.elements[]|{id,tags,geometry:[.geometry[]|{lat,lon}]}]' /tmp/o | gzip -9 | base64 -w0)"; sleep 3; }
+          get torrey 32.885,-117.262,32.912,-117.235; get bethpage 40.728,-73.478,40.768,-73.435; get standrews 56.340,-2.840,56.372,-2.795
+          get pinehurst 35.175,-79.500,35.205,-79.450; get riverdale 39.920,-104.915,39.950,-104.880; get kennedy 39.645,-104.870,39.665,-104.835; get foothills 39.630,-105.110,39.660,-105.080; get citypark 39.739,-104.970,39.762,-104.941
