@@ -114,7 +114,7 @@ ONE, PAR3 = [39.653138, -104.866507], [39.652122, -104.867652]
 time.sleep(12); here[:] = ONE; time.sleep(10)
 g.press(r"[^▾]{3,} ▾", wait=3); g.press("Courses near me", wait=12); g.look(); print("near:", g.words()[:20])
 if g.ok(g.wait(r"Kennedy.*", 40), "Kennedy is in the list of courses near me"):
-    g.press(r"Kennedy.*", wait=8)
+    g.press(r"Kennedy 18.*", wait=8)  # three outlines side by side there: the one that is tapped has to be the one that is played
     g.ok(g.wait(r"Playing .*Course A.*|Course A", 40), "on the first tee of the 18, the 18 is played"); print(g.words()[:25]); g.shot("kennedy18")
     here[:] = PAR3
     g.ok(g.wait(r"Playing Par3", 40), "on the par 3 course's first tee, that course comes up by itself, with Undo"); g.shot("kennedy3")

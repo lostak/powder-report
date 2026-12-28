@@ -28,10 +28,12 @@ jobs:
             t() { echo "$s $1: $(curl -s -m 25 -o /tmp/o -w '%{http_code} %{time_total}s' "${@:2}" --data-urlencode "$q" "$s") $(grep -c '"way"' /tmp/o) holes"; }
             t 'a page without referrer' -A "$wv" -H 'Origin: null'; t 'a page with referrer' -A "$wv" -e https://github.com/; t 'an app that says who it is' -A 'GolfGPS/0.4 (personal Android app)'
           done
-      - name: Kennedy, whole
-        run: |
-          ask() { for s in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass-api.de/api/interpreter; do
-            curl -s -m 60 -A 'GolfGPS/0.4 (personal Android app)' --data-urlencode "data=$2" "$s" -o /tmp/o; grep -qE '"(way|relation)"' /tmp/o && break; sleep 5; done
-            echo "PLACE $1 $(gzip -9 -c /tmp/o | base64 -w0)"; sleep 4; }
-          ask outlines '[out:json][timeout:50];(way["leisure"="golf_course"](39.63,-104.90,39.68,-104.82);relation["leisure"="golf_course"](39.63,-104.90,39.68,-104.82););out tags center bb;'
-          ask holes '[out:json][timeout:50];(way["golf"="hole"](39.635,-104.895,39.675,-104.830););out tags geom;'
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: python3 android-check/$APP.py /tmp/app.apk
