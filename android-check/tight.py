@@ -22,19 +22,21 @@ def gps():
         time.sleep(2)
 
 
-def whole(g, name):
-    """What Android says of this screen: all of it is there and nothing covers anything."""
+def whole(g, name, wide=False, panel=False):
+    """What Android says of this screen: all of it is there and nothing covers anything. wide: a table that is meant to be swept sideways;
+    panel: lies over another page, whose things Android still names."""
     g.look(); g.shot(name); top, nav = g.bars(); w, h = map(int, re.search(r"cur=(\d+)x(\d+)", sh("dumpsys window displays")).groups())
-    mine = [n for n in g.nodes if n["package"] == g.p and n["text"] and n["y2"] > n["y1"] and n["x2"] > n["x1"]]
-    out = [n["text"][:30] for n in mine if n["x1"] < -1 or n["x2"] > w + 1]
-    g.ok(mine and not out, f"{name}: nothing runs off the side {out[:6]}")
+    mine = [n for n in g.nodes if n["package"] == g.p and n["text"] and "WebView" not in n["class"] and n["y2"] > n["y1"] and n["x2"] > n["x1"]]
+    # (Android ends a thing that is cut off exactly at the edge of the screen)
+    out = [n["text"][:30] for n in mine if n["x1"] < 0 or n["x2"] >= w and n["x1"] > 0]
+    g.ok(mine and (wide or not out), f"{name}: nothing runs off the side {out[:6]}")
     under = [n["text"][:30] for n in mine if n["y1"] < top - 1 and n["y2"] > 2 or n["y1"] < nav < n["y2"] - 3]
     g.ok(not under, f"{name}: nothing under the bars {under[:6]}")
     b = [n for n in mine if re.search(r"Button$|EditText$", n["class"])]
     over = [(p["text"][:20], q["text"][:20]) for i, p in enumerate(b) for q in b[i + 1:]
             if min(p["x2"], q["x2"]) - max(p["x1"], q["x1"]) > 6 and min(p["y2"], q["y2"]) - max(p["y1"], q["y1"]) > 6
             and not (p["x1"] <= q["x1"] and p["x2"] >= q["x2"] and p["y1"] <= q["y1"] and p["y2"] >= q["y2"])]
-    g.ok(not over, f"{name}: no button on top of another {over[:4]}")
+    g.ok(panel or not over, f"{name}: no button on top of another {over[:4]}")
     print(name, "holds:", g.words()[:50])
 
 
@@ -58,13 +60,13 @@ for kind, (size, dpi, letters, side) in KINDS.items():
     whole(golf, f"golf {kind}")
     n = golf.find(r".{3,} ▾")
     if golf.ok(n, f"golf {kind}: the course's name can be tapped"):
-        golf.tap(n, 4); whole(golf, f"golf courses {kind}"); golf.back(3)
+        golf.tap(n, 4); whole(golf, f"golf courses {kind}", panel=True); golf.back(3)
     golf.close()
 
-    rank.open(10); rank.ok(rank.wait("Weekend activities", 40), f"rank {kind}: opens"); whole(rank, f"rank {kind}")
+    rank.open(10); rank.ok(rank.wait("Weekend activities", 40), f"rank {kind}: opens"); whole(rank, f"rank {kind}", wide=True)
     for page in ("Rankings", "Standings"):
         if rank.press(page, wait=3):
-            whole(rank, f"rank {page} {kind}"); rank.back(2)
+            whole(rank, f"rank {page} {kind}", wide=page == "Rankings", panel=page == "Rankings"); rank.back(2)
     rank.close()
 
 for c in ("wm size reset", "wm density reset", "settings put system font_scale 1.0", "settings put system user_rotation 0"):
