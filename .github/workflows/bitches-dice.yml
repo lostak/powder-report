@@ -1,0 +1,33 @@
+name: Bitches phone check
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['bitches-dice/**', '.github/workflows/bitches-dice.yml']
+permissions: { contents: read }
+jobs:
+  phone: # branches: this build and its updater; main: the previous release updating itself to the one just published
+    strategy:
+      fail-fast: false
+      matrix:
+        script: ${{ fromJSON(github.ref == 'refs/heads/main' && '["update"]' || '["walk", "self-update"]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: old
+        run: |
+          prev=$(git log --format=%H -- bitches-dice/Bitches.apk | sed -n 2p)
+          [ -z "$prev" ] || { git show $prev:bitches-dice/Bitches.apk > /tmp/old.apk; echo "have=yes" >> "$GITHUB_OUTPUT"; }
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: github.ref != 'refs/heads/main' || steps.old.outputs.have == 'yes'
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: pip install -q pillow && PYTHONPATH=android-check python3 bitches-dice/check.py ${{ matrix.script }}

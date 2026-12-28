@@ -1,0 +1,160 @@
+"""Bitches on an Android phone image, used the way people do: names, dice, a real roll, keeping, shaking, passing on, closing.
+check.py walk        this build, a whole two-player game
+check.py self-update test copies 900 and 901 with a throwaway key and a server on this machine: updates itself with no taps
+check.py update      (after a release) the previous release updates itself to the live one, and the game survives"""
+import json, os, re, subprocess, sys, time, urllib.request
+from phone import Phone, adb, sh
+
+HERE = os.path.dirname(os.path.abspath(__file__)); P = "com.lostak.bitches"
+SIDES = {"4-sided": 4, "6-sided": 6, "8-sided": 8, "10-sided": 10, "12-sided": 12, "20-sided": 20, "Bitches": 6}
+p = Phone(P, ".MainActivity")
+vc = lambda: int((re.search(r"versionCode=(\d+)", sh("dumpsys package " + P)) or [0, 0])[1])
+
+
+def dice():
+    """[(sides, value, kept, node)] as Android sees the dice on the table."""
+    p.look(); out = []
+    for n in p.nodes:
+        m = re.match(r"([\w-]+) die showing (\d+)", n["text"])
+        if m:
+            out.append((SIDES[m[1]], int(m[2]), n))
+    return out
+
+
+def settle(seconds=60):
+    """Waits for the dice to come to rest."""
+    end = time.time() + seconds
+    while time.time() < end:
+        d = dice()
+        if d:
+            time.sleep(2); return dice()
+        time.sleep(1)
+    p.fail(f"the dice never came to rest. On screen: {p.words()[:30]}"); return []
+
+
+def points():
+    p.look(); w = p.words()
+    return next((int(a) for a, b in zip(w, w[1:]) if re.fullmatch(r"\d+", a) and re.fullmatch("points?", b)), None)
+
+
+def center(n): return (n["x1"] + n["x2"]) // 2, (n["y1"] + n["y2"]) // 2
+
+
+def play_turn(first=False):
+    """One turn; returns what it should have cost, added up here from what the dice showed."""
+    cost, how, rolls = 0, ["button", "flick", "shake"], 0
+    while True:
+        way = how[rolls % 3] if first else "button"
+        if way == "button":
+            n = p.wait(r"Roll (all|the).*", 20)
+            if not n: p.fail(f"no roll button: {p.words()[:30]}"); return cost
+            x, y = center(n); sh(f"input swipe {x} {y} {x} {y} 700")
+        elif way == "flick":
+            w, h = map(int, re.findall(r"\d+", sh("wm size").splitlines()[-1])[-2:]); sh(f"input swipe {w//2} {int(h*.62)} {int(w*.55)} {int(h*.35)} 500")
+        else:
+            for i in range(16):
+                adb("emu", "sensor", "set", "acceleration", "0:%d:%d" % ((34, -10) if i % 2 else (-28, 24))); time.sleep(0.06)
+            adb("emu", "sensor", "set", "acceleration", "0:9.77:0.81")
+        rolls += 1; on = settle()
+        p.ok(bool(on), f"rolled by {way}: {[(s, v) for s, v, _ in on]}")
+        if not on: return cost
+        if rolls == 1 and first: p.shot("rolled")
+        if len(on) == 1:
+            cost += on[0][0] - on[0][1]; break
+        # keep the best third, by touching the dice themselves
+        best = sorted(on, key=lambda d: (d[0] - d[1]) / d[0])[:max(1, (len(on) + 2) // 3)] if rolls < 3 else on
+        for s, v, n in best:
+            x, y = center(n); sh(f"input tap {x} {y}"); time.sleep(0.25)
+        time.sleep(1); cost += sum(s - v for s, v, _ in best); got = points()
+        p.ok(got == cost, f"kept {[(s, v) for s, v, _ in best]}: {got} points on screen, {cost} added up here")
+        if got != cost: p.shot("wrong"); return cost
+        if rolls == 1 and first: p.shot("kept")
+        if len(best) == len(on): break
+    d = p.wait(r"Done with \d+", 10)
+    p.ok(d and d["text"] == f"Done with {cost}", f"turn over: {d and d['text']}")
+    if d: p.tap(d)
+    return cost
+
+
+def frames(what):
+    m = re.search(r"Total frames rendered: (\d+).*?Janky frames: (\d+)", sh("dumpsys gfxinfo " + P), re.S); print(what, "frames", m and m.groups())
+
+
+def walk():
+    p.settle(); p.install(HERE + "/Bitches.apk"); p.open(12)
+    p.ok(p.wait("Who.s playing", 40), "the first screen is there")
+    p.ok(p.find(".*automatic updates.*"), "offers to turn on automatic updates"); p.shot("setup")
+    top, bottom = p.bars()
+    sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow")
+    # names, with the keyboard up
+    box = p.find("Player 1", cls="EditText") or p.find("(Name of player 1|Player 1)")
+    p.tap(box, 3); p.type("Alex", 2); p.look(); k = p.keyboard(); f = next((n for n in p.nodes if n["text"] == "Alex"), None)
+    p.ok(f and (not k or f["y2"] <= k), f"the name typed is above the keyboard ({f and f['y2']}, {k})"); p.shot("typing"); p.back(3)
+    # fewer dice: the 8-dice pile, then one more 20-sided
+    p.press("Quick 8"); p.ok(p.wait("8 dice", 5), "8 dice after Quick 8")
+    for _ in range(3): sh("input swipe 540 1750 540 1250 400"); time.sleep(1)
+    p.press("One 20-sided more"); p.ok(p.wait("9 dice|Play with 9 dice", 5), "9 dice after one more"); p.shot("dice")
+    p.press("Play with 9 dice", wait=3); p.press("Got it", wait=3)
+    p.look(); a = p.find("Alex"); r = p.find("Roll all 9")
+    p.ok(a and a["y1"] >= top, f"the name is clear of the status bar ({a and a['y1']}, {top})"); p.ok(r and r["y2"] <= bottom, f"the button is clear of the navigation bar ({r and r['y2']}, {bottom})"); p.shot("table")
+    one = play_turn(True); p.ok(p.wait("Pass to Player 2", 10), "asks to pass the phone on"); p.shot("pass")
+    p.press("Pass to Player 2", wait=3); p.ok(p.wait("Player 2", 10) and p.find(f"Under {one} beats Alex" if one else ".*Alex.*"), f"tells player 2 what to beat: {p.words()[:6]}")
+    # closed by Android in the middle: the game is still there
+    p.close(); p.open(10); p.press("Go on with the game.*", seconds=30, wait=3); p.ok(p.wait("Player 2", 10), "the game goes on after the app was closed")
+    p.press("Menu"); p.ok(p.wait("Back to the game", 8), "the menu opens"); p.shot("menu"); p.back(); p.ok(p.wait("Roll all 9", 8), "Back closes the menu")
+    two = play_turn(); want = "Alex wins" if one < two else "Player 2 wins" if two < one else "Alex and Player 2 tie"
+    p.ok(p.wait(want, 10), f"{one} against {two}: {want}"); time.sleep(2); p.shot("over"); frames("whole game")
+    p.back(3); p.ok(p.wait("Who.s playing", 10), "Back returns to the first screen"); p.back(2); p.ok(p.on_top() != P, "and Back again leaves the app")
+    for l in sorted(set(re.findall(r"BitchesUpdate: .*", adb("logcat", "-d"))))[:5]: print(l)
+
+
+def start_game():
+    """A game that must still be there after an update: the name typed and the pile chosen."""
+    p.open(12); box = p.wait("Player 1", 40, cls="EditText") or p.find("Player 1"); p.tap(box, 3); p.type("Alex", 2); p.back(2); p.press("Quick 8", wait=2)
+
+
+def kept():
+    for _ in range(4):
+        p.open(8)
+        if p.wait("Who.s playing|Go on with the game.*", 20): break   # Android closes the old copy a moment after an update, and with it an app opened in that moment
+    p.ok(p.find("Alex") and p.find("8 dice|Play with 8 dice"), f"names and dice are kept: {p.words()[:12]}")
+
+
+def allow():
+    for _ in range(6):
+        sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow"); time.sleep(4)
+        if "REQUEST_INSTALL_PACKAGES: allow" in sh(f"appops get {P} REQUEST_INSTALL_PACKAGES"): return
+    p.fail("test setup: the install permission does not stay on")
+
+
+def updated(want, seconds):
+    end = time.time() + seconds
+    while vc() != want and time.time() < end: time.sleep(2)
+    return vc() == want
+
+
+def self_update():
+    p.settle(); p.install(HERE + "/ci/old.apk"); allow(); start_game()
+    s = subprocess.Popen([sys.executable, "-m", "http.server", "8765"], cwd=HERE + "/ci/live", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.time() + 120
+    while "BitchesUpdate: ready 901" not in adb("logcat", "-d") and time.time() < end: time.sleep(3)
+    log = adb("logcat", "-d"); p.ok("check failed" in log, "the first check found no server"); p.ok("ready 901" in log, "tried again and has the new version")
+    time.sleep(4); p.ok(vc() == 900, "never updates while the app is open")
+    sh("input keyevent 3"); p.ok(updated(901, 60), f"updated itself after leaving, no taps: {vc()}"); time.sleep(4); kept(); s.kill()
+
+
+def update():
+    live = json.load(open(HERE + "/version.json"))["versionCode"]
+    for enc in ("identity", "gzip"):            # GitHub keeps each of the two copies for up to 5 minutes
+        for _ in range(45):
+            b = urllib.request.urlopen(urllib.request.Request("https://raw.githubusercontent.com/lostak/powder-report/main/bitches-dice/version.json", headers={"Accept-Encoding": enc})).read()
+            if b[:2] == b"\x1f\x8b": import gzip; b = gzip.decompress(b)
+            if json.loads(b)["versionCode"] == live: break
+            time.sleep(10)
+    p.settle(); p.install("/tmp/old.apk"); print("installed", vc(), "want", live); start_game(); allow(); p.close(); p.open(20); sh("input keyevent 3")
+    if not updated(live, 40): p.open(20); sh("input keyevent 3")
+    p.ok(updated(live, 60), f"the last release updated itself to {vc()}"); time.sleep(4); kept()
+
+
+{"walk": walk, "self-update": self_update, "update": update}[sys.argv[1]]()
+p.finish()
