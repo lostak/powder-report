@@ -36,6 +36,9 @@
   .bh-pbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12.5px}
   .bh-pbox label{display:flex;align-items:center;gap:6px;cursor:pointer} .bh-pbox input[type=checkbox]{width:18px;height:18px;accent-color:var(--good)}
   .bh-pbox .bh-mine{color:var(--good)} .bh-pbox button{padding:3px 9px;font-size:12px;border-radius:99px}
+  /* a phone with its display size set to large (360 px and less): Placed and Did not place both stay whole beside the start time */
+  @media(max-width:400px){.bh-row{gap:8px} .bh-row .bh-pl small{max-width:58px;margin-left:auto} .bh-row .bh-pbox{gap:5px;font-size:12px} .bh-row .bh-pbox label{gap:4px} .bh-row .bh-pbox label.bh-no{margin-left:2px} .bh-row .bh-pbox input[type=checkbox]{width:17px;height:17px;margin:0}}
+  @media(max-width:345px){.bh-row{grid-template-columns:26px minmax(0,1fr) auto;gap:6px} .bh-row .bh-res{width:26px;height:26px;font-size:13px}}
   .bh-ed{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:6px} .bh-ed label{display:flex;flex-direction:column;font-size:11px;color:var(--mute);gap:3px}
   .bh-ed input{width:78px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:14px}
   .bh-ed button{padding:6px 12px;font-size:12.5px;border-radius:99px}

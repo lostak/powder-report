@@ -3122,6 +3122,7 @@ async function runWorkout(plan, moves, L, n) {
     const fn = s.kind === "rest" ? s.nx : s.label, fw = f.querySelector("#wFig");
     if (fw.dataset.n !== fn + s.kind) { fw.dataset.n = fn + s.kind; fw.innerHTML = figHTML(fn, "fig big", s.kind === "rest"); if (!figRaf) figLoop(); }
     f.querySelector("#wBar").style.width = (100 * elapsed / total).toFixed(1) + "%";
+    f.querySelector("#wPrev").disabled = i === 0;   // nothing before the first step
   };
   const go = (j) => { if (j >= steps.length) return finish(); i = Math.max(0, j); left = steps[i].sec; elapsed = steps.slice(0, i).reduce((a, s) => a + s.sec, 0); beep(steps[i].kind === "rest" ? 520 : 880, 220); show(); };
   const finish = () => { stopTimer(); beep(660, 400); f.querySelector("#wTime").textContent = "0:00"; f.querySelector("#wBar").style.width = "100%"; f.querySelector("#wDone").classList.remove("hide"); ["#wPause", "#wNext", "#wPrev"].forEach(s => f.querySelector(s).disabled = true); };
@@ -3448,6 +3449,8 @@ const fairAm = (p) => p > 0 && p < 1 ? toAm(1 / p) : "–";
 const pct = (x, dp = 1) => isFinite(x) ? (x * 100).toFixed(dp) + "%" : "–";
 const sgn = (x, dp = 1) => isFinite(x) ? (x >= 0 ? "+" : "") + (x * 100).toFixed(dp) + "%" : "–";
 const num = (s) => parseFloat(String(s).replace(/[^\d.\-]/g, ""));
+const orElse = (s, d) => num(s) > 0 ? num(s) : d;   // an amount can't be below nothing: then, or while the box is empty, the usual one counts
+const usd = (x, dp = 2) => isFinite(x) ? (x < 0 && +x.toFixed(dp) !== 0 ? "-$" : "$") + Math.abs(x).toFixed(dp) : "–";   // a box still empty gives a dash, a loss reads -$5.00
 function solve(f, lo, hi) { for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; (f(lo) * f(m) <= 0) ? hi = m : lo = m; } return (lo + hi) / 2; }
 function devig(dA, dB) {
   const a = 1 / dA, b = 1 / dB, s = a + b, O = s - 1;
@@ -3471,48 +3474,48 @@ const CALCS = {
         row(["A fair", `${pct(r.mult[0])}<br>${fairAm(r.mult[0])}`, `${pct(r.add[0])}<br>${fairAm(r.add[0])}`, `${pct(r.pow[0])}<br>${fairAm(r.pow[0])}`]),
         row(["B fair", `${pct(r.mult[1])}<br>${fairAm(r.mult[1])}`, `${pct(r.add[1])}<br>${fairAm(r.add[1])}`, `${pct(r.pow[1])}<br>${fairAm(r.pow[1])}`]), evs]); } },
   ev: { name: "Expected value", fields: [["p", "Your win probability (%)", "37"], ["px", "Price", "+186"], ["stake", "Stake ($)", "100"]],
-    run: (v) => { const p = num(v.p) / 100, d = toDec(v.px), st = num(v.stake) || 100; if (!(p > 0 && p < 1 && d > 1)) return "Enter a probability and a price.";
+    run: (v) => { const p = num(v.p) / 100, d = toDec(v.px), st = orElse(v.stake, 100); if (!(p > 0 && p < 1 && d > 1)) return "Enter a probability and a price.";
       const ev = p * d - 1, be = 1 / d, sd = Math.sqrt(p * (1 - p)) * d;
-      return `<div class="calc-k">EV per $1 risked: ${good(ev)} · $${(ev * st).toFixed(2)} on $${st}</div>` + tbl([row(["Break-even", pct(be)]), row(["Edge vs break-even", sgn(p - be)]), row(["SD per $1 bet", sd.toFixed(3)]), row(["EV / SD (per bet)", (ev / sd).toFixed(3)])]); } },
+      return `<div class="calc-k">EV per $1 risked: ${good(ev)} · ${usd(ev * st)} on $${st}</div>` + tbl([row(["Break-even", pct(be)]), row(["Edge vs break-even", sgn(p - be)]), row(["SD per $1 bet", sd.toFixed(3)]), row(["EV / SD (per bet)", (ev / sd).toFixed(3)])]); } },
   clv: { name: "Closing line value", fields: [["bet", "Price you bet", "+170"], ["close", "Closing price, your side", "+155"], ["other", "Closing price, other side (optional, de-vigs the close)", "-185"]],
     run: (v) => { const dB = toDec(v.bet), dC = toDec(v.close), dO = toDec(v.other); if (!(dB > 1 && dC > 1)) return "Enter your price and the closing price.";
       const raw = dB / dC - 1; let out = `<div class="calc-k">Raw CLV (price vs close): ${good(raw)}</div>`;
       if (dO > 1) { const r = devig(dC, dO); out += tbl([row(["Close no-vig", "Mult", "Power"], true), row(["Fair p", pct(r.mult[0]), pct(r.pow[0])]), row(["Implied EV of your bet", good(r.mult[0] * dB - 1), good(r.pow[0] * dB - 1)])]); }
       return out + `<div class="calc-n">Implied EV assumes the close is efficient. Track it across bets: beating no-vig close by 2%+ consistently is a real edge.</div>`; } },
   shop: { name: "Line shopping", fields: [["a", "Price at book 1", "+170"], ["b", "Best price elsewhere", "+186"], ["p", "Fair win probability (%)", "35.5"], ["n", "Bets per year", "500"], ["stake", "Avg stake ($)", "100"]],
-    run: (v) => { const a = toDec(v.a), b = toDec(v.b), p = num(v.p) / 100, n = num(v.n) || 0, st = num(v.stake) || 100; if (!(a > 1 && b > 1 && p > 0 && p < 1)) return "Enter two prices and a probability.";
+    run: (v) => { const a = toDec(v.a), b = toDec(v.b), p = num(v.p) / 100, n = orElse(v.n, 0), st = orElse(v.stake, 100); if (!(a > 1 && b > 1 && p > 0 && p < 1)) return "Enter two prices and a probability.";
       const e1 = p * a - 1, e2 = p * b - 1;
-      return tbl([row(["", "Book 1", "Best"], true), row(["Price", toAm(a), toAm(b)]), row(["EV per $1", good(e1), good(e2)])]) + `<div class="calc-k">Shopping adds ${sgn(e2 - e1, 2)} ROI per bet · $${((e2 - e1) * st * n).toFixed(0)} over ${n} bets at $${st}</div>`; } },
+      return tbl([row(["", "Book 1", "Best"], true), row(["Price", toAm(a), toAm(b)]), row(["EV per $1", good(e1), good(e2)])]) + `<div class="calc-k">Shopping adds ${sgn(e2 - e1, 2)} ROI per bet · ${usd((e2 - e1) * st * n, 0)} over ${n} bets at $${st}</div>`; } },
   variance: { name: "Variance and sample size", fields: [["n", "Bets", "300"], ["px", "Typical price", "-110"], ["roi", "Observed ROI (%)", "3"]],
     run: (v) => { const n = num(v.n), d = toDec(v.px), roi = num(v.roi) / 100; if (!(n > 0 && d > 1 && isFinite(roi))) return "Enter bets, a price and an ROI.";
       const p = Math.min(.999, Math.max(.001, (1 + roi) / d)), sd = Math.sqrt(p * (1 - p)) * d, se = sd / Math.sqrt(n);
       const need = Math.ceil((1.96 * sd / (roi || 1e-9)) ** 2);
       return `<div class="calc-k">95% CI on ROI: ${sgn(roi - 1.96 * se)} to ${sgn(roi + 1.96 * se)}</div>` + tbl([row(["SD per bet", sd.toFixed(3)]), row(["Std error at n=" + n, pct(se, 2)]), row(["z-score vs 0", (roi / se).toFixed(2)]), row(["Bets for ROI to clear 95%", roi > 0 ? need.toLocaleString() : "–"])]); } },
   kelly: { name: "Kelly and fractional Kelly", fields: [["p", "Your win probability (%)", "37"], ["px", "Price", "+186"], ["frac", "Kelly fraction", "0.25"], ["bank", "Bankroll ($)", "5000"]],
-    run: (v) => { const p = num(v.p) / 100, d = toDec(v.px), fr = num(v.frac) || .25, bk = num(v.bank) || 0; if (!(p > 0 && p < 1 && d > 1)) return "Enter a probability and a price.";
+    run: (v) => { const p = num(v.p) / 100, d = toDec(v.px), fr = Math.min(1, orElse(v.frac, .25)), bk = orElse(v.bank, 0); if (!(p > 0 && p < 1 && d > 1)) return "Enter a probability and a price.";
       const b = d - 1, f = (b * p - (1 - p)) / b; if (f <= 0) return `<div class="calc-k">No edge at this price (Kelly ${pct(f)}). Don't bet.</div>`;
       const g = (x) => p * Math.log(1 + x * b) + (1 - p) * Math.log(1 - x);
       return tbl([row(["", "Full", fr + "×"], true), row(["Stake % of bankroll", pct(f, 2), pct(f * fr, 2)]), row(["Stake $", "$" + (f * bk).toFixed(0), "$" + (f * fr * bk).toFixed(0)]), row(["Growth per bet (log)", (g(f) * 100).toFixed(3) + "%", (g(f * fr) * 100).toFixed(3) + "%"])])
         + `<div class="calc-n">If your true p is 2 points lower (${pct(p - .02)}), full Kelly would be ${pct(Math.max(0, (b * (p - .02) - (1 - p + .02)) / b), 2)}. That's why fractional Kelly is the default when edges are uncertain.</div>`; } },
   ruin: { name: "Drawdown and risk of ruin", fields: [["edge", "Edge per bet (%)", "2"], ["px", "Typical price", "-110"], ["unit", "Unit size (% of bankroll)", "1"], ["dd", "Drawdown to test (% of bankroll)", "30"]],
-    run: (v) => { const e = num(v.edge) / 100, d = toDec(v.px), u = num(v.unit) / 100, dd = num(v.dd) / 100; if (!(d > 1 && u > 0 && dd > 0)) return "Fill in all fields.";
+    run: (v) => { const e = num(v.edge) / 100, d = toDec(v.px), u = num(v.unit) / 100, dd = num(v.dd) / 100; if (!(d > 1 && u > 0 && dd > 0 && isFinite(e) && (1 + e) / d > 0 && (1 + e) / d < 1)) return "Fill in all fields.";
       const p = (1 + e) / d, sd = Math.sqrt(p * (1 - p)) * d, mu = e; const units = dd / u;
       const prob = mu > 0 ? Math.exp(-2 * mu * units / (sd * sd)) : 1;
       return `<div class="calc-k">Chance of ever hitting a ${pct(dd, 0)} drawdown: ${pct(Math.min(1, prob))}</div>` + tbl([row(["Drawdown in units", units.toFixed(0)]), row(["SD per unit bet", sd.toFixed(3)]), row(["Bets to expect +" + units.toFixed(0) + " units", mu > 0 ? Math.round(units / mu).toLocaleString() : "–"])]) + `<div class="calc-n">Brownian approximation, flat staking, fixed edge.</div>`; } },
   parlay: { name: "Parlay vs fair", fields: [["legs", "Leg fair probabilities (%), comma-separated", "55, 52"], ["px", "Parlay price offered", "+264"], ["rho", "Correlation boost (multiplier on joint prob, 1 = independent)", "1.08"]],
-    run: (v) => { const ps = String(v.legs).split(/[,\s]+/).map(x => num(x) / 100).filter(x => x > 0 && x < 1), d = toDec(v.px), r = num(v.rho) || 1; if (!ps.length || !(d > 1)) return "Enter leg probabilities and a price.";
+    run: (v) => { const ps = String(v.legs).split(/[,\s]+/).map(x => num(x) / 100).filter(x => x > 0 && x < 1), d = toDec(v.px), r = orElse(v.rho, 1); if (!ps.length || !(d > 1)) return "Enter leg probabilities and a price.";
       const ind = ps.reduce((a, b) => a * b, 1), joint = Math.min(.999, ind * r);
       return tbl([row(["", "Independent", "Correlated"], true), row(["Joint prob", pct(ind), pct(joint)]), row(["Fair price", fairAm(ind), fairAm(joint)]), row(["EV at " + toAm(d), good(ind * d - 1), good(joint * d - 1)])]); } },
   hedge: { name: "Hedge", fields: [["stake", "Original stake ($)", "50"], ["px", "Original price (or parlay)", "+600"], ["hpx", "Hedge price, other side", "-150"], ["p", "Fair prob. original wins now (%)", "58"]],
-    run: (v) => { const S = num(v.stake), d1 = toDec(v.px), d2 = toDec(v.hpx), p = num(v.p) / 100; if (!(S > 0 && d1 > 1 && d2 > 1)) return "Fill in stake and prices.";
+    run: (v) => { const S = num(v.stake), d1 = toDec(v.px), d2 = toDec(v.hpx), p0 = num(v.p) / 100, p = p0 >= 0 && p0 <= 1 ? p0 : NaN; if (!(S > 0 && d1 > 1 && d2 > 1)) return "Fill in stake and prices.";
       const H = S * d1 / d2, lock = S * d1 - H - S, evNo = p * S * d1 - S, evH = lock;
       const hEV = (1 - p) * d2 - 1;
-      return `<div class="calc-k">Hedge $${H.toFixed(2)} to lock $${lock.toFixed(2)} either way</div>` + tbl([row(["EV no hedge", "$" + evNo.toFixed(2)]), row(["EV full hedge", "$" + evH.toFixed(2)]), row(["EV of the hedge bet itself", good(hEV)])]) + `<div class="calc-n">A hedge costs the hold on the hedge bet. It only adds EV if the hedge price itself is +EV. Otherwise you're paying for variance reduction.</div>`; } },
+      return `<div class="calc-k">Hedge ${usd(H)} to lock ${usd(lock)} either way</div>` + tbl([row(["EV no hedge", usd(evNo)]), row(["EV full hedge", usd(evH)]), row(["EV of the hedge bet itself", isFinite(hEV) ? good(hEV) : "–"])]) + `<div class="calc-n">A hedge costs the hold on the hedge bet. It only adds EV if the hedge price itself is +EV. Otherwise you're paying for variance reduction.</div>`; } },
   bonus: { name: "Bonus bet / boost conversion", fields: [["b", "Bonus bet amount ($)", "100"], ["px", "Price you use it on", "+400"], ["hpx", "Hedge price, other side (cash)", "-450"]],
     run: (v) => { const B = num(v.b), d1 = toDec(v.px), d2 = toDec(v.hpx); if (!(B > 0 && d1 > 1)) return "Enter bonus amount and price.";
       if (!(d2 > 1)) return `<div class="calc-k">Unhedged EV ≈ fair p × $${(B * (d1 - 1)).toFixed(0)}. Add a hedge price to lock it.</div>`;
       const H = B * (d1 - 1) / d2, lock = B * (d1 - 1) - H;
-      return `<div class="calc-k">Hedge $${H.toFixed(2)} → lock $${lock.toFixed(2)} = ${pct(lock / B)} conversion</div>` + `<div class="calc-n">Bonus bets keep only winnings, so use longer prices: conversion = (d1−1)(1−1/d2). 65–75% is good.</div>`; } },
+      return `<div class="calc-k">Hedge ${usd(H)} → lock ${usd(lock)} = ${pct(lock / B)} conversion</div>` + `<div class="calc-n">Bonus bets keep only winnings, so use longer prices: conversion = (d1−1)(1−1/d2). 65–75% is good.</div>`; } },
 };
 const LESSON_CALC = { 1: "devig", 2: "ev", 3: "clv", 4: "shop", 5: "variance", 6: "kelly", 7: "ruin", 8: "devig", 9: "clv", 10: "devig", 11: "devig", 12: "devig", 13: "parlay", 14: "devig", 15: "ev", 16: "variance", 17: "hedge", 18: "bonus", 19: "clv", 20: "ruin" };
 
