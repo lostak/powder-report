@@ -108,6 +108,20 @@ time.sleep(4); g.look(); print("no signal:", g.words()[:40]); g.shot("nosignal")
 if found:
     g.ok(all(re.fullmatch(r"\d{1,5}", y) for y in yards()), f"the same yards with no signal {yards()}")
 sh("svc wifi enable"); sh("svc data enable")
+
+# a place with an 18 and a par 3 course (Kennedy, Denver): the first tee you stand on says which one is played
+ONE, PAR3 = [39.653138, -104.866507], [39.652122, -104.867652]
+time.sleep(12); here[:] = ONE; time.sleep(10)
+g.press(r"[^▾]{3,} ▾", wait=3); g.press("Courses near me", wait=12); g.look(); print("near:", g.words()[:20])
+if g.ok(g.wait(r"Kennedy.*", 40), "Kennedy is in the list of courses near me"):
+    g.press(r"Kennedy.*", wait=8)
+    g.ok(g.wait(r"Playing .*Course A.*|Course A", 40), "on the first tee of the 18, the 18 is played"); print(g.words()[:25]); g.shot("kennedy18")
+    here[:] = PAR3
+    g.ok(g.wait(r"Playing Par3", 40), "on the par 3 course's first tee, that course comes up by itself, with Undo"); g.shot("kennedy3")
+    y = yards(); print("par 3, hole 1:", y)
+    g.press(r"Undo", wait=3); g.look()
+    g.ok(not g.find(r"Playing Par3"), "Undo puts the 18 back"); time.sleep(6); g.look()
+    g.ok(any("Course A" in w for w in g.words()), "and it stays the 18")
 g.back(); time.sleep(1)
 g.ok(g.on_top() != g.p, "Back on the hole leaves the app")
 g.finish()
