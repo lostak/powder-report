@@ -11,6 +11,20 @@ p = Phone(P, ".MainActivity")
 vc = lambda: int((re.search(r"versionCode=(\d+)", sh("dumpsys package " + P)) or [0, 0])[1])
 
 
+def boxes():
+    p.look(); return [n for n in p.nodes if "EditText" in n["class"]]
+
+
+def name(text):
+    """Types the first player's name; returns the box as it is afterwards."""
+    for _ in range(8):
+        b = boxes()
+        if b: break
+        time.sleep(3)
+    if not b: p.fail(f"no box for a name: {p.words()[:20]}"); p.finish()
+    p.tap(b[0], 3); p.type(text, 2); b = boxes(); print("box says:", b and b[0]["text"]); return b and b[0]
+
+
 def dice():
     """[(sides, value, kept, node)] as Android sees the dice on the table."""
     p.look(); out = []
@@ -83,13 +97,12 @@ def frames(what):
 def walk():
     p.settle(); p.install(HERE + "/Bitches.apk"); p.open(12)
     p.ok(p.wait("Who.s playing", 40), "the first screen is there")
-    p.ok(p.find(".*automatic updates.*"), "offers to turn on automatic updates"); p.shot("setup")
+    p.ok(p.wait(".*automatic updates.*", 10), "offers to turn on automatic updates"); p.shot("setup")
     top, bottom = p.bars()
     sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow")
     # names, with the keyboard up
-    box = p.find("Player 1", cls="EditText") or p.find("(Name of player 1|Player 1)")
-    p.tap(box, 3); p.type("Alex", 2); p.look(); k = p.keyboard(); f = next((n for n in p.nodes if n["text"] == "Alex"), None)
-    p.ok(f and (not k or f["y2"] <= k), f"the name typed is above the keyboard ({f and f['y2']}, {k})"); p.shot("typing"); p.back(3)
+    f = name("Alex"); k = p.keyboard()
+    p.ok(f and "Alex" in f["text"] and (not k or f["y2"] <= k), f"the name typed is above the keyboard ({f and f['y2']}, {k})"); p.shot("typing"); p.back(3)
     # fewer dice: the 8-dice pile, then one more 20-sided
     p.press("Quick 8"); p.ok(p.wait("8 dice", 5), "8 dice after Quick 8")
     for _ in range(3): sh("input swipe 540 1750 540 1250 400"); time.sleep(1)
@@ -110,14 +123,14 @@ def walk():
 
 def start_game():
     """A game that must still be there after an update: the name typed and the pile chosen."""
-    p.open(12); box = p.wait("Player 1", 40, cls="EditText") or p.find("Player 1"); p.tap(box, 3); p.type("Alex", 2); p.back(2); p.press("Quick 8", wait=2)
+    p.open(12); name("Alex"); p.back(2); p.press("Quick 8", wait=2)
 
 
 def kept():
     for _ in range(4):
         p.open(8)
         if p.wait("Who.s playing|Go on with the game.*", 20): break   # Android closes the old copy a moment after an update, and with it an app opened in that moment
-    p.ok(p.find("Alex") and p.find("8 dice|Play with 8 dice"), f"names and dice are kept: {p.words()[:12]}")
+    p.ok(any("Alex" in w for w in p.words()) and p.find("8 dice|Play with 8 dice"), f"names and dice are kept: {p.words()[:12]}")
 
 
 def allow():
