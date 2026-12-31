@@ -1650,7 +1650,7 @@ function openSort() {
   const list = sortOpen(); if (!list.length) return toast("Nothing overdue.");
   const fromTrip = !!fullEl?.querySelector("#tpMoney"), f = openFull(`<div id="soBody"></div>`);
   if (fromTrip) f.querySelector("[data-close]").onclick = () => { closeFull(); openTrip(); };   // opened on the Trip page: Back returns there
-  SORT = { f, ids: list.map(e => e.id), picks: {}, cur: "" };
+  SORT = { f, ids: list.map(e => e.id), picks: {}, cur: "", trip: fromTrip };
   f.addEventListener("click", ev => { const b = ev.target.closest("[data-so]"); if (b) sortDo(b.dataset.so); });
   sortDraw();
 }
@@ -1659,7 +1659,7 @@ function sortDraw() {
   const all = sortOpen(), S = sortNow(SORT.ids, all.map(e => e.id), SORT.picks), e = all.find(x => x.id === S.cur), nx = all.find(x => x.id === S.next), box = SORT.f.querySelector("#soBody");
   const bar = `<div class="so-bar" aria-hidden="true"><i style="width:${((S.at - 1) / S.of * 100).toFixed(1)}%"></i></div>`;
   if (!e) box.innerHTML = `<div class="kicker">${plural(S.of, "thing")}</div><div class="big" id="soT" tabindex="-1">${S.skipped ? "That's all of them" : "All sorted out"}</div><div class="when" role="status">${esc(S.say)}</div>${bar}`
-    + `<div class="acts">${S.skipped ? `<button data-so="again">Go through the ${S.skipped === 1 ? "one" : S.skipped} you left</button>` : ""}<button class="${S.skipped ? "g" : ""}" data-so="close">Back to Today</button></div>`;
+    + `<div class="acts">${S.skipped ? `<button data-so="again">Go through the ${S.skipped === 1 ? "one" : S.skipped} you left</button>` : ""}<button class="${S.skipped ? "g" : ""}" data-so="close">${SORT.trip ? "Back to the trip" : "Back to Today"}</button></div>`;
   else {
     REG[e.id] = e;
     const pay = kindOf(e) === "pay", d = fmtDesc(e.description), notes = d && d !== '<div class="rich"></div>', days = sortDays(hereToday());
@@ -1674,7 +1674,7 @@ function sortDraw() {
   if (SORT.cur !== (S.cur || "end")) { SORT.cur = S.cur || "end"; SORT.f.scrollTop = 0; box.querySelector("#soT").focus({ preventScroll: true }); }
 }
 function sortDo(what) {
-  if (what === "close") return closeFull();
+  if (what === "close") return SORT.f.querySelector("[data-close]").click();   // the same way out as Back
   if (what === "again") { for (const [id, w] of Object.entries(SORT.picks)) if (w === "skip") delete SORT.picks[id]; return sortDraw(); }
   const e = REG[SORT.cur]; if (!e) return;
   SORT.picks[e.id] = what === "skip" ? "skip" : what === "gone" ? "gone" : what === "done" || what === "paid" ? "done" : "moved";
