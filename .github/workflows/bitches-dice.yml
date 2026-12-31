@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: ${{ fromJSON(github.ref == 'refs/heads/main' && '["update"]' || '["walk", "self-update"]') }}
+        script: ${{ fromJSON(github.ref == 'refs/heads/main' && '["update"]' || '["walk", "phones", "self-update"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -30,4 +30,4 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: pip install -q pillow && PYTHONPATH=android-check python3 bitches-dice/check.py ${{ matrix.script }}
+          script: pip install -q pillow playwright && PYTHONPATH=android-check python3 bitches-dice/check.py ${{ matrix.script }}
