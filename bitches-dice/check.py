@@ -168,9 +168,13 @@ def phones():
     x, y = center(max(here, key=lambda d: d[1] / d[0])[2]); sh(f"input tap {x} {y}"); p.ok(g.until("__app.g.turn.live.some(d => d.keep)", 10), "a die kept here goes to the shelf there")
     # closed by Android in the middle of the turn: back at the same table by itself
     p.close(); time.sleep(3); p.open(12); on = settle(); p.ok(on and p.wait("Alex", 5), f"opened again, back in the room: {p.words()[:8]}")
-    for _, _, d in on:           # keep every die by touching it; one that was on the shelf already is put back by a touch, so touch it again
-        was = len(g.live()); sh("input tap %d %d" % center(d)); time.sleep(.8)
-        if len(g.live()) > was: sh("input tap %d %d" % center(d)); time.sleep(.8)
+    for _ in range(40):          # keep every die by touching it, the lowest on the screen first: those kept stand on the shelf at the top
+        was = len(g.live())
+        if not was: break
+        low = sorted(dice(), key=lambda d: -d[2]["y1"])[:max(1, was)]
+        for _, _, d in low:
+            n0 = len(g.live()); sh("input tap %d %d" % center(d)); time.sleep(.7)
+            if len(g.live()) > n0: sh("input tap %d %d" % center(d)); time.sleep(.7)
     d = p.wait(r"Done with \d+", 10); pts = int(re.search(r"\d+", d["text"])[0]) if d else -1; p.press(r"Done with \d+", wait=3); p.ok(p.wait("Watch Gus", 10), "says that Gus is next on the other phone"); p.shot("watch"); p.press("Watch Gus", wait=2)
     p.ok(g.until("__app.room.mine() && __app.g.rows[0].points[0] === %d" % pts, 20), f"the second phone has Alex at {pts}, and it is Gus's turn"); g.ev("document.querySelector('#card [data-do=next]') && document.querySelector('#card [data-do=next]').click()"); time.sleep(1)
     # the other phone rolls, this one watches
