@@ -494,7 +494,9 @@ const fmtWhen = (e) => {
 // written to the calendar stays an instant or a Denver wall time, and bets, golf and the trip page keep Denver's clock.
 // Same rules as Android's HereClock.kt; both answer appcheck/fixtures/here-cases.json. c: the place (null: Denver's clock).
 let HERE = null;
-const hereOf = (T) => T ? { city: T.city, zone: T.zone, from: T.leave ?? -Infinity, to: T.homeLeg ? T.homeLeg.dep : Infinity, days: new Map() } : null;
+// gone: the flight home has left. The day you fly west comes round twice (midnight in Vienna, then in Denver); after take-off a
+// wall time still to come is Denver's.
+const hereOf = (T, now = Date.now()) => T ? { gone: !!T.homeLeg && now > T.homeLeg.dep, city: T.city, zone: T.zone, from: T.leave ?? -Infinity, to: T.homeLeg ? T.homeLeg.dep : Infinity, days: new Map() } : null;
 // (the flight home itself leaves by the clock there: "10:40 AM Vienna", not "2:40 AM Denver")
 const isThere = (ms, c = HERE) => !!c && ms >= c.from && ms <= c.to;
 // an instant's wall time on the screen's clock ("2026-12-25T04:00:00"), and its day
@@ -503,7 +505,7 @@ const hereToday = (now = Date.now()) => hereISO(now).slice(0, 10);
 // "Sun, Dec 27, 11:00 AM Vienna": an event's day and time by the screen's clock
 const dayAt = (e) => e.start?.date ? fmtWhen(e) : WHEN_DAY.format(denverAt(evDay(e) + "T12:00:00")) + ", " + hereTime(+evStart(e));
 // a wall time on the screen's clock as an instant (ms); one the flights skip is the moment of the flight
-const hereAt = (local, c = HERE) => { const home = +denverAt(local); if (!c) return home; const a = wallAt(local, c.zone);
+const hereAt = (local, c = HERE) => { const home = +denverAt(local); if (!c || (c.gone && home > c.to)) return home; const a = wallAt(local, c.zone);
   return isThere(a, c) ? a : a < c.from ? Math.min(home, c.from) : Math.max(home, c.to); };
 // the day a thing falls on
 const evDay = (e, c = HERE) => { if (e.start?.date || !c) return evDate(e); const k = e.start?.dateTime; let d = c.days.get(k); if (d === undefined) c.days.set(k, d = hereISO(+evStart(e), c).slice(0, 10)); return d; };
@@ -1646,7 +1648,8 @@ let SORT = null;   // { f: its page, ids, picks, cur }
 const sortOpen = () => { const t = hereToday(); return [...overdueSplit(EV, t, Date.now()).overdue, ...leftBehind(OLDER, EV, t)]; };
 function openSort() {
   const list = sortOpen(); if (!list.length) return toast("Nothing overdue.");
-  const f = openFull(`<div id="soBody"></div>`);
+  const fromTrip = !!fullEl?.querySelector("#tpMoney"), f = openFull(`<div id="soBody"></div>`);
+  if (fromTrip) f.querySelector("[data-close]").onclick = () => { closeFull(); openTrip(); };   // opened on the Trip page: Back returns there
   SORT = { f, ids: list.map(e => e.id), picks: {}, cur: "" };
   f.addEventListener("click", ev => { const b = ev.target.closest("[data-so]"); if (b) sortDo(b.dataset.so); });
   sortDraw();
