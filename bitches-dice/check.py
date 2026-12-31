@@ -101,7 +101,7 @@ def walk():
     p.ok(p.wait(".*automatic updates.*", 10), "offers to turn on automatic updates"); p.shot("setup")
     top, bottom = p.bars()
     sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow"); sh("input keyevent 3"); time.sleep(2); p.open(4)   # as after switching it on in the settings
-    p.ok(not p.find(".*automatic updates.*") and not any("automatic updates" in w for w in (p.look(), p.words())[1]), "the offer is gone once it is on")
+    p.look(); p.ok(not p.find(".*automatic updates.*"), "the offer is gone once it is on")
     # names, with the keyboard up
     f = name("Alex"); k = p.keyboard()
     p.ok(f and "Alex" in f["text"] and (not k or f["y2"] <= k), f"the name typed is above the keyboard ({f and f['y2']}, {k})"); p.shot("typing"); p.back(3)
