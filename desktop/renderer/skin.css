@@ -215,7 +215,8 @@ input, textarea, select { border-radius: var(--radius); }
   .toast { left: calc(50% + var(--side) / 2); }
 }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; }
+  .card.flash { box-shadow: 0 0 0 2px var(--acc); } }   /* with motion off the ring just stands there for a moment (landOn) */
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* ---- readable text: stacked bullets ---- */

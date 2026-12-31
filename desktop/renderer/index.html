@@ -2053,6 +2053,17 @@ function tripShape({ legs, fromHome }) {
 }
 // the trip to show now: from 3 weeks before you leave until a day and a half after you land
 const tripNow = (events, now = Date.now()) => tripsOf(events).find(T => (T.home === null || now < T.home + TRIP_BACK_MS) && (T.leave === null || T.leave - now <= TRIP_SOON_MS)) || null;
+// The calendar loads two weeks back, so on a trip that long the flight out drops off while you're still away (or just
+// home): with it went the day you left, and "Welcome home" said nothing was left over. older: the look 90 days back that
+// Left behind uses. It's added only when it knows the start of this very trip. Same rule as Android's tripLook (Trip.kt).
+function tripLook(events, older, now = Date.now()) {
+  const T = older?.length ? tripNow(events, now) : null; if (!T || T.home === null) return events;
+  const near = new Set(events.map(e => e.id)), far = older.filter(e => !near.has(e.id)), L = tripsOf([...far, ...events]).find(x => x.leave !== null && x.home === T.home && x.code === T.code);
+  if (!L) return events;
+  const from = plusDay(tpYmd(L.leave, TZ), -3);   // its check-in too, nothing of an earlier trip
+  return [...far.filter(e => evDate(e) >= from), ...events];
+}
+const tripEv = (now = Date.now()) => tripLook(EV, OLDER, now);
 // phase ("soon" / "away" / "back"), the days (departure and landing days in Denver), day k of n by the clock there
 function tripState(T, now = Date.now()) {
   const depDay = T.leave !== null ? tpYmd(T.leave, TZ) : null, homeDay = T.home !== null ? tpYmd(T.home, TZ) : null;
@@ -2065,9 +2076,14 @@ function tripState(T, now = Date.now()) {
 // to the day you land (the month after you leave when the flight home isn't on the calendar)
 // when it starts, an all-day item at noon in Denver wherever this runs (a laptop in Vienna too), as on Android
 const tpStart = (e) => e.start?.dateTime ? +new Date(e.start.dateTime) : +denverAt(e.start.date + "T12:00:00");
-const tripKeep = (e) => !isDone(e) && !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)) && kindOf(e) !== "travel" && !NOTICE_RE.test(e.summary || "");
+const tripHome = (e) => !BRIEFS.includes(kindOf(e)) && !ALERT_KINDS.includes(kindOf(e)) && kindOf(e) !== "travel" && !NOTICE_RE.test(e.summary || "");
+const tripKeep = (e) => !isDone(e) && tripHome(e);
+// (no flight out in sight and you're home already: everything loaded before the day you landed)
+const tripFrom = (S) => S.depDay || (S.phase === "back" ? "" : today());
+// what was due at home over the trip and got taken care of (a dropped one wasn't)
+const tripDone = (events, T, S = tripState(T)) => !S.homeDay ? [] : events.filter(e => isDone(e) && tripHome(e) && !/^DONE .*– dropped\b/m.test(e.description || "") && evDate(e) >= tripFrom(S) && evDate(e) <= S.homeDay);
 function tripAway(events, T, S = tripState(T)) {
-  const a = S.depDay || today(), b = S.homeDay || plusDay(a, 30);
+  const a = tripFrom(S), b = S.homeDay || plusDay(a, 30);
   return events.filter(e => tripKeep(e) && evDate(e) >= a && evDate(e) <= b).sort((x, y) => tpStart(x) - tpStart(y));
 }
 // your first days back: the two days after you land, and anything timed later on the day you land
@@ -2093,9 +2109,9 @@ function tripLines(T, events, now = Date.now()) {
         away ? `While you're away: ${away}` : "Nothing due at home while you're away"] };
   }
   if (S.phase === "back") {
-    const k = tripAway(events, T, S).length;
+    const open = awaySummary(tripAway(events, T, S)), done = awaySummary(tripDone(events, T, S));
     return { title: `Welcome home from ${city}`, lines: [`Landed ${tpDay(T.home, TZ)}, ${tpTime(T.home, TZ)}`,
-      k ? `${plural(k, "thing")} from while you were away still open` : "Nothing left over from the trip ✓"] };
+      open ? `Still open from while you were away: ${open}` : "Nothing left over from the trip ✓", ...(done ? [`Taken care of: ${done}`] : [])] };
   }
   const H = T.homeLeg;
   return { title: S.total ? `${city} · day ${S.day} of ${S.total}` : S.day ? `${city} · day ${S.day}` : city, lines: [tripClock(T, now),
@@ -2456,7 +2472,7 @@ function tripSend(T, stay, now = Date.now()) {
 }
 const tripSendText = (l) => { const n = l.filter(r => r.fly).length; return [n ? `My flight${n > 1 ? "s" : ""} (local times):` : "", ...l.map(r => r.text)].filter(Boolean).join("\n"); };
 function openTripSend() {
-  const now = Date.now(), T = tripNow(EV, now), rows = tripSend(T, T && tripStay(EV, T, tripState(T, now), now), now);
+  const now = Date.now(), all = tripEv(now), T = tripNow(all, now), rows = tripSend(T, T && tripStay(all, T, tripState(T, now), now), now);
   const fromTrip = !!fullEl?.querySelector("#tpMoney");
   const f = openSend({ kicker: "For whoever picks you up", title: "Send my flights", note: "Tap a line to leave it out or put it in. Your booking code is never in the message.", none: "No flight coming up on your calendar.", pick: "Pick at least one line.", rows, after: "", text: tripSendText });
   if (fromTrip) f.querySelector("[data-close]").onclick = () => { closeFull(); openTrip(); };
@@ -2550,10 +2566,10 @@ function stayEvent(name, place, T, S, now = Date.now()) {
 }
 function tripCard(T, now = Date.now()) {
   if (!T) return "";
-  const L = tripLines(T, EV, now), S = tripState(T, now), P = S.phase === "soon" ? packList(T, S) : null;
+  const L = tripLines(T, tripEv(now), now), S = tripState(T, now), P = S.phase === "soon" ? packList(T, S) : null;
   const clock = S.phase === "away" ? ` class="tp-clk"` : "", log = S.phase !== "soon" && tmLog(T, S), spent = log ? tmSum(log, S, tpYmd(now, T.zone)).card : "", jet = jetPlan(T, jetBed(), now)?.today;
   return `<button class="trip-cta tp-${S.phase}" data-open="trip"><span class="ic" aria-hidden="true">${S.phase === "back" ? "🏠" : "✈"}</span><span class="n"><b>${esc(L.title)}</b>`
-    + `<small${clock}>${esc(L.lines[0])}</small><small>${esc(L.lines[1])}${P ? ` · <span class="tp-pk">packed ${P.on.length} of ${P.all.length}</span>` : ""}</small>${jet ? `<small class="jet-line">${esc(jet)}</small>` : ""}${spent ? `<small class="mny-line">${esc(spent)}</small>` : ""}</span><span class="go" aria-hidden="true">›</span></button>`;
+    + `<small${clock}>${esc(L.lines[0])}</small><small>${esc(L.lines[1])}${P ? ` · <span class="tp-pk">packed ${P.on.length} of ${P.all.length}</span>` : ""}</small>${L.lines[2] ? `<small>${esc(L.lines[2])}</small>` : ""}${jet ? `<small class="jet-line">${esc(jet)}</small>` : ""}${spent ? `<small class="mny-line">${esc(spent)}</small>` : ""}</span><span class="go" aria-hidden="true">›</span></button>`;
 }
 // when you go to bed, kept on this device
 const JET_KEY = "life.jet.bed", jetBed = () => { try { const v = +localStorage.getItem(JET_KEY); return JET_BEDS.includes(v) ? v : 23; } catch { return 23; } };
@@ -2593,7 +2609,7 @@ function stayBox(H) {
 }
 // The address card for a taxi driver: black on white, as big as it fits, in the driver's words, and it needs no connection.
 function openDriver(e) {
-  const T = TRIP || tripNow(EV), H = T && tripStay(EV, T, tripState(T)), stay = H?.e.id === e.id, name = stay ? H.name : nice(e), fromTrip = !!fullEl?.querySelector("#tpMoney");
+  const T = TRIP || tripNow(tripEv()), H = T && tripStay(EV, T, tripState(T)), stay = H?.e.id === e.id, name = stay ? H.name : nice(e), fromTrip = !!fullEl?.querySelector("#tpMoney");
   const said = T && driveSay(T.zone), lines = driverLines(name, String(e.location || "").replace(/<[^>]*>/g, " "));
   const f = openFull(`<div class="drv" role="region" aria-label="For the driver">${said ? `<p lang="${said[0]}">${esc(said[1])}</p>` : ""}<div class="drv-a" role="heading" aria-level="1" style="--n:${driverWide(lines)}">${lines.map(l => `<div>${esc(l)}</div>`).join("")}</div><p><b>${esc(name)}</b></p></div>`);
   f.classList.add("drv-page"); if (fromTrip) f.querySelector("[data-close]").onclick = () => { closeFull(); openTrip(); };
@@ -2601,24 +2617,25 @@ function openDriver(e) {
   return f;
 }
 function openTrip() {
-  const now = Date.now(), T = tripNow(EV, now);
+  const now = Date.now(), all = tripEv(now), T = tripNow(all, now);
   if (!T) return openFull(`<div class="kicker">Trip</div><div class="big">No trip coming up</div>`
     + emptyMsg("When a flight out of Denver is on your calendar, your trip shows up here three weeks before you leave: the countdown, the time there and at home, what's due at home while you're away and a packing list."));
-  const S = tripState(T, now), L = tripLines(T, EV, now), away = tripAway(EV, T, S), back = tripBack(EV, T, S), wx = tripWeather(T), tl = tripTimeline(EV, T, S, now);
+  const S = tripState(T, now), L = tripLines(T, all, now), away = tripAway(all, T, S), back = tripBack(all, T, S), wx = tripWeather(T), tl = tripTimeline(all, T, S, now), over = S.phase === "back";
   const tabOf = (id) => Object.keys(TABS).find(k => [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].some(c => c.dataset.ev === id));
   const path = [T.legs[0].from, ...T.legs.map(l => l.to)].join(" → "), two = tpOffset(now, T.zone) !== tpOffset(now, TZ);
   const bills = away.filter(e => kindOf(e) === "pay");
+  const awayRows = away.length ? `<div class="when tp-asum">${esc(awaySummary(away))}${S.phase === "soon" && bills.length ? ` · pay ${bills.length === 1 ? "it" : "them"} before you leave, or check ${bills.length === 1 ? "it's" : "they're"} on autopay` : ""}</div><div class="card soon week trip-away">${away.map(e => tripRow(e, tabOf)).join("")}</div>` : "";
   const f = openFull(`<div class="kicker">Trip · ${esc(path)}</div><div class="big">${esc(T.city)}</div>`
     + `<div class="when trip-sum">${esc([S.depDay && tpDay(T.leave, TZ), S.homeDay && tpDay(T.home, TZ)].filter(Boolean).join(" – ") + (S.total ? ` · ${plural(S.total, "day")}` : ""))}</div>`
-    + `<div class="card trip-now"><b>${esc(L.title)}</b><div class="when">${esc(L.lines[0])}</div><div class="when">${esc(L.lines[1])}</div></div>`
+    + `<div class="card trip-now"><b>${esc(L.title)}</b><div class="when">${esc(L.lines[0])}</div>${L.lines.slice(1).map(l => `<div class="when">${esc(l)}</div>`).join("")}</div>`
     + (two ? `<div class="card glance trip-clk2" role="group" aria-label="Clocks"><div><b class="tp-t" data-z="${esc(T.zone)}">${esc(tpTime(now, T.zone))}</b><small>${esc(T.city)} · ${esc(tpWd(now, T.zone))}</small></div>`
       + `<div><b class="tp-t" data-z="${esc(TZ)}">${esc(tpTime(now, TZ))}</b><small>${esc(HOME_CITY)} · ${esc(tpWd(now, TZ))}</small></div></div><div class="when tp-off">${esc(offText(T.city, tpOffset(now, T.zone) - tpOffset(now, TZ)))}</div>` : "")
-    + (S.phase === "back" || T.homeLeg && now >= T.homeLeg.dep ? "" : stayBox(tripStay(EV, T, S, now)))
+    + (S.phase === "back" || T.homeLeg && now >= T.homeLeg.dep ? "" : stayBox(tripStay(all, T, S, now)))
     + `<div id="tpMoney"></div>`
     + section("Flights & check-in", `<div class="card trip-tl">${tl.map(r => `<div class="${[r.done || r.past ? "past" : "", r.land ? "land" : ""].join(" ").trim()}"><span class="n"><b>${esc((r.done && !r.land ? "✓ " : "") + r.name)}</b><small>${esc(r.sub)}</small></span></div>`).join("")}</div>${tripSend(T, null, now).length ? `<div class="acts"><button class="g" data-open="tripsend">Send my flights</button></div>` : ""}`)
     + `<div id="tpJet">${jetBox(T, now)}</div>`
-    + section("While you're away", away.length ? `<div class="when tp-asum">${esc(awaySummary(away))}${S.phase === "soon" && bills.length ? ` · pay ${bills.length === 1 ? "it" : "them"} before you leave, or check ${bills.length === 1 ? "it's" : "they're"} on autopay` : ""}</div><div class="card soon week trip-away">${away.map(e => tripRow(e, tabOf)).join("")}</div>` : "",
-      "", emptyMsg("Nothing on your calendar at home while you're away: no bills, return windows or appointments."))
+    + (over ? section("While you were away", awayRows + (away.length && sortOpen().length ? `<div class="acts"><button class="g" data-open="sort">One by one</button></div>` : ""), "", emptyMsg("Nothing left over from the trip ✓"))
+      : section("While you're away", awayRows, "", emptyMsg("Nothing on your calendar at home while you're away: no bills, return windows or appointments.")))
     + (wx.length ? section(`Weather in ${T.city}`, `<div class="card soon week trip-wx">${wx.map(w => `<div><span class="d">${esc(w.d)}</span> <span class="n">${esc(w.hl)}</span> <span class="k">${esc(w.wet)}</span></div>`).join("")}</div>`) : "")
     + `<div id="tpPack"></div>`
     + section("First days back", back.length ? `<div class="card soon week trip-back">${back.map(e => tripRow(e, tabOf)).join("")}</div>` : "", "",
@@ -2631,8 +2648,8 @@ function openTrip() {
       `<span class="tp-pkh"><span class="tn-sum${P.on.length === P.all.length ? " ok" : ""}">${P.on.length} of ${P.all.length}</span><button class="l" data-packadd="1" aria-label="Add something to pack">+ Add</button></span>`);
   };
   drawPack();
-  let all = false;
-  const mBox = f.querySelector("#tpMoney"), drawMoney = TM_DRAW = () => { if (f.isConnected) { const a = f.querySelector("#tmA")?.value || ""; mBox.innerHTML = tmBox(T, S, all); if (a) { f.querySelector("#tmA").value = a; both(f.querySelector("#tmA")); } } };
+  let allMoney = false;
+  const mBox = f.querySelector("#tpMoney"), drawMoney = TM_DRAW = () => { if (f.isConnected) { const a = f.querySelector("#tmA")?.value || ""; mBox.innerHTML = tmBox(T, S, allMoney); if (a) { f.querySelector("#tmA").value = a; both(f.querySelector("#tmA")); } } };
   // both monies: type in one, the other follows
   const both = (i) => { const C = tmCtx(T), k = tmRate(C.cur, tmLog(T, S)), n = tmNum(i.value.trim()), o = f.querySelector(i.id === "tmA" ? "#tmB" : "#tmA");
     o.value = n === null ? "" : (i.id === "tmA" ? tmSay(n * k.usd, "USD") : tmSay(n / k.usd, C.cur)).replace(/^\D+/, ""); };
@@ -2640,7 +2657,7 @@ function openTrip() {
   mBox.addEventListener("input", (ev) => { if (ev.target.matches("#tmA, #tmB")) both(ev.target); });
   mBox.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-mny]"); if (!b) return; const a = b.dataset.mny;
-    if (a === "log") return tmForm(); if (a === "budget") return tmBudgetForm(); if (a === "all") { all = true; return drawMoney(); }
+    if (a === "log") return tmForm(); if (a === "budget") return tmBudgetForm(); if (a === "all") { allMoney = true; return drawMoney(); }
     const r = tmLog(T, S)?.rows[+b.dataset.i]; if (r) tmWrite({ how: "drop", lines: [r.line] }, `Took off ${r.what || TM_NAME[r.cat]}, ${tmSay(r.amt, r.cur)}.`, { how: "put", lines: [r.line] });
   });
   f.addEventListener("click", async (ev) => {
@@ -2776,7 +2793,7 @@ function foldCards(cards, n, what) {
 const resetShown = (e, t) => !!e && (evDate(e) >= plusDay(t, -1) || (evDate(e) >= plusDay(t, -6) && /STALE-SET:/.test(e.description || "") && !/STALE-DROPPED/.test(e.description || "")));
 const yearCta = (t) => { const Y = recapYear(t); return Y === null ? "" : `<button class="yr-cta" data-open="year"><span class="n"><b>Your ${Y}</b><small>${t.slice(0, 4) > Y ? "Last year" : "The year"} in golf, skiing, pool, bets and bills</small></span><span class="go" aria-hidden="true">›</span></button>`; };
 // the trip, and the clock the screen goes by (every tab's days come from it, so before the first one draws)
-function setTrip() { TRIP = tripNow(EV); AWAY = TRIP && tripState(TRIP).phase === "away" && TRIP.zone !== TZ ? TRIP : null; HERE = hereOf(AWAY); }
+function setTrip() { TRIP = tripNow(tripEv()); AWAY = TRIP && tripState(TRIP).phase === "away" && TRIP.zone !== TZ ? TRIP : null; HERE = hereOf(AWAY); }
 // Overdue on day t, split: read-once notices (picks reviews, recaps, powder mornings) fold into one card (`notices`), so they
 // never count as late (the tile, the list, "All to tomorrow"). Android's todayView answers the same cases
 // (appcheck/fixtures/notice-cases.json).
@@ -3218,7 +3235,7 @@ const POOL_DETAIL = [
     game: { title: "Fix the worst ball first", svg: () => svgTable(ln(140, 70, 184, 46, "#fff", { dash: "2 1.5" }) + ball(140, 70, 0) + ball(186, 40, 3) + ball(190, 45.5, 6)
         + ln(186, 43, 194, 20, "#ffc65c", { dash: "1.5 1" }) + ln(190, 47, 196, 70, "#ffc65c", { dash: "1.5 1" }) + step(150, 58, 1) + lbl(150, 50, "1st move: break it up", { s: 4.5 })
         + ball(30, 30, 1) + ball(120, 30, 2) + ball(160, 88, 8)),
-      steps: ["Your first move every inning: deal with your worst ball.", "Options: pocket it now, bump it free while making another ball, or break the cluster with the cue ball.", "If you can't fix it, play safe rather than running into it later."],
+      steps: ["Your first move every inning: deal with your worst ball.", "Options: pocket it now, bump it free while making another ball, or break the cluster with the cue ball.", "Can't fix it this turn? Play a safety now, so the bad ball doesn't stop your run later."],
       why: "Fixing early keeps the run alive.", mistakes: ["Breaking a cluster with nothing to shoot afterward."] } },
   { cue: { title: "Hide the cue ball", svg: () => svgTable(ball(120, 50, 2) + ball(128, 52, 0) + ball(55, 40, 3, { stripe: 1 }) + ln(55, 40, 117, 49.5, "#ff7b7b", { dash: "2 1.5", noarrow: 1 }) + xmark(110, 48.5)
         + lbl(55, 31, "Their ball", { s: 4.5, c: "#ff7b7b" }) + lbl(128, 62, "CB hidden behind yours", { s: 4.5, c: "#5ee0a0" })),
@@ -4393,12 +4410,12 @@ document.addEventListener("click", async (ev) => {
   const b = ev.target.closest?.("[data-drv],[data-stayadd]"); if (!b) return;
   if (b.dataset.drv) { const e = EV.find(e => e.id === b.dataset.drv) || REG[b.dataset.drv]; if (e) openDriver(e); return; }
   const v = await confirmSheet({ heading: "Add your hotel", fields: [{ label: "Name", required: true, ph: "Hotel or whose place" }, { label: "Address", required: true, ph: "Street and number, city" }], ok: "Add", note: `It goes on your calendar from ${TRIP && tripState(TRIP).phase === "away" ? "today" : "the day you land"} to the day you fly home.` });
-  const T = v && tripNow(EV); if (!T) return; const name = v[0].trim(), page = !!fullEl?.querySelector("#tpMoney");
+  const T = v && tripNow(tripEv()); if (!T) return; const name = v[0].trim(), page = !!fullEl?.querySelector("#tpMoney");
   if (await addEvent(stayEvent(name, v[1].trim(), T, tripState(T)), `Added ${name}`, true) !== false && page && fullEl?.querySelector("#tpMoney")) openTrip();
 });
 // when you go to bed: the jet lag plan goes by it
 document.addEventListener("click", (ev) => {
-  const b = ev.target.closest?.("[data-jet]"), T = b && tripNow(EV), box = b?.closest("#tpJet"); if (!T || !box) return;
+  const b = ev.target.closest?.("[data-jet]"), T = b && tripNow(tripEv()), box = b?.closest("#tpJet"); if (!T || !box) return;
   try { localStorage.setItem(JET_KEY, b.dataset.jet); } catch {}
   box.innerHTML = jetBox(T); box.querySelector(`[data-jet="${b.dataset.jet}"]`)?.focus(); renderAll();
 });
@@ -4631,7 +4648,7 @@ document.addEventListener("click", (ev) => {
   if (b.dataset.todo) return toggleTodo(REG[b.dataset.todo], +b.dataset.i);
   if (b.dataset.cmd) return CMDS[b.dataset.cmd]?.(b.dataset.arg);
   if (b.dataset.jump) { const h = [...(b.closest("section") || $("#tab-today")).querySelectorAll("h2")].find(h => h.firstElementChild?.textContent === b.dataset.jump); if (h) { h.scrollIntoView({ behavior: "smooth", block: "start" }); h.tabIndex = -1; h.focus({ preventScroll: true }); } return; }
-  if (b.dataset.land) return landOn("today", b.dataset.land);
+  if (b.dataset.land) return landOpen(b.dataset.land);
   if (b.dataset.wk) { closeFull(); return landOn(b.dataset.wk, b.dataset.ev); }   // a row on the Week page
   if (b.dataset.goto) { document.querySelector(`nav button[data-tab="${b.dataset.goto}"]`)?.click(); scrollTo(0, 0);
     // a "Next 3 days" row lands on its own card (with its Paid / Done buttons), not just the top of the tab
@@ -5326,8 +5343,18 @@ function landOn(k, id) {
   const c = [...document.querySelectorAll(`#tab-${k} .card[data-ev]`)].find(x => x.dataset.ev === id);
   if (!c) return false;
   const fold = c.closest(".fold.clip"); if (fold) { fold.classList.remove("clip"); document.querySelector(`[data-more="${fold.id}"]`)?.remove(); }   // a folded alert opens
-  c.scrollIntoView({ block: "center" }); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
+  c.scrollIntoView({ block: "center" }); c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); clearTimeout(c.flashOff); c.flashOff = setTimeout(() => c.classList.remove("flash"), 1700);
   c.tabIndex = -1; c.focus({ preventScroll: true });   // keyboard and screen readers land there too (Tab goes to its Done / Paid)
+  return true;
+}
+// "Next up" and Your day's blocks: the thing's row, with its notes open. Tapped again while it's open in front of you, it closes
+// (a tap on a row that was already in view used to change nothing you could see).
+function landOpen(id) {
+  const rowOf = () => [...document.querySelectorAll("#tab-today .trow[data-ev]")].find(x => x.dataset.ev === id);
+  const was = rowOf(), r = was?.getBoundingClientRect(), open = !!was && was.classList.contains("open"), seen = !!r && r.top >= 0 && r.bottom <= innerHeight;
+  if (!landOn("today", id)) return false;
+  const row = rowOf(), b = row?.querySelector(".tr-main");
+  if (b && (!open || seen)) { toggleRow(b); row.scrollIntoView({ block: "center" }); }
   return true;
 }
 function openHit(b) {
