@@ -1,5 +1,6 @@
 """Bitches on an Android phone image, used the way people do: names, dice, a real roll, keeping, shaking, passing on, closing.
 check.py walk        this build, a whole two-player game
+check.py phones      this build and a second phone (the same page in a browser here) in one room over the real relay
 check.py self-update test copies 900 and 901 with a throwaway key and a server on this machine: updates itself with no taps
 check.py update      (after a release) the previous release updates itself to the live one, and the game survives"""
 import json, os, re, subprocess, sys, time, urllib.request
@@ -99,7 +100,8 @@ def walk():
     p.ok(p.wait("Who.s playing", 40), "the first screen is there")
     p.ok(p.wait(".*automatic updates.*", 10), "offers to turn on automatic updates"); p.shot("setup")
     top, bottom = p.bars()
-    sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow")
+    sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow"); sh("input keyevent 3"); time.sleep(2); p.open(4)   # as after switching it on in the settings
+    p.look(); p.ok(not p.find(".*automatic updates.*"), "the offer is gone once it is on")
     # names, with the keyboard up
     f = name("Alex"); k = p.keyboard()
     p.ok(f and "Alex" in f["text"] and (not k or f["y2"] <= k), f"the name typed is above the keyboard ({f and f['y2']}, {k})"); p.shot("typing"); p.back(3)
@@ -120,6 +122,72 @@ def walk():
     p.ok(p.wait(want, 10), f"{one} against {two}: {want}"); time.sleep(2); p.shot("over"); frames("whole game")
     p.back(3); p.ok(p.wait("Who.s playing", 10), "Back returns to the first screen"); p.back(2); p.ok(p.on_top() != P, "and Back again leaves the app")
     for l in sorted(set(re.findall(r"BitchesUpdate: .*", adb("logcat", "-d"))))[:5]: print(l)
+
+
+class Guest:
+    """A second phone: the same page as in the app, in a browser on this machine, over the real online relay."""
+    def __init__(self):
+        import tempfile, zipfile, functools, http.server, threading
+        from playwright.sync_api import sync_playwright
+        d = tempfile.mkdtemp(); zipfile.ZipFile(HERE + "/Bitches.apk").extractall(d, [n for n in zipfile.ZipFile(HERE + "/Bitches.apk").namelist() if n.startswith("assets/www/")])
+        h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=d + "/assets/www"); h.log_message = lambda *a: None
+        threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8130), h).serve_forever, daemon=True).start()
+        self.b = sync_playwright().start().chromium.launch(channel="chrome", args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        self.g = self.b.new_page(viewport={"width": 360, "height": 640}); self.g.set_default_timeout(60000)
+        self.g.on("pageerror", lambda e: p.fail(f"error on the second phone: {e}"))
+        # few pictures: two software-drawn 3D tables share this machine
+        self.g.add_init_script("{ const q = []; window.requestAnimationFrame = f => q.push(f); setInterval(() => { const l = q.splice(0); for (const f of l) f(performance.now()) }, 33) }")
+        self.g.goto("http://127.0.0.1:8130/index.html"); self.until("window.__app"); self.ev("__app.scene.draw = () => {}")
+
+    def ev(self, js): return self.g.evaluate(js)
+    def until(self, js, seconds=60):
+        try: self.g.wait_for_function("() => " + js, timeout=seconds * 1000, polling=100); return True
+        except Exception: return False
+    def live(self): return sorted(map(tuple, self.ev("(__app.g && __app.g.turn && __app.g.turn.live || []).filter(d => !d.keep).map(d => [d.kind === 'bitch' ? 6 : +d.kind.slice(1), d.value])")))
+
+
+def phones():
+    """The app on this phone and a second one in a browser play a game together over the real relay."""
+    p.settle(); p.install(HERE + "/Bitches.apk"); sh(f"appops set {P} REQUEST_INSTALL_PACKAGES allow"); g = Guest(); p.open(12)
+    p.wait("Who.s playing", 40); p.press("Several phones", wait=3); name("Alex"); p.back(3); p.press("Start a room", wait=4)
+    code = None
+    for _ in range(10):
+        p.look(); code = next((m[1] for w in p.words() for m in [re.fullmatch(r"(?:Room )?([B-DF-HJ-NP-TV-XZ]{5})", w)] if m), None)
+        if code: break
+        time.sleep(1)
+    p.ok(code, f"the room has a code: {code}"); p.shot("room")
+    if not code: print(p.words()); return
+    g.g.click("#several"); g.g.fill('[data-n="0"]', "Gus"); g.g.fill("#code", code); g.g.click("[data-do=join]")
+    p.ok(g.until("__app.open && __app.open.name === 'lobby'", 20), "the second phone is in the room"); p.ok(p.wait("Play with 2", 15), "this phone shows both players"); p.shot("lobby")
+    p.press("Send the link", wait=4); p.ok(p.on_top() != P and any(code in w for w in p.words() or [n["text"] for n in p.look()]), f"the link goes to Android's own share window ({p.on_top()})"); p.shot("share"); p.back(3)
+    p.press("Play with 2", wait=4); p.press("Got it", wait=3); g.until("__app.mode === 'play'"); g.ev("document.querySelector('#card [data-do=shut]') && document.querySelector('#card [data-do=shut]').click()")
+    # this phone rolls, the other one watches
+    n = p.wait("Roll all 15", 20); x, y = center(n); g.ev("window.films = 0, setInterval(() => { if (__app.film && __app.film.t > 0.3) window.films++ }, 50)"); sh(f"input swipe {x} {y} {x} {y} 900")
+    here = settle(); p.ok(g.until("__app.phase === 'choose' && !__app.film", 30) and g.ev("films") > 5, f"the second phone saw the roll as it happened ({g.ev('films')})")
+    p.ok(here and sorted((s, v) for s, v, _ in here) == g.live(), f"and the same dice: {g.live()}"); p.shot("rolled-room")
+    x, y = center(max(here, key=lambda d: d[1] / d[0])[2]); sh(f"input tap {x} {y}"); p.ok(g.until("__app.g.turn.live.some(d => d.keep)", 10), "a die kept here goes to the shelf there")
+    # closed by Android in the middle of the turn: back at the same table by itself
+    p.close(); time.sleep(3); p.open(12); on = settle(); p.ok(on and p.wait("Alex", 5), f"opened again, back in the room: {p.words()[:8]}")
+    for _ in range(40):          # keep every die by touching it, the lowest on the screen first: those kept stand on the shelf at the top
+        was = len(g.live())
+        if not was: break
+        low = sorted(dice(), key=lambda d: -d[2]["y1"])[:max(1, was)]
+        for _, _, d in low:
+            n0 = len(g.live()); sh("input tap %d %d" % center(d)); time.sleep(.7)
+            if len(g.live()) > n0: sh("input tap %d %d" % center(d)); time.sleep(.7)
+    d = p.wait(r"Done with \d+", 10); pts = int(re.search(r"\d+", d["text"])[0]) if d else -1; p.press(r"Done with \d+", wait=3); p.ok(p.wait("Watch Gus", 10), "says that Gus is next on the other phone"); p.shot("watch"); p.press("Watch Gus", wait=2)
+    p.ok(g.until("__app.room.mine() && __app.g.rows[0].points[0] === %d" % pts, 20), f"the second phone has Alex at {pts}, and it is Gus's turn"); g.ev("document.querySelector('#card [data-do=next]') && document.querySelector('#card [data-do=next]').click()"); time.sleep(1)
+    # the other phone rolls, this one watches
+    p.ok(p.wait("Gus is up.", 10) and not p.find("Roll all 15"), "this phone waits for Gus"); g.ev("__app.pickUp('button'); setTimeout(() => __app.letGo(), 700)"); time.sleep(1.6); p.shot("watching"); frames("watching")
+    g.until("__app.phase === 'choose'"); on = settle(40); p.ok(on and sorted((s, v) for s, v, _ in on) == g.live(), f"this phone shows what Gus rolled: {g.live()}"); p.shot("gus")
+    x, y = center(p.wait("Send applause", 5) or on[0][2]); sh(f"input tap {x} {y}"); p.ok(g.until("document.getElementById('bubbles').textContent.includes('👏')", 5), "a clap gets there")
+    # no signal here for a while: the game goes on there, and this phone catches up
+    sh("svc wifi disable; svc data disable"); p.ok(p.wait(".*No connection.*", 45), "says that the line is gone"); g.ev("{ for (const d of [...__app.g.turn.live]) if (!d.keep) __app.keep(d.id) }"); time.sleep(1); g.g.click("#roll"); g.until("__app.open && __app.open.name === 'over'"); title = g.ev("document.querySelector('#card h1').textContent")
+    sh("svc wifi enable; svc data enable"); p.ok(p.wait(re.escape(title), 90), f"back on the line, and the result is here: {title}"); p.shot("over-room"); p.press("Play again", wait=4) if p.find("Play again") else None; p.ok(g.until("__app.room.S.gid === 2 && __app.mode === 'play' && !__app.g.over", 20), "plays again together")
+    # a link from the web page opens the app in the room it names
+    p.press("Menu"); p.press("Leave the room", wait=3); p.ok(p.wait("Who.s playing", 15), "left the room"); g.ev("document.querySelector('#menuBtn').click()"); g.ev("document.querySelector('[data-do=quit]').click()"); g.g.click("#several"); g.g.click("[data-do=host]"); g.until("__app.room && __app.room.up"); code = g.ev("__app.room.S.code")
+    sh(f"am start -a android.intent.action.VIEW -d bitches://join/{code}"); time.sleep(4); p.press("Join", wait=4); p.ok(p.wait("Gus starts the game.", 20) and g.until("__app.room.S.phones.length === 2", 10), "a link opened the app and joined the room"); p.shot("joined")
+    p.close(); sh(f"am start -a android.intent.action.VIEW -d bitches://join/{code}"); time.sleep(12); p.ok(p.wait("Gus starts the game.", 30), "also with the app closed before")
 
 
 def start_game():
@@ -170,5 +238,5 @@ def update():
     p.ok(updated(live, 60), f"the last release updated itself to {vc()}"); time.sleep(4); kept()
 
 
-{"walk": walk, "self-update": self_update, "update": update}[sys.argv[1]]()
+{"walk": walk, "phones": phones, "self-update": self_update, "update": update}[sys.argv[1]]()
 p.finish()
