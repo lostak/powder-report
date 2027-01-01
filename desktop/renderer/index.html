@@ -662,8 +662,9 @@ async function loadAll(refresh = false) {
   const yr = localISO(addDays(-LOG_BACK)), tmr = localISO(addDays(1));
   const logQ = (q) => listAll(q, yr, tmr, 3, refresh).catch(() => []);
   const m0 = today().slice(0, 8) + "01", m1 = plusDay(m0, 32).slice(0, 8) + "01";   // this month, for "Bills this month"
-  const [main, l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, pw, sw, notes, arch, paym] = await Promise.all([
+  const [main, fly, l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, pw, sw, notes, arch, paym] = await Promise.all([
     listAll("Personal", localISO(addDays(-14)), localISO(addDays(31)), 3, refresh),
+    listAll("Flight to", localISO(addDays(-14)), localISO(addDays(31)), 1, refresh).catch(() => []),   // Google's own flight events (liveFlights)
     logQ("POOL-LOG"), logQ("SKI-LOG"), logQ("BET-LOG"), logQ("PICKS-LOG"), logQ("TICKET-WATCH-LOG"), logQ("BILLERS-LOG"),
     logQ("car log"), logQ("WhoStarts log"),
     logQ("BET-LESSON"),   // the lesson log says only this: found by "BET-LOG" alone it was lost after 14 days, and Tonight's lesson went back to 1
@@ -674,7 +675,7 @@ async function loadAll(refresh = false) {
     listAll("Personal: pay", m0 + "T00:00:00", m1 + "T00:00:00", 1, refresh).catch(() => null),
   ]);
   ARCHIVES = arch.filter(e => /^Personal: picks archive/.test(e.summary || ""));
-  EV = oneOfEach(main.filter(e => /^(✅\s*)?Personal/.test(e.summary || "")));
+  EV = oneOfEach(liveFlights(main.filter(e => /^(✅\s*)?Personal/.test(e.summary || "")), fly));
   LOGS = {};
   for (const e of [...l1, ...l2, ...l3, ...l4, ...l5, ...l6, ...l7, ...l8, ...l9, ...l10, ...main]) {
     const t = title(e); if (LOG_TITLES.includes(t) && (!LOGS[t] || evStart(e) > evStart(LOGS[t]))) LOGS[t] = e;
@@ -2010,6 +2011,48 @@ function flightOf(e) {
   const m = title(e).match(FLIGHT_RE); if (!m || !e.start?.dateTime) return null;
   const dep = +new Date(e.start.dateTime), arr = e.end?.dateTime ? +new Date(e.end.dateTime) : dep;
   return { e, airline: m[1].trim(), from: m[2], to: m[3], dep, arr: Math.max(dep, arr), zone: e.end?.timeZone || "", zoneFrom: e.start?.timeZone || "" };
+}
+// ---- Rebooked, moved or delayed. Google puts each flight from your airline's emails on the calendar by itself ("Flight to
+// Washington (OS 941)", at "Vienna VIE") and keeps its times right, while our own "✈ VIE→DEN" stays as it was first booked.
+// Where Google's flights, one after the other, go from the same airport to the same airport within a day of ours, theirs are
+// the real ones: our event gets their takeoff and landing. Where two of ours became other ones, nothing changes. Only on the screen:
+// the calendar keeps its own. Part of the way (one flight of two) changes nothing. Same as Android's liveFlights
+// (LiveFlight.kt); both answer appcheck/fixtures/live-cases.json ----
+const LIVE_RE = /^Flight to (.+?) \(([A-Z][A-Z\d]|\d[A-Z]) ?(\d{1,4})\)$/, LIVE_NEAR = 24 * 3600e3;
+const LIVE_AIR = { OS: "Austrian Airlines", UA: "United Airlines", LH: "Lufthansa", LX: "SWISS", SN: "Brussels Airlines", AA: "American Airlines", DL: "Delta Air Lines", WN: "Southwest Airlines", F9: "Frontier Airlines", AS: "Alaska Airlines", B6: "JetBlue", AC: "Air Canada", BA: "British Airways", AF: "Air France", KL: "KLM", FR: "Ryanair", U2: "easyJet", EW: "Eurowings", FI: "Icelandair" };
+// legs that follow on from each other: out of where the last one landed, within a day
+function flyRuns(legs) {
+  const runs = [];
+  for (const l of [...legs].sort((a, b) => a.dep - b.dep)) { const r = runs.find(x => { const p = x.at(-1); return p.to === l.from && l.dep >= p.arr && l.dep - p.arr < LIVE_NEAR; }); r ? r.push(l) : runs.push([l]); }
+  return runs;
+}
+function liveLegs(found) {
+  const seen = new Set(), all = found.map(e => { const m = String(e.summary || "").match(LIVE_RE), at = String(e.location || "").match(/^(.*?)\s*\b([A-Z]{3})$/); if (!m || !at || !e.start?.dateTime || !e.end?.dateTime) return null;
+    return { no: `${m[2]} ${m[3]}`, airline: LIVE_AIR[m[2]] || "", city: m[1], town: at[1], from: at[2], dep: +new Date(e.start.dateTime), arr: +new Date(e.end.dateTime), off: e.start.dateTime, on: e.end.dateTime }; })
+    .filter(l => l && l.arr > l.dep && !seen.has(l.no + l.dep) && seen.add(l.no + l.dep)).sort((a, b) => a.dep - b.dep);
+  // it names the city it lands in, not the airport: the one the next flight leaves from, or (a list) the ones of that city we know
+  return all.map(l => { const on = all.find(x => x.town === l.city && x.dep >= l.arr && x.dep - l.arr < LIVE_NEAR); return { ...l, to: on ? on.from : "", may: l.city === HOME_CITY ? [HOME_AP] : Object.keys(AIRPORTS).filter(k => AIRPORTS[k][0] === l.city) }; });
+}
+function liveFlights(events, found) {
+  const G = liveLegs(found || []); if (!G.length) return events;
+  const ours = events.filter(e => kindOf(e) === "travel").map(flightOf).filter(l => l && l.arr > l.dep), key = (l) => l.from + l.to + l.dep, one = new Map(ours.map(l => [key(l), l]));
+  const swap = new Map(), used = new Set();
+  for (const J of flyRuns(one.values())) {
+    const a = J[0], z = J.at(-1), K = G.filter(l => l.from === a.from && Math.abs(l.dep - a.dep) <= LIVE_NEAR && !used.has(l)).sort((x, y) => Math.abs(x.dep - a.dep) - Math.abs(y.dep - a.dep)).map(l => {
+      const run = [l]; for (let p = l; p.to && p.to !== z.to;) { const n = G.find(x => x.from === p.to && x.dep >= p.arr && x.dep - p.arr < LIVE_NEAR); if (!n) break; run.push(p = n); }
+      const end = run.at(-1); return end.to === z.to || (!end.to && end.may.includes(z.to)) ? run : null; }).find(Boolean); if (!K) continue;
+    K.forEach(l => used.add(l));
+    const zone = (ap) => J.find(x => x.from === ap && x.zoneFrom)?.zoneFrom || J.find(x => x.to === ap && x.zone)?.zone || AIRPORTS[ap]?.[1] || "";
+    const legs = K.map((l, i) => { const to = i === K.length - 1 ? z.to : l.to, was = J.find(x => x.from === l.from && x.to === to);
+      return { airline: l.airline || (was || a).airline, no: l.no, from: l.from, to, dep: l.dep, arr: l.arr, zoneFrom: zone(l.from), zone: zone(to), key: l.from + to + (was || a).dep, kept: !!was && Math.abs(was.dep - l.dep) <= 3 * 3600e3, off: l.off, on: l.on }; });
+    // the same flights as ours: each takes its own times. One of ours, now with a change of planes: from the first takeoff to the last landing
+    const same = legs.length === J.length && legs.every((l, i) => l.to === J[i].to);
+    if (same || J.length === 1) J.forEach((l, i) => swap.set(key(l), same ? [legs[i]] : legs));
+  }
+  return !swap.size ? events : events.flatMap(e => {
+    const l = kindOf(e) === "travel" && flightOf(e), to = l ? swap.get(key(l)) : undefined; if (to === undefined) return [e];
+    return [{ ...e, start: { ...e.start, dateTime: to[0].off }, end: { ...e.end, dateTime: to.at(-1).on } }];
+  });
 }
 // ---- time-zone helpers (one formatter per zone and style; en-US with plain spaces, as Android's Locale.US prints them) ----
 const TP_FMT = new Map();
