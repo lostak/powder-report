@@ -1,6 +1,6 @@
 // My Life for Windows: the same My Life screens, backed by Google Calendar directly.
 // Desktop extras: tray icon, native notifications for new alerts, start with Windows.
-const { app, BrowserWindow, ipcMain, shell, Tray, Menu, Notification, safeStorage, nativeImage, clipboard } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, Tray, Menu, Notification, safeStorage, nativeImage, clipboard, powerMonitor } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { Calendar } = require("./calendar");
@@ -12,6 +12,7 @@ const menus = require("./menus");
 const selfupdate = require("./selfupdate");
 const lite = require("./lite");
 const glance = require("./glance");
+const { care, uncovered } = require("./care");
 const { liveFlights } = require("./liveflights");
 let updateReady = null, updater = null;
 function setupUpdates() {
@@ -36,6 +37,7 @@ const installUpdate = () => { if (updater) updater.install(); else { quitting = 
 // pinned bare-Electron icon by an early npm-start copy); npm-start copies use a separate dev id so they never collide.
 const APP_ID = app.isPackaged ? "com.lostak.mylife.desktop" : "com.lostak.mylife.dev";
 app.setAppUserModelId(APP_ID); // must match the installer's shortcuts (build.appId) for notifications
+uncovered(app); // the window is drawn though Windows thinks it is covered (care.js)
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const dataDir = () => app.getPath("userData");
@@ -73,6 +75,9 @@ const cal = new Calendar(store, (u) => shell.openExternal(u));
 const net = require("./ownnet").watch({ change: (on) => { if (win && !win.isDestroyed()) win.webContents.send("net", on); } });
 ipcMain.on("net:now", (e) => { e.returnValue = net.on; });
 let win = null, tray = null, quitting = false;
+let winCare = null; // care.js: the window never stays black
+// Only trouble with the window is written here, so the file stays small; past 200 KB it begins anew.
+const careLog = (t) => { try { const f = path.join(dataDir(), "care.log"); const big = fs.existsSync(f) && fs.statSync(f).size > 2e5; fs[big ? "writeFileSync" : "appendFileSync"](f, `${new Date().toISOString()} ${t}\n`); } catch {} };
 
 function createWindow() {
   win = new BrowserWindow({
@@ -88,13 +93,14 @@ function createWindow() {
     const cmd = app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${path.resolve(__dirname)}"`;
     try { win.setAppDetails({ appId: APP_ID, appIconPath: ico, appIconIndex: 0, relaunchCommand: cmd, relaunchDisplayName: "My Life" }); } catch {}
   }
+  const w = win; winCare = care(w, { load: () => w.loadFile(pageFile()), log: careLog });
   loadPage();
   win.webContents.on("dom-ready", () => {
     if (!liteOn()) return;
     win.webContents.insertCSS(lite.CSS).catch(() => {});
     win.webContents.executeJavaScript(lite.RAF_SCRIPT).catch(() => {});
   });
-  win.on("closed", () => { win = null; });
+  win.on("closed", () => { win = null; winCare = null; });
   win.webContents.on("did-finish-load", () => { if (pendingOpen) { const w = pendingOpen; pendingOpen = null; setTimeout(() => win.webContents.send("open", w), 1500); } });
   // closing the window quits the app (no hiding in the tray)
   // links inside the page open in the real browser
@@ -132,7 +138,8 @@ function openScreen(what) {
   if (!win.webContents.isLoading() && !pendingFresh) win.webContents.send("open", what); else pendingOpen = what;
 }
 
-function loadPage() { if (!win) return; win.loadFile(path.join(__dirname, "renderer", cal.signedIn ? "index.html" : "setup.html")); }
+const pageFile = () => path.join(__dirname, "renderer", cal.signedIn ? "index.html" : "setup.html");
+function loadPage() { if (winCare) winCare.go(); }
 let pendingFresh = false;   // the window was just made: "open" waits for its page
 function show() { if (!win) { createWindow(); pendingFresh = true; win.webContents.once("did-finish-load", () => { pendingFresh = false; }); } win.show(); win.focus(); }
 
@@ -229,6 +236,7 @@ ipcMain.handle("setup:open", wrap(async () => { if (!win) return true; win.loadF
 app.on("second-instance", (_e, argv) => { const w = openArg(argv); w ? openScreen(w) : show(); });
 app.whenReady().then(() => {
   buildAppMenu();
+  for (const e of ["unlock-screen", "resume"]) powerMonitor.on(e, () => setTimeout(() => { if (winCare) winCare.paint(); }, 1500));
   startedHidden = selfupdate.startHidden(process.argv, dataDir());
   pendingOpen = openArg(process.argv); if (pendingOpen === "update") pendingOpen = null;   // a leftover jump-list entry after updating
   // Lite + started hidden: no window (no page running) until My Life is opened from the tray or taskbar.

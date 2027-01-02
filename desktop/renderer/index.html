@@ -156,7 +156,7 @@
   .trip-pack{padding:4px 14px} .trip-pack .tp-del{flex:none;padding:4px 8px;color:var(--mute)}
   .mny{padding:14px} .mny-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap} .mny-top b{font:900 36px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums} .mny-top span{color:var(--mute);font-size:13.5px}
   .buys>b{display:block;font-size:15.5px;margin:2px 0 4px} .buys .trip-tl{padding:0;margin-bottom:8px} .buys .trip-tl+.when,.buys .when+.when{margin-top:8px} .buys .when+b{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)} .fly-tax{margin-top:10px;font-size:14.5px;color:var(--ink)}
-  .mny-bar{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden;margin:10px 0 6px} .mny-bar i{display:block;height:100%;border-radius:4px;background:var(--good)} .mny-bar.over i{background:var(--acc)}
+  .buys .buy-home{display:block;margin-top:14px}.mny-bar{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden;margin:10px 0 6px} .mny-bar i{display:block;height:100%;border-radius:4px;background:var(--good)} .mny-bar.over i{background:var(--acc)}
   .mny-cats{margin-top:10px} .mny-cats>div{display:flex;align-items:center;gap:10px;height:28px;font-size:13.5px} .mny-cats .n{flex:0 0 84px} .mny-cats .b{flex:1;min-width:0} .mny-cats .b i{display:block;height:8px;border-radius:4px;background:var(--gold)} .mny-cats .k{flex:none;min-width:52px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
   .mny-cv{display:flex;align-items:center;gap:10px;margin:14px 0 6px} .mny-cv label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:48px} .mny-cv label span{color:var(--mute);font-weight:600;font-size:15px}
   .mny-cv input{flex:1;min-width:0;width:100%;margin:0;padding:10px 0;border:0;background:none;color:var(--ink);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums} .mny-cv label:focus-within{outline:2px solid var(--acc);outline-offset:1px} .mny-cv input:focus{outline:0}
@@ -2789,13 +2789,14 @@ const BUY_EU = [...Object.keys(BUY_TAX), "Europe/Sofia", "Europe/Bucharest", "Eu
 const buyEu = (l) => BUY_EU.includes(l.zoneFrom || AIRPORTS[l.from]?.[1]);
 const BUY_FREE = 800;   // dollars, one person back from a trip abroad (19 CFR 148.33)
 function tripBuys(T, L, S, now = Date.now()) {
-  if (!T || !L || S.phase === "back" || DOMESTIC_TZ.test(T.zone)) return null;
+  if (!T || !L || DOMESTIC_TZ.test(T.zone)) return null;
   // bought before you left (in dollars, at home) isn't from abroad
   const shop = L.rows.filter(r => r.cat === "shop" && (r.cur !== "USD" || !S.depDay || r.day > S.depDay)); if (!shop.length) return null;
   const sum = tmCents(shop.reduce((n, r) => n + r.usd, 0)), over = tmCents(sum - BUY_FREE) > 0;
   const duty = { over, pct: Math.min(100, Math.floor(sum / BUY_FREE * 100)),
     say: over ? `${cents(sum)} of shopping, ${cents(tmCents(sum - BUY_FREE))} over the ${money(BUY_FREE)} you may bring home free of duty. Tell customs when you land.` : `${cents(sum)} of the ${money(BUY_FREE)} you may bring home free of duty.${sum < BUY_FREE ? ` ${cents(tmCents(BUY_FREE - sum))} left.` : ""}`,
     note: "Gifts count too. The things have to fly home with you, with at most 1 liter of alcohol. It takes 48 hours abroad, and counts once every 30 days." };
+  if (S.phase === "back") return buyHome(T, S, shop, sum, now);
   // once you've taken off for home it's too late for a form: only what customs asks is left
   const X = BUY_TAX[T.zone], gone = T.homeLeg && now >= Math.max(...T.legs.slice(T.legs.indexOf(T.homeLeg)).filter(l => buyEu(l)).map(l => l.dep), T.homeLeg.dep); let tax = null;
   if (X && !gone) {
@@ -2814,11 +2815,30 @@ function tripBuys(T, L, S, now = Date.now()) {
   }
   return { duty, tax };
 }
+// home again: the tax that still has to come, what it waits for, and a reminder to look (the trip's card is gone by then)
+function buyHome(T, S, shop, sum, now = Date.now()) {
+  const over = tmCents(sum - BUY_FREE) > 0, X = BUY_TAX[T.zone], yes = X ? shop.filter(r => r.cur === X[2] && r.amt >= X[3]) : []; if (!over && !yes.length) return null;
+  const duty = over ? { over, pct: 100, say: `${cents(sum)} of shopping, ${cents(tmCents(sum - BUY_FREE))} over the ${money(BUY_FREE)} that come in free of duty.`, note: "Keep the receipts, and what customs gave you if you paid duty." } : null;
+  if (!yes.length) return { duty, tax: null };
+  const [name, rate, cur] = X, back = (r) => tmCents(r.amt * rate / (100 + rate)), all = tmSay(tmCents(yes.reduce((n, r) => n + back(r), 0)), cur), one = yes.length === 1;
+  const rows = yes.map(r => ({ r, b: back(r) })).sort((a, b) => b.b - a.b || a.r.day.localeCompare(b.r.day)).map(({ r, b }) => [r.what || TM_NAME.shop, `${tmDay(r.day)} · ${tmSay(r.amt, cur)} · up to ${tmSay(b, cur)} back`]);
+  const tomorrow = plusDay(tpYmd(now, TZ)), due = plusDay(S.homeDay, 21), day = due > tomorrow ? due : tomorrow;
+  return { duty, tax: { say: `Up to ${all} of ${name}'s sales tax can still come back`, rows, less: "",
+    how: [`Still have ${one ? "the validated form" : "a validated form"} on paper? Mail it with its receipt to the address on it.`,
+      "Got the money at the airport already? The validated form still has to reach the company, at some within 3 weeks, or it charges your card.",
+      "Not validated before you left the EU? Customs does that afterwards only in special cases."],
+    fly: null, card: `Sales tax: up to ${all} can still come back`,
+    remind: { title: `Personal: Did ${name}'s sales tax come back?`, day, note: `Up to ${all}, from ${plural(yes.length, "receipt")}:\n${rows.map(x => x.join(" · ")).join("\n")}\n\nThe number on a form shows on the company's page how far it is.\nAdded in the My Life app.` } } };
+}
+const buyEvent = (R) => ({ summary: R.title, description: R.note, notificationLevel: "NONE", allDay: true, startTime: R.day + "T00:00:00", endTime: plusDay(R.day) + "T00:00:00" });
+// the reminder you already have, from the day you got home on
+const buyAsked = (events, R, S) => events.find(e => e.summary === R.title && evDate(e) >= S.homeDay) || null;
 function buyBox(T, S) {
-  const B = tripBuys(T, tmLog(T, S), S); if (!B) return ""; const X = B.tax, D = B.duty;
+  const B = tripBuys(T, tmLog(T, S), S); if (!B) return ""; const X = B.tax, D = B.duty, R = X?.remind, had = R && buyAsked(EV, R, S);
   return section("What you bought", `<div class="card mny buys">` + (X ? `<b>${esc(X.say)}</b>` + (X.rows.length ? `<div class="trip-tl">${X.rows.map(([a, b]) => `<div><span class="n"><b title="${esc(a)}">${esc(a)}</b><small>${esc(b)}</small></span></div>`).join("")}</div>` : "")
       + (X.less ? `<div class="when">${esc(X.less)}</div>` : "") + X.how.map(h => `<div class="when">${esc(h)}</div>`).join("") : "")
-    + `<b>Coming home</b><div class="mny-bar${D.over ? " over" : ""}" role="img" aria-label="${D.pct}% of what comes in free of duty"><i style="width:${D.pct}%"></i></div><div class="when buy-duty">${esc(D.say)}</div><div class="when">${esc(D.note)}</div></div>`);
+    + (had ? `<div class="when buy-had">You'll be reminded ${esc(tmDay(evDate(had)))} to check.</div>` : R ? `<div class="acts"><button type="button" class="g" data-buyask>Remind me ${esc(tmDay(R.day))} to check</button></div>` : "")
+    + (!D ? "</div>" : `<b class="buy-home">Coming home</b><div class="mny-bar${D.over ? " over" : ""}" role="img" aria-label="${D.pct}% of what comes in free of duty"><i style="width:${D.pct}%"></i></div><div class="when buy-duty">${esc(D.say)}</div><div class="when">${esc(D.note)}</div></div>`));
 }
 // the flight card's line on the day you leave the EU
 const buyFly = (F) => { const S = TRIP && tripState(TRIP), f = !F.air && S && tripBuys(TRIP, tmLog(TRIP, S), S)?.tax?.fly; return f && f[0] === F.path ? f[1] : ""; };
@@ -2965,9 +2985,9 @@ function stayEvent(name, place, T, S, now = Date.now()) {
 function tripCard(T, now = Date.now()) {
   if (!T) return "";
   const L = tripLines(T, tripEv(now), now), S = tripState(T, now), P = S.phase === "soon" ? packList(T, S) : null;
-  const clock = S.phase === "away" ? ` class="tp-clk"` : "", log = S.phase !== "soon" && tmLog(T, S), spent = log ? tmSum(log, S, tpYmd(now, T.zone)).card : "", jet = jetPlan(T, jetBed(), now)?.today;
+  const clock = S.phase === "away" ? ` class="tp-clk"` : "", log = S.phase !== "soon" && tmLog(T, S), spent = log ? tmSum(log, S, tpYmd(now, T.zone)).card : "", owed = S.phase === "back" && log && tripBuys(T, log, S, now)?.tax?.card, jet = jetPlan(T, jetBed(), now)?.today;
   return `<button class="trip-cta tp-${S.phase}" data-open="trip"><span class="ic" aria-hidden="true">${S.phase === "back" ? "🏠" : "✈"}</span><span class="n"><b>${esc(L.title)}</b>`
-    + `<small${clock}>${esc(L.lines[0])}</small><small>${esc(L.lines[1])}${P ? ` · <span class="tp-pk">packed ${P.on.length} of ${P.all.length}</span>` : ""}</small>${L.lines[2] ? `<small>${esc(L.lines[2])}</small>` : ""}${jet ? `<small class="jet-line">${esc(jet)}</small>` : ""}${spent ? `<small class="mny-line">${esc(spent)}</small>` : ""}</span><span class="go" aria-hidden="true">›</span></button>`;
+    + `<small${clock}>${esc(L.lines[0])}</small><small>${esc(L.lines[1])}${P ? ` · <span class="tp-pk">packed ${P.on.length} of ${P.all.length}</span>` : ""}</small>${L.lines[2] ? `<small>${esc(L.lines[2])}</small>` : ""}${jet ? `<small class="jet-line">${esc(jet)}</small>` : ""}${spent ? `<small class="mny-line">${esc(spent)}</small>` : ""}${owed ? `<small class="buy-line">${esc(owed)}</small>` : ""}</span><span class="go" aria-hidden="true">›</span></button>`;
 }
 // when you go to bed, kept on this device
 const JET_KEY = "life.jet.bed", jetBed = () => { try { const v = +localStorage.getItem(JET_KEY); return JET_BEDS.includes(v) ? v : 23; } catch { return 23; } };
@@ -5080,6 +5100,12 @@ document.addEventListener("click", async (ev) => {
   const v = await confirmSheet({ heading: "Add your hotel", fields: [{ label: "Name", required: true, ph: "Hotel or whose place" }, { label: "Address", required: true, ph: "Street and number, city" }], ok: "Add", note: `It goes on your calendar from ${TRIP && tripState(TRIP).phase === "away" ? "today" : "the day you land"} to the day you fly home.` });
   const T = v && tripNow(tripEv()); if (!T) return; const name = v[0].trim(), page = !!fullEl?.querySelector("#tpMoney");
   if (await addEvent(stayEvent(name, v[1].trim(), T, tripState(T)), `Added ${name}`, true) !== false && page && fullEl?.querySelector("#tpMoney")) againAt(openTrip);
+});
+// home again: a reminder to see whether the sales tax came
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest?.("[data-buyask]"); if (!b) return; b.disabled = true;
+  const T = tripNow(tripEv()), S = T && tripState(T), R = T && tripBuys(T, tmLog(T, S), S)?.tax?.remind; if (!R) return;
+  const ok = await addEvent(buyEvent(R), `You'll be reminded ${tmDay(R.day)}`, true); if (fullEl?.querySelector("#tpMoney")) againAt(openTrip); else if (ok === false) b.disabled = false;
 });
 // when you go to bed: the jet lag plan goes by it
 document.addEventListener("click", (ev) => {
