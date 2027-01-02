@@ -5591,11 +5591,11 @@ $("#askForm").addEventListener("submit", (e) => { e.preventDefault();
 // An answer that needs more says so and offers to look there (more: { a, b, q: the words to look for }).
 const ASK_NOT = /\b(?:not|no|never|except|without|besides|instead|or|unless|isnt|arent|wasnt|dont|doesnt|didnt|cant|cannot|wont|havent)\b/;
 const ASK_OPEN = /^(?:what|when|where|which|how|who|am i|do i|did i|have i|is there|are there|will i|the last time|last time)\b/;
-// lower case, contractions opened, no punctuation, no "hey" or "please"
+// lower case, contractions opened, no punctuation, no "hey", "please", "lol" or emoji around it
 function askPlain(text) {
   let s = fold(text).replace(/[‘’`]/g, "'").replace(/\b(what|when|where|who|how|there|that|it)'s\b/g, "$1 is").replace(/\b(what|when|where)s\b/g, "$1 is")
-    .replace(/\bi'm\b/g, "i am").replace(/\bi've\b/g, "i have").replace(/\bi'll\b/g, "i will").replace(/'/g, "").replace(/[?!"“”…]+/g, " ").replace(/[.,;]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
-  for (let i = 0; i < 3; i++) s = s.replace(/^(?:hey|hi|ok|okay|so|and|please|claude|tell me|(?:can|could) you (?:please )?(?:tell me|check|see))\s+/, "").replace(/\s+(?:please|thanks|thank you)$/, "");
+    .replace(/\bi'm\b/g, "i am").replace(/\bi've\b/g, "i have").replace(/\bi'll\b/g, "i will").replace(/'/g, "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]+/gu, " ").replace(/[?!"“”…]+/g, " ").replace(/[.,;]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+  for (let i = 0; i < 4; i++) s = s.replace(/^(?:hey|hi|hello|yo|ok|okay|alright|so|and|also|oh|um+|uh+|hm+|btw|by the way|quick question|please|pls|plz|claude|tell me|do you know|(?:can|could) you (?:please |pls )?(?:tell me|check|see))\s+/, "").replace(/\s+(?:please|pls|plz|thanks|thank you|thank u|thx|ty|lol|haha|real quick|claude)$/, "");
   return s;
 }
 // ---- the words of a thing ----
@@ -5740,8 +5740,22 @@ const ASK_BAG = new Set("what is are was were do did does i my me have had has g
 
 // D: { events, logs (title → event), pays (this month's bills), now (ms), a, b (the days loaded) }
 // → null (not a question), { unsure: true }, or { head, line, note, rows: [{ id, d, n, x, done }], url, more: { a, b, q } }
+// other ways to ask the same: said again in the words the reader below knows (the same list, in the same order, is in Ask.kt)
+const ASK_SAY = [
+  [/^(?:what|which) (bills?|payments?) (?:are not paid|are still not paid|are still unpaid|havent i paid|have i not paid|did i not pay|didnt i pay)(?: yet)?(?= |$)/, "what $1 are unpaid"],
+  [/^(?:what|which) (?:bills?|payments?) (?:(?:are|were|have been|got) (?:already )?paid|(?:did|have) i (?:already )?(?:pay|paid))(?: already| so far)?(?= |$)/, "how much did i pay for bills"],
+  [/^whose (birthday|anniversary) is (?:next|coming up)$/, "when is the next $1"], [/^who has the next (birthday|anniversary)$/, "when is the next $1"],
+  [/^is (?=(?:anything|something) (?:going on|happening|planned|scheduled|on)(?: |$))/, "is there "],
+  [/^what is the (?:address|location) (?:of|for|at) /, "where is "],
+  [/^where (?:do|should|must) i (?:need to |have to )?be (?=.)/, "what do i have "],
+  [/^what renews(?= |$)/, "what renewals do i have"],
+  [/^what (?:did i (?:get done|finish|complete|accomplish)|have i (?:gotten done|got done|finished|completed|accomplished|done))(?= |$)/, "what did i do"],
+  [/^what is (?:still )?left to pay(?= |$)/, "what do i owe"],
+  [/^(when|what time) (?:am|will) i (?:be )?(?:done|finished) with (.+)$/, "$1 does $2 end"],
+  [/^what is (?=(?:after|before) (?:\d|noon))/, "what is on "],
+];
 function askLife(text, D) {
-  const s = askPlain(text); if (s.length < 4 || !/\s/.test(s)) return null;
+  const s = ASK_SAY.reduce((x, [re, to]) => x.replace(re, to), askPlain(text)); if (s.length < 4 || !/\s/.test(s)) return null;
   const open = ASK_OPEN.test(s), t = hereToday(D.now), hm = hereISO(D.now).slice(11, 16), no = open ? { unsure: true } : null;
   if (ASK_NOT.test(s)) return no;
   const A = askWith(D, t, hm); let m;
@@ -5759,12 +5773,20 @@ function askLife(text, D) {
   if (get(/^how much (?:money )?(?:did i|have i) (?:already )?(?:pay|paid|spend|spent)(?: (.*))?$/)) return pick(A.paid((m[1] || "").replace(/^(?:for|on) /, "")));
   if (get(/^(?:how much|what) (?:money )?do i (?:still )?(?:owe|have to pay|need to pay|have left to pay)(?: (.*))?$/)) return pick(A.due(m[1] || ""));
   if (get(/^how much (?:is|are|was|were) (?:(?:my|the|all|our) )*(.+?)$/)) return pick(A.much(m[1]));
+  if (/\b(?:bill|payment)\b/.test(s) && get(/^(?:what|which)(?: (?:bill|payment))? is (?:my |the )?(biggest|largest|highest|most expensive|smallest|lowest|cheapest)(?: (?:bill|payment))?(?: (.+))?$/)) return pick(A.size(m[2] || "", /^(?:smal|low|cheap)/.test(m[1])));
   if (get(/^(?:what|which) (?:bills?|payments?)(?: (?:do i have|have i got|are|is|due|left|coming up|to pay|unpaid|open))*(?: (.*))?$/)) return pick(A.due(m[1] || "", /\b(?:did|was|were|had)\b/.test(s)));
   if (get(/^do i (?:need|have) to pay (?:anything|any bills?|bills?)(?: (.*))?$/)) return pick(A.due(m[1] || ""));
   // late, or due
   if (/^(?:what|which things?|anything|is anything) (?:is |are )?(?:overdue|late|past due)$/.test(s)) return A.late();
   if (get(/^(?:what|which things?|anything|is anything) (?:is |are )?(?:due|coming due)(?: (.*))?$/)) return pick(A.dueAll(m[1] || ""));
+  // one day against the others, and how a day starts and ends
+  if (get(/^(?:what|which)(?: day)?(?: is)?(?: my| the)? (busiest|fullest|least busy|quietest|lightest|emptiest)(?: day)?(?: (.+))?$/)) return pick(A.load(m[2] || "", /^(?:bus|ful)/.test(m[1])));
+  if (get(/^what (?:is (?:still )?left|(?:else )?do i (?:still )?have(?: left)?)(?: to do)?(?: on my (?:list|plate|calendar|agenda))?(?: (?:for )?today)?$/) && /\b(?:left|still|else|to do)\b/.test(s)) return A.leftToday();
+  if (get(/^(?:when|what time) (?:does my day start|do i start)(?: (.+))?$/) || get(/^(?:what|when|what time) is (?:my |the )?first(?: (?:thing|event))?(?: on my calendar)?(?: (.+))?$/)) { const r = A.edge(m[1] || "", false); if (r) return r; }
+  if (get(/^(?:when|what time) (?:does my day end|(?:am|will) i (?:be )?(?:done|finished)|do i (?:finish|get done))(?: (.+))?$/) || get(/^(?:what|when|what time) is (?:my |the )?last (?:thing|event)(?: on my calendar)?(?: (.+))?$/)) { const r = A.edge(m[1] || "", true); if (r) return r; }
   // free or busy
+  if (get(/^(?:what|when) is (?:my |the )?next (?:(?:free|open|clear) (day|morning|afternoon|evening|night)|(day) (?:off|free))$/) || get(/^when do i have a (?:(?:free|open|clear) (day|morning|afternoon|evening|night)|(day) off)$/)) return A.nextFree(m[1] || m[2]);
+  if (get(/^(?:what|which) (morning|afternoon|evening|night)s? (?:am i|are|is|do i have)(?: still)? (?:free|open|clear|available)(?: (.+))?$/) || get(/^(?:do i have|have i got|are there|is there)(?: any| a| an)? (?:free|open) (morning|afternoon|evening|night)s?(?: (.+))?$/) || get(/^(?:do i have|have i got|are there|is there)(?: any| a| an)? (morning|afternoon|evening|night)s? (?:free|open|off)(?: (.+))?$/)) return pick(A.freePart(m[1], m[2] || ""));
   if (get(/^(?:(when|what times?|what days?|which days?) )?(?:am i|will i be|is my calendar)(?: still| all)? (free|available|open|clear|busy|booked)(?: (.*))?$/)) return pick(m[1] && /busy|booked/.test(m[2]) ? A.agenda(m[3] || "", false) : A.free(m[3] || "", false, !m[1]));
   if (get(/^(?:when |what times? )?(?:do i have|have i got|is there)(?: any| some| a)?(?: (?:free|open) (?:time|hours?|days?|slots?)| time| openings?| gap)(?: free| open)?(?: (.*))?$/)) return pick(A.free(m[1] || ""));
   if (get(/^is (.+) (?:free|open|clear)$/)) { const r = A.free(m[1], true); if (r) return r; }
@@ -5772,6 +5794,7 @@ function askLife(text, D) {
   // what's next, and what's on
   if (/^(?:what|when) is (?:my |the )?(?:coming up )?next(?: (?:thing|event|one|up))?(?: on my calendar| for me)?$/.test(s) || s === "what do i have next") return A.next();
   { const past = /\b(?:did|was|were|had)\b/.test(s), r = /^(?:what|do i|did i|have i|am i|anything|is there|are there|how)\b/.test(s) ? A.bag(s, past) : null; if (r) return r; }
+  if (get(/^what (?:is|do i have) (?:right )?(after|before) (.+)$/)) { const r = A.beside(m[2], m[1] === "after"); if (r) return r; }
   // the last time
   if (get(/^when did i last (.+)$/) || get(/^when (?:is|was) the last time (?:that )?i (.+)$/) || get(/^when was (?:my |the |our )?(?:last |latest |most recent )?(.+)$/) || get(/^(?:the )?last time (?:that )?i (.+)$/) || get(/^when did i (.+?)(?: last)?$/)) return pick(A.last(m[1], false));
   if (get(/^(?:did|have) i (?:already |ever )?(.+?)(?: yet| already)?$/)) return pick(A.did(m[1]));
@@ -6017,6 +6040,48 @@ function askWith(D, t, hm) {
     const own = bills().filter(e => askHit(e, words) && (!W.a || inW(onD(e), W))), e = own.find(e => !isDone(e) && onD(e) >= t) || own.at(-1) || ahead.find(e => askHit(e, words) && billAmt(e) && spans(e, W)); if (!e) return { head: "Not found", line: `No bill called ${said(W.rest)} on your calendar up to ${day(D.b)}.`, rows: [], more: look(W.rest, "ahead") };
     const amt = isDone(e) ? paidAmt(e) : billAmt(e); return { head: amt ? cents(amt) : "No amount on it", line: `${kindOf(e) === "pay" ? billName(e) : nameOf(e)} · ${isDone(e) ? "paid, " : "due "}${day(onD(e))}`, rows: [row(e)] }; };
 
+  // ---- one day against the others; how a day starts, ends and what's left of it ----
+  const at0 = (d, m) => +hereAt(`${d}T00:00:00`) + m * 60e3;
+  // what holds time that day, by when you set off (s), its start (t) and its end (x)
+  const heldOn = (d) => timedOn(D.events, d).filter(k => !NOT_BUSY.includes(kindOf(k.e)) && !(NOTICE_RE.test(k.e.summary || "") && kindOf(k.e) !== "travel")).map(k => ({ ...k, s: k.g, t: k.s })).sort((a, b) => a.s - b.s || a.x - b.x);
+  const todo = (d) => dayAll(d).filter(e => !isDone(e));
+  const load = (x, most) => {
+    const W = read(x); if (!plainW(W) || W.rest) return null; if (!W.a) { W.a = t; W.b = plusDay(t, 6); W.say = "in the next 7 days"; } const a = W.a < t ? t : W.a; if (W.b <= a) return null;
+    if (a > D.b) return { head: "Further than what's loaded", line: `Your calendar is loaded here up to ${day(D.b)}.`, rows: [] };
+    const l = []; for (let d = a; d <= W.b && d <= D.b; d = plusDay(d, 1)) l.push({ d, k: todo(d) }); const top = l.reduce((v, r) => most ? Math.max(v, r.k.length) : Math.min(v, r.k.length), l[0].k.length), same = l.filter(r => r.k.length === top), r = same[0], many = (k) => k ? plural(k, "thing") : "Nothing planned";
+    if (most && !top) return { head: `Nothing ${upTo(W)}`, line: "Every day is open.", rows: [] };
+    return { head: askUp(day(r.d)), line: [many(top), r.k.slice(0, 3).map(nameOf).join(", ") + (r.k.length > 3 ? ` and ${r.k.length - 3} more` : "")].filter(Boolean).join(" · "), note: [same.length > 1 ? `The same ${same.length === 2 ? "on " + day(same[1].d) : `on ${same.length - 1} other days`}.` : "", reach(W)].filter(Boolean).join(" "),
+      rows: [...l].sort((p, q) => (most ? q.k.length - p.k.length : p.k.length - q.k.length) || p.d.localeCompare(q.d)).slice(0, 8).map(r => ({ d: askUp(day(r.d)), n: many(r.k.length), x: "", done: false })) };
+  };
+  const edge = (x, end) => {
+    const W = read(x); if (!plainW(W) || W.rest) return null; if (!W.a) { W.a = W.b = t; W.say = "today"; } if (W.a !== W.b || W.a < t) return null; const d = W.a;
+    if (d > D.b) return { head: "Further than what's loaded", line: `Your calendar is loaded here up to ${day(D.b)}.`, rows: [] };
+    const h = heldOn(d).filter(k => !isDone(k.e)), k = h.filter(k => end || evDay(k.e) === d).reduce((v, k) => !v || (end ? endOf(k.e) > endOf(v.e) : k.t < v.t) ? k : v, null), free = todo(d).filter(e => !timed(e)), note = [free.length ? `No set time: ${free.map(nameOf).join(", ")}` : "", awayOn(d)].filter(Boolean).join(" · ");
+    if (!k && h.length) return agendaOf(W, false);
+    if (!k) return { head: `Nothing at a set time ${W.say}`, line: "", note, rows: [] };
+    const z = end ? endOf(k.e) : k.t, zd = hereISO(z).slice(0, 10), over = end && z <= now; return { head: over ? "Nothing more today" : `${zd === t ? "" : askUp(day(zd)) + ", "}${hereTime(z)}`, line: `${end ? "Last" : "First"}: ${nameOf(k.e)}${end ? over ? `, until ${hereTime(z)}` : "" : k.s < k.t ? `, leave by ${hereTime(k.s)}` : ""}`, note, rows: h.slice(0, 8).map(k => slotRow(k.e)) };
+  };
+  const leftToday = () => { const l = todo(t).filter(e => !timed(e) || endOf(e) > now), nx = l.find(e => timed(e) && at(e) > now);
+    return { head: l.length ? `${plural(l.length, "thing")} left today` : "Nothing left today", line: nx ? `Next: ${nameOf(nx)}, ${hereTime(at(nx))}` : "", note: awayOn(t), rows: l.slice(0, 8).map(slotRow), extra: Math.max(0, l.length - 8) }; };
+  const beside = (x, after) => {
+    const W = read(x); if (!plainW(W) || !W.rest) return null; const words = askTopic(W.rest); if (!words.length) return null; const e = live.filter(e => !isDone(e) && timed(e) && evDay(e) >= t && askHit(e, words) && spans(e, W)).sort((p, q) => at(p) - at(q))[0]; if (!e) return null;
+    const d = evDay(e), l = live.filter(k => k.id !== e.id && !isDone(k) && timed(k) && evDay(k) === d && (after ? at(k) >= endOf(e) : at(k) < at(e))).sort((p, q) => at(p) - at(q)), n = after ? l[0] : l.at(-1), when = `${nameOf(e)} · ${whenOf(e)}`;
+    return n ? { head: nameOf(n), line: [hereTime(at(n)), placeOf(n), `${after ? "after" : "before"} ${nameOf(e)}, ${day(d)}`].filter(Boolean).join(" · "), rows: [row(n), row(e)] } : { head: `Nothing ${after ? "after" : "before"} that`, line: when, rows: [row(e)] };
+  };
+  const nextFree = (w) => {
+    const part = w === "night" ? "evening" : w, [p, q] = { morning: [540, 720], afternoon: [720, 1020], evening: [1020, 1320], day: [0, 1440] }[part], l = [];
+    for (let d = plusDay(t, 1); d <= D.b && l.length < 5; d = plusDay(d, 1)) if (!awayOn(d) && !heldOn(d).some(k => k.s < at0(d, q) && k.x > at0(d, p))) l.push(d);
+    if (!l.length) return { head: "None found", line: `Every ${part} has something at a set time up to ${day(D.b)}.`, rows: [] }; const all = todo(l[0]).filter(e => !timed(e));
+    return { head: askUp(day(l[0])), line: [`Nothing at a set time${part === "day" ? "" : ` that ${part}`}`, askGap(l[0], t)].filter(Boolean).join(" · "), note: all.length ? `No set time: ${all.map(nameOf).join(", ")}` : "", rows: l.map(d => ({ d: askUp(day(d)), n: [part === "day" ? "Open all day" : `Open ${part}`, ...todo(d).filter(e => !timed(e)).slice(0, 1).map(nameOf)].join(" · "), x: "", done: false })) };
+  };
+  const freePart = (w, x) => { const W = read(x); return !plainW(W) || W.rest ? null : free(`${x || "the next 7 days"} in the ${w}`); };
+  const size = (x, small) => {
+    const W = read(x); if (!plainW(W) || W.rest) return null; if (!W.a) Object.assign(W, thisMonth()); if (tooFar(W, [])) return tooFar(W, []);
+    const amt = (e) => isDone(e) ? paidAmt(e) : billAmt(e), mine = bills().filter(e => inW(onD(e), W)), l = mine.filter(amt).sort((p, q) => (small ? amt(p) - amt(q) : amt(q) - amt(p)) || onD(p).localeCompare(onD(q))), blank = mine.length - l.length, e = l[0];
+    const note = [blank ? `${plural(blank, "bill")} with no amount on ${blank === 1 ? "it" : "them"}, not counted.` : "", known(W)].filter(Boolean).join(" "); if (!e) return { head: `No amounts ${upTo(W)}`, line: "", note, rows: [] };
+    return { head: cents(amt(e)), line: `${nameOf(e)} · ${isDone(e) ? "paid, " : "due "}${day(onD(e))}`, note, rows: l.slice(0, 5).map(e => ({ ...row(e), x: cents(amt(e)) })) };
+  };
+
   // ---- free: 9 AM–9 PM unless a part of the day or times are said; the same things hold time as in Send my free times ----
   const free = (x, soft = false, today = false) => {
     let meal = null; x = ` ${x} `.replace(/ for (breakfast|brunch|lunch|dinner)(?= )/, (_, k) => { meal = k; return " "; }).trim();
@@ -6025,7 +6090,7 @@ function askWith(D, t, hm) {
     if (!W.a && today && (W.from !== null || W.to !== null || meal)) { W.a = W.b = (W.to ?? { breakfast: 600, brunch: 780, lunch: 810, dinner: 1230 }[meal] ?? 1440) > +hm.slice(0, 2) * 60 + +hm.slice(3) ? t : plusDay(t, 1); W.say = day(W.a); }
     if (!W.a) { W.a = t; W.b = plusDay(t, 6); W.say = "in the next 7 days"; }
     if (W.b < t) return agendaOf(W, true);
-    const a = W.a < t ? t : W.a, b = W.b, holds = (d) => timedOn(D.events, d).filter(k => !NOT_BUSY.includes(kindOf(k.e)) && !(NOTICE_RE.test(k.e.summary || "") && kindOf(k.e) !== "travel")).map(k => ({ ...k, s: k.g, t: k.s })).sort((a, b) => a.s - b.s || a.x - b.x), goBy = (k) => k.s < k.t ? `, leave by ${hereTime(k.s)}` : "", at0 = (d, m) => +hereAt(`${d}T00:00:00`) + m * 60e3;
+    const a = W.a < t ? t : W.a, b = W.b, holds = heldOn, goBy = (k) => k.s < k.t ? `, leave by ${hereTime(k.s)}` : "";
     const things = (d) => weekDays(D.events, d, 1)[0].list.filter(e => !NOT_BUSY.includes(kindOf(e))), allDay = (d) => things(d).filter(e => !timed(e) && kindOf(e) !== "travel"), rowD = (d) => things(d).map(slotRow);
     if (a > D.b) return { head: "Further than what's loaded", line: `Your calendar is loaded here up to ${day(D.b)}.`, rows: [], ...(ymdDiff(a, b) < 62 ? { more: { a, b, q: ["Personal"], only: true } } : {}) };
     if (a === b && goneOn(a)) return { head: `Away ${W.at !== null ? day(a) : W.say}`, line: awayOn(a), rows: rowD(a) };
@@ -6051,7 +6116,7 @@ function askWith(D, t, hm) {
     const got = days.map(d => ({ d, gone: goneOn(d), l: goneOn(d) ? [] : open(d) })), ok = got.filter(x => x.l.length), rows = got.map(({ d, gone, l }) => ({ d: askUp(day(d)), n: [gone ? `Away in ${gone}` : !l.length ? "Not free" : askUp(text(d, l) || "any time"), ...(gone ? [] : allDay(d).slice(0, 1).map(nameOf))].join(" · "), x: "", done: false }));
     return { head: `Free on ${ok.length} of ${plural(days.length, "day")}${mealSay}${long}`, line: `${askUp(W.say)}, ${span}, ${askDur(need)} or more.`, note: reach({ a, b }), rows: rows.slice(0, 8), extra: Math.max(0, rows.length - 8) };
   };
-  return { go, tripWords, until, left, last, long, times, paid, due, much, late, dueAll, agenda, free, next, bag, did, where, when, list };
+  return { go, tripWords, until, left, last, long, times, paid, due, much, late, dueAll, agenda, free, next, bag, did, where, when, list, load, edge, leftToday, beside, nextFree, freePart, size };
 }
 // ============ end of ask your calendar ============
 
