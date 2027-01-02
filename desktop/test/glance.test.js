@@ -24,9 +24,12 @@ test("Up next: today's timed things from 10 minutes ago on, soonest first; no do
   assert.deepStrictEqual(g.upNext(EVS, NOW).map(x => x.label), ["1:35 PM  Call mom", "3:00 PM  Dentist", "4:10 PM  ⛳ Tee time – Kennedy 4:10 PM"]);
   assert.deepStrictEqual(g.upNext(EVS, at("2026-12-15T13:46:00-07:00")).map(x => x.id), ["a", "k"], "11 minutes after it started, it's gone");
   assert.deepStrictEqual(g.upNext(EVS, at("2026-12-15T23:00:00-07:00")), []);
+  // a flight is gone the minute it leaves; rebooked, it has its new name
+  const fly = [ev("f1", "Personal: ✈ Test Air  DEN→LGA", "2026-12-15T13:35:00-07:00", { as: "✈ Test Air DEN→ORD→LGA" })];
+  assert.deepStrictEqual(g.upNext(fly, at("2026-12-15T13:35:00-07:00")).map(x => x.name), ["✈ Test Air DEN→ORD→LGA"]); assert.deepStrictEqual(g.upNext(fly, at("2026-12-15T13:36:00-07:00")), []);
 });
 test("Up next: the tooltip and the menu say it the way Today does", () => {
-  assert.strictEqual(g.tip(g.upNext(EVS, NOW), NOW), "My Life · Now: Call mom, 1:35 PM (now)");
+  assert.strictEqual(g.tip(g.upNext(EVS, NOW), NOW), "My Life · Now: Call mom, since 1:35 PM");
   const later = at("2026-12-15T13:41:00-07:00"), l2 = g.upNext(EVS.filter(e => e.id !== "b"), later);
   assert.strictEqual(g.tip(l2, later), "My Life · Next: Dentist, 3:00 PM (in 1 h 19 min)");
   assert.strictEqual(g.tip([], later), "My Life · Nothing else timed today");

@@ -2,6 +2,13 @@
 // backed by Google Calendar directly. Ask Claude opens the Claude desktop app instead.
 const { contextBridge, ipcRenderer } = require("electron");
 
+// navigator.onLine says "yes" on a plane (Tailscale's network is up): the page gets the real answer, and hears when it changes (ownnet.js).
+contextBridge.executeInMainWorld({ args: [ipcRenderer.sendSync("net:now")], func: (on) => {
+  let now = on; Object.defineProperty(Navigator.prototype, "onLine", { configurable: true, get: () => now });
+  window.addEventListener("lifedesktop:net", (e) => { if (now === e.detail) return; now = e.detail; window.dispatchEvent(new Event(now ? "online" : "offline")); });
+} });
+ipcRenderer.on("net", (_e, on) => contextBridge.executeInMainWorld({ args: [on], func: (v) => { window.dispatchEvent(new CustomEvent("lifedesktop:net", { detail: v })); } }));
+
 const call = async (ch, ...a) => { const r = await ipcRenderer.invoke(ch, ...a); if (r.error) throw r.error; return r.ok; };
 
 const mcp = {

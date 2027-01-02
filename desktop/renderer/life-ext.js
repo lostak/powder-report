@@ -236,7 +236,7 @@ function ikonCard() {
       <div style="flex:1"><div class="when">Days skied this season</div><div class="ikn">${days.length}</div><div class="when">${last ? `Last: ${esc(last.resort)}, ${new Date(last.date + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" })}` : "No days logged yet"}</div></div>
       ${limited.map(ring).join("")}</div>
     <div class="ikbars">${rows.map(n => `<div class="ikrow"><span>${esc(n)}</span><div class="ikbar"><i style="width:${100 * (by[n] || 0) / max}%"></i></div><b>${by[n] || 0}</b></div>`).join("")}</div>
-    <div class="acts"><button data-ikon="log">+ Log a ski day</button>${SET.passes.includes("ikon") ? `<button class="g" data-ikon="sync">Sync from Ikon screenshot</button>` : ""}${SET.passes.includes("epic") ? `<button class="g" data-ikon="sync">Sync from Epic screenshot</button>` : ""}<button class="l" data-ikon="set">Change mountains</button></div>
+    <div class="acts"><button data-ikon="log">+ Log a ski day</button>${SET.passes.includes("ikon") ? `<button class="g" data-ikon="sync">Sync from Ikon screenshot</button>` : ""}${SET.passes.includes("epic") ? `<button class="g" data-ikon="sync">Sync from Epic screenshot</button>` : ""}<button class="l" data-ikon="set">Change ski passes</button></div>
     <div class="when" style="margin-top:6px">${esc(passNote)}</div></div>`;
 }
 async function writeSkiDays(newDays) {
@@ -602,6 +602,7 @@ function renderGolf() {
   const foundRows = g.found.filter(f => f.date >= t && !opened.some(e => title(e).includes(f.course) && title(e).includes(f.time.replace(/\s+/g, " "))));
   $("#tab-golf").innerHTML =
     golfGlance({ booked, opened: opened.map(e => ({ e, date: teeDay(e) })), found: foundRows, wants, courses: g.courses })
+    + goalLines("rounds of golf")
     + golfUnreadCard(g.unread)
     + golfWindowCard(g, wants, t)
     + (booked.length ? section("Booked tee times", booked.map(e => `<div class="card" data-ev="${esc(e.id)}"><div class="t">${esc(title(e).replace(/^Personal: ⛳ tee time – /, "⛳ "))}</div>

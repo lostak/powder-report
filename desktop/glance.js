@@ -16,7 +16,7 @@ const MARKER = /^[A-Z0-9]+(-[A-Z0-9]+)+$/;
 const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
 const clock = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(ms).replace(/\s/g, " ");
 const title = (e) => String(e.summary || "").replace(/^✅\s*/, "");
-const nice = (e) => title(e).replace(/^Personal:\s*/, "").replace(/^(\W*)(\p{Ll})/u, (m, p, c) => p + c.toUpperCase());
+const nice = (e) => (e.as || title(e)).replace(/^Personal:\s*/, "").replace(/ {2,}/g, " ").replace(/^(\W*)(\p{Ll})/u, (m, p, c) => p + c.toUpperCase());
 // "now", "in 45 min", "in 1 h 20 min", "in 4 h" (the web's untilText)
 const untilText = (ms) => { const m = Math.round(ms / 60e3); if (m <= 0) return "now"; if (m < 60) return `in ${m} min`;
   if (m >= 180) return `in ${Math.round(m / 60)} h`; const h = Math.floor(m / 60), r = m % 60; return `in ${h} h${r ? ` ${r} min` : ""}`; };
@@ -30,14 +30,14 @@ function onToday(e) {
 /** The rest of today's timed things, soonest first: [{ id, at, name, label: "3:00 PM  Dentist" }]. */
 function upNext(events, now = Date.now()) {
   const t = dayOf(now);
-  return events.filter(e => onToday(e) && dayOf(Date.parse(e.start.dateTime)) === t && Date.parse(e.start.dateTime) >= now - 10 * 60e3)
+  return events.filter(e => onToday(e) && dayOf(Date.parse(e.start.dateTime)) === t && Date.parse(e.start.dateTime) >= now - (/^Personal: ✈/.test(title(e)) ? 0 : 10 * 60e3))   // a flight has gone the minute it leaves
     .sort((a, b) => Date.parse(a.start.dateTime) - Date.parse(b.start.dateTime))
     .map(e => { const at = Date.parse(e.start.dateTime); return { id: e.id, at, name: nice(e), label: `${clock(at)}  ${nice(e)}` }; });
 }
 /** The tray icon's tooltip: "My Life · Next: Dentist, 3:00 PM (in 1 h 20 min)" / "My Life · Nothing else timed today". */
 function tip(list, now = Date.now()) {
   const n = list[0]; if (!n) return "My Life · Nothing else timed today";
-  return `My Life · ${n.at <= now ? "Now" : "Next"}: ${n.name}, ${clock(n.at)} (${untilText(n.at - now)})`.slice(0, 127);
+  return `My Life · ${n.at <= now ? `Now: ${n.name}, since ${clock(n.at)}` : `Next: ${n.name}, ${clock(n.at)} (${untilText(n.at - now)})`}`.slice(0, 127);
 }
 /** The top of the tray menu: a heading and up to 4 rows (each opens My Life on its card), or one "nothing" row. */
 function menuItems(list, open, now = Date.now()) {

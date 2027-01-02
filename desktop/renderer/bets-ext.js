@@ -114,14 +114,15 @@ function bhParseLog(desc) {
     const slipSt = slip ? (p.slice(4).find(x => /^(open|won|lost|push|void|cashed out)\b/i.test(x)) || "open") : "";
     const st = slip ? slipSt.match(/^(open|won|lost|push|void|cashed out)/i)[1].toLowerCase() : ((res.match(/result:\s*(pending|Push|void|W|L|P)\b/i) || [])[1] || "pending");
     const placed = slip ? "yes" : ((find(/^placed:/i).match(/^placed:\s*(not yet|yes|slip|no)/i) || [])[1] || "").toLowerCase() || null;
-    const status = /^(W|won)$/i.test(st) ? "W" : /^(L|lost)$/i.test(st) ? "L" : /^(P|push|void)$/i.test(st) ? "P" : "pending";
+    const cash = /^cashed/i.test(st) ? (slipSt.match(/([+-])\$\d/) || ["", "0"])[1] : "";   // taken early: what it came to says whether it was won
+    const status = cash ? { "+": "W", "-": "L" }[cash] || "P" : /^(W|won)$/i.test(st) ? "W" : /^(L|lost)$/i.test(st) ? "L" : /^(P|push|void)$/i.test(st) ? "P" : "pending";
     const units = parseFloat((res.match(/([+-]\d+(?:\.\d+)?)u/) || [])[1]);
     const dm = (slip ? slipSt : res).match(/([+-])\$(\d+(?:\.\d+)?)/);
     const slipStake = slip ? ((p[3] || "").match(/\$(\d+(?:\.\d+)?)/) || [])[1] : null;
     const sport = (bet.match(/\((CFB|NFL|NHL|NBA|CBB|MLB|TT)\b/i) || [])[1]?.toUpperCase() || (/table tennis|setka|liga pro/i.test(bet) ? "TT" : parlay ? "Parlay" : "Other");
     const pf = find(/^placed:/i), yLine = (pf.match(/your line ([+-]?\d+(?:\.\d+)?)/i) || [])[1] || null, yOdds = (pf.match(/your odds ([+-]\d+)/i) || [])[1] || null, yStake = (pf.match(/your stake \$?(\d+(?:\.\d+)?)/i) || [])[1] || null;
     rows.push({ yLine, yOdds, yStake, line: slip || parlay ? null : bhLineOf(bet), date: m[2], slip, parlay, bet: bet.replace(/^PARLAY:\s*/i, ""), price: (p[2] || "").split(" ")[0], priceNote: (p[2] || "").replace(/^\S+\s*/, ""),
-      book: p[3] || "", conf: (find(/^(Low|Medium|High)/i).match(/^(Low|Medium|High)(-\w+)?/i) || [""])[0],
+      book: (slip ? /^(open|won|lost|push|void|cashed)/i.test(p[4] || "") ? "" : p[4] : p[3]) || "", conf: (find(/^(Low|Medium|High)/i).match(/^(Low|Medium|High)(-\w+)?/i) || [""])[0],
       stakeU: slip ? null : parseFloat(stake) || null, stake$: slip ? parseFloat(slipStake) || null : parseFloat((stake.match(/\$(\d+(?:\.\d+)?)/) || [])[1]) || null, placed,
       status, units: isNaN(units) ? null : units, dollars: dm && (slip || placed === "yes") ? (dm[1] === "-" ? -1 : 1) * parseFloat(dm[2]) : slip && /^push/i.test(slipSt) ? 0 : null,
       clv: slip || parlay ? null : closeVerdict(bet, p[2], close),

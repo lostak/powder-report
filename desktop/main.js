@@ -12,6 +12,7 @@ const menus = require("./menus");
 const selfupdate = require("./selfupdate");
 const lite = require("./lite");
 const glance = require("./glance");
+const { liveFlights } = require("./liveflights");
 let updateReady = null, updater = null;
 function setupUpdates() {
   if (!app.isPackaged) return;
@@ -68,6 +69,9 @@ const state = {
 if (liteOn()) lite.lowMemory(app);
 
 const cal = new Calendar(store, (u) => shell.openExternal(u));
+// Online or not, told to the page (preload.js puts it where the page asks: navigator.onLine).
+const net = require("./ownnet").watch({ change: (on) => { if (win && !win.isDestroyed()) win.webContents.send("net", on); } });
+ipcMain.on("net:now", (e) => { e.returnValue = net.on; });
 let win = null, tray = null, quitting = false;
 
 function createWindow() {
@@ -140,10 +144,10 @@ function buildTray() {
 }
 // Up next (glance.js): the tooltip and the top of the menu say what's next today, from the calendar the tray reads
 // every 15 minutes; both move on every minute. A row opens My Life on its card.
-let glanceEvents = [], glanceKey = "";
+let glanceEvents = [], glanceFly = [], glanceKey = "";   // glanceFly: Google's own flight events, whose times are the real ones
 function refreshGlance(force = false) {
   if (!tray) return;
-  const list = glance.upNext(glanceEvents);
+  const list = glance.upNext(liveFlights(glanceEvents, glanceFly));
   tray.setToolTip(glance.tip(list));
   const key = JSON.stringify(glance.menuItems(list, () => {}).map(i => i.label));
   if (force || key !== glanceKey) { glanceKey = key; refreshTrayMenu(); }
@@ -152,7 +156,7 @@ function refreshTrayMenu() {
   if (!tray) return;
   const s = state.get();
   tray.setContextMenu(Menu.buildFromTemplate([
-    ...glance.menuItems(glance.upNext(glanceEvents), openScreen),
+    ...glance.menuItems(glance.upNext(liveFlights(glanceEvents, glanceFly)), openScreen),
     { type: "separator" },
     { label: "Open My Life", click: show },
     { type: "separator" },
@@ -177,6 +181,7 @@ async function checkAlerts(first = false) {
     const now = new Date();
     const { events } = await cal.list_events({ fullText: "Personal", startTime: new Date(now - 2 * 864e5).toISOString(), endTime: new Date(+now + 3 * 864e5).toISOString() });
     glanceEvents = events; refreshGlance();
+    cal.list_events({ fullText: "Flight to", startTime: new Date(now - 2 * 864e5).toISOString(), endTime: new Date(+now + 3 * 864e5).toISOString() }).then(r => { glanceFly = r.events || []; refreshGlance(); }).catch(() => {});
     const seen = new Set(s.seen || []);
     const fresh = events.filter(e => ALERT.test(e.summary || "") && !seen.has(e.id) && now - new Date(e.created) < 24 * 3600e3);
     fresh.forEach(e => seen.add(e.id));
@@ -195,12 +200,13 @@ const wrap = (fn) => async (_e, ...a) => { try { return { ok: await fn(...a) }; 
 ipcMain.handle("cal", wrap(async (tool, input) => {
   if (!["list_events", "create_event", "update_event", "delete_event"].includes(tool)) throw Object.assign(new Error("not allowed"), { code: "not_in_manifest" });
   try {
-    const r = await cal[tool](input || {});
+    const r = await cal[tool](input || {}); net.reached();
     // the page's own load is the freshest copy for the tray's Up next (a card marked done leaves it at once)
     if (tool === "list_events" && input?.fullText === "Personal" && Array.isArray(r?.events)) { glanceEvents = r.events; refreshGlance(); }
+    if (tool === "list_events" && input?.fullText === "Flight to" && Array.isArray(r?.events)) { glanceFly = r.events; refreshGlance(); }
     return r;
   }
-  catch (e) { if (e.code === "needs_reauth" && !cal.signedIn && !reauthShown) { reauthShown = true; setTimeout(() => { loadPage(); refreshTrayMenu(); reauthShown = false; }, 50); } throw e; }
+  catch (e) { if (!e.code && /fetch failed|network|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN/i.test(`${e.message} ${e.cause?.code || ""}`)) net.doubt(); if (e.code === "needs_reauth" && !cal.signedIn && !reauthShown) { reauthShown = true; setTimeout(() => { loadPage(); refreshTrayMenu(); reauthShown = false; }, 50); } throw e; }
 }));
 let reauthShown = false;
 ipcMain.handle("ski", wrap(async () => {

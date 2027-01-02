@@ -100,3 +100,16 @@ test('boot.js is the entry and loads main.js through the rescue; rescue.js needs
   const reqs = [...fs.readFileSync(path.join(dir, 'rescue.js'), 'utf8').matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]).sort();
   assert.deepStrictEqual([...new Set(reqs)], ['./selfupdate', 'electron', 'electron-updater', 'node:fs', 'node:path']);
 });
+
+test('boot.js: messages nobody reads any more are no fault', () => {
+  const { spawnSync } = require('node:child_process'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mylife-boot-'));
+  fs.copyFileSync(path.join(__dirname, '..', 'boot.js'), path.join(dir, 'boot.js'));
+  fs.writeFileSync(path.join(dir, 'rescue.js'), 'exports.run = (f) => f();');
+  fs.writeFileSync(path.join(dir, 'main.js'), `
+    process.stdout.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+    process.stderr.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+    process.exitCode = 7;`);
+  assert.strictEqual(spawnSync(process.execPath, [path.join(dir, 'boot.js')]).status, 7);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
